@@ -5,6 +5,7 @@ import type {
   ExtractObservationsV2Output,
 } from '../../tasks/extract-observations.v2';
 import type { SuggestTagsInput, SuggestTagsOutput } from '../../tasks/suggest-tags.v1';
+import type { SuggestThemesInput, SuggestThemesOutput } from '../../tasks/suggest-themes.v1';
 import { ref } from '../../tasks/refs';
 import { findSignals, keywords, type SignalHit, type SignalKind } from './signals';
 
@@ -26,6 +27,7 @@ export class RulesProvider implements AIProvider {
     else if (key === 'extract-observations@2')
       output = extractObservations(input as ExtractObservationsV2Input);
     else if (key === 'suggest-tags@1') output = suggestTags(input as SuggestTagsInput);
+    else if (key === 'suggest-themes@1') output = suggestThemes(input as SuggestThemesInput);
     else throw new Error(`Resigna Basic can't do ${key} yet.`);
     return { output, usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 }, model: 'basic-1' };
   }
@@ -165,6 +167,15 @@ const verbLike = (w: string) => /(?:ing|ed)$/.test(w);
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** Words capitalised mid-sentence: names of people and companies, which make poor topics and may be personal data. */
+function properNouns(texts: string[]): Set<string> {
+  return new Set(
+    texts.flatMap((t) =>
+      [...t.matchAll(/(?<=[\p{Ll},;] )\p{Lu}[\p{Ll}'’-]+/gu)].map((m) => m[0].toLowerCase()),
+    ),
+  );
+}
+
 export function extractObservations(i: ExtractObservationsV2Input): ExtractObservationsV2Output {
   const items = i.evidence.map((e, n) => ({
     ref: ref('E', n),
@@ -175,11 +186,7 @@ export function extractObservations(i: ExtractObservationsV2Input): ExtractObser
   const existing = new Set(i.existing.map((s) => s.toLowerCase()));
   const study = new Set(keywords([i.studyGoal ?? '', ...i.researchQuestions].join(' ')));
   // Names of people and companies (capitalised mid-sentence) make poor topics and may be personal data.
-  const names = new Set(
-    i.evidence.flatMap((e) =>
-      [...e.text.matchAll(/(?<=[\p{Ll},;] )\p{Lu}[\p{Ll}'’-]+/gu)].map((m) => m[0].toLowerCase()),
-    ),
-  );
+  const names = properNouns(i.evidence.map((e) => e.text));
   const observations: ExtractObservationsV2Output['observations'] = [];
 
   const byKind = new Map<SignalKind, typeof items>();
@@ -274,4 +281,109 @@ export function suggestTags(i: SuggestTagsInput): SuggestTagsOutput {
     tags.push(...picks.slice(0, 3));
   });
   return { tags: tags.slice(0, 120) };
+}
+
+// Themes ---------------------------------------------------------------------------
+
+/** Tags that name a kind of observation rather than a topic; a theme called "Pain point" says little. */
+const KIND_TAG_NAMES = new Set(Object.values(KIND_TAG).map((t) => t.tag.toLowerCase()));
+
+/** Words from the observation sentences Resigna Basic writes ("People run into trouble with…"). */
+const THEME_STOPWORDS = new Set(
+  (
+    'people person someone everyone participant participants user users customer customers ' +
+    'trouble problem problems issue issues something better around work works worked own ' +
+    'describe describes described routine brings strong feeling feelings expect expects expected ' +
+    'trying done ask asks asked wants want needs need hard easy'
+  ).split(' '),
+);
+
+/** "reminders" and "reminder" count as one word. */
+const singular = (w: string) => (w.length > 4 && /[^suiy']s$/.test(w) ? w.slice(0, -1) : w);
+
+/**
+ * Groups observations into themes: first by a tag that several share, then by
+ * a word that several mention (in the observation or its quotes). Each
+ * observation goes in one theme; the rest stay unsorted for a person to place.
+ */
+export function suggestThemes(i: SuggestThemesInput): SuggestThemesOutput {
+  const items = i.observations.map((o, n) => ({
+    ref: ref('O', n),
+    participants: o.participants,
+    tags: [...new Set(o.tags.map((t) => t.trim()).filter(Boolean))],
+    words: new Set(
+      keywords([o.text, ...o.evidence.map((e) => e.text)].join(' '))
+        .filter((w) => !THEME_STOPWORDS.has(w))
+        .map(singular),
+    ),
+  }));
+  const existing = new Set(i.existingThemes.map((t) => t.trim().toLowerCase()));
+  const study = new Set(keywords([i.studyGoal ?? '', ...i.researchQuestions].join(' ')));
+  const names = properNouns(
+    i.observations.flatMap((o) => [o.text, ...o.evidence.map((e) => e.text)]),
+  );
+  const used = new Set<string>();
+  const themes: SuggestThemesOutput['themes'] = [];
+
+  const add = (name: string, group: typeof items, reason: (n: number, who: string) => string) => {
+    const free = group.filter((it) => !used.has(it.ref));
+    if (free.length < 2 || existing.has(name.toLowerCase())) return false;
+    if (themes.some((t) => t.name.toLowerCase() === name.toLowerCase())) return false;
+    free.forEach((it) => used.add(it.ref));
+    const who = [...new Set(free.flatMap((it) => it.participants))].sort();
+    themes.push({
+      name,
+      why: reason(free.length, who.length ? ` from ${who.join(', ')}` : ''),
+      observations: free.map((it) => it.ref),
+    });
+    return true;
+  };
+
+  // 1. Shared tags, most shared first. The tag keeps the researcher's own spelling.
+  const byTag = new Map<string, { name: string; group: typeof items }>();
+  for (const it of items) {
+    for (const t of it.tags) {
+      const key = t.toLowerCase();
+      if (KIND_TAG_NAMES.has(key)) continue;
+      const entry = byTag.get(key) ?? { name: t, group: [] };
+      entry.group.push(it);
+      byTag.set(key, entry);
+    }
+  }
+  for (const { name, group } of [...byTag.values()].sort(
+    (a, b) => b.group.length - a.group.length || a.name.localeCompare(b.name),
+  )) {
+    add(name, group, (n, who) => `${n} observations${who} share the tag “${name}”.`);
+  }
+
+  // 2. Shared words among what's left: most shared, then study words, then nouns, then longer.
+  for (;;) {
+    const counts = new Map<string, number>();
+    for (const it of items) {
+      if (used.has(it.ref)) continue;
+      for (const w of it.words) if (!names.has(w)) counts.set(w, (counts.get(w) ?? 0) + 1);
+    }
+    const best = [...counts.entries()]
+      .filter(
+        ([w, c]) => c >= 2 && !existing.has(w) && !themes.some((t) => t.name.toLowerCase() === w),
+      )
+      .sort(
+        (a, b) =>
+          b[1] - a[1] ||
+          Number(study.has(b[0])) - Number(study.has(a[0])) ||
+          Number(verbLike(a[0])) - Number(verbLike(b[0])) ||
+          b[0].length - a[0].length ||
+          a[0].localeCompare(b[0]),
+      )[0];
+    if (!best || themes.length >= 12) break;
+    const [word] = best;
+    const added = add(
+      cap(word),
+      items.filter((it) => it.words.has(word)),
+      (n, who) => `${n} observations${who} mention “${word}”.`,
+    );
+    if (!added) break;
+  }
+
+  return { themes: themes.slice(0, 12) };
 }

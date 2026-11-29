@@ -6,3 +6,5 @@ export { SourceWorkspace } from './components/SourceWorkspace';
 export { ObservationList } from './components/ObservationList';
 export { ParticipantEvidenceList } from './components/ParticipantEvidenceList';
 export { TagPicker } from './components/TagPicker';
+export * from './hooks/use-themes';
+export { ThemeBoard } from './components/ThemeBoard';

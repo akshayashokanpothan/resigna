@@ -1,0 +1,543 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import {
+  ArrowRightLeft,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Layers,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useCurrentUser } from '@/modules/auth';
+import { AI_ENGINES } from '@/modules/ai/engine';
+import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
+import { Badge } from '@/shared/components/Badge';
+import { Button } from '@/shared/components/Button';
+import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog';
+import { Dialog } from '@/shared/components/Dialog';
+import { EmptyState } from '@/shared/components/EmptyState';
+import { Field } from '@/shared/components/Field';
+import { IconButton } from '@/shared/components/IconButton';
+import { Input } from '@/shared/components/Input';
+import { Menu, type MenuItem } from '@/shared/components/Menu';
+import { ROUTES } from '@/shared/constants/routes';
+import { cn } from '@/shared/utils/cn';
+import { OBSERVATION_KIND_LABELS } from '../domain/knowledge.domain';
+import { useObservations } from '../hooks/use-knowledge';
+import { useSuggestThemes, useThemeActions, useThemes } from '../hooks/use-themes';
+import type { Observation, Theme } from '../types/knowledge.types';
+
+interface ThemeBoardProps {
+  projectId: string;
+  /** Participant id → label (P01…). Its size is the "of M participants" count. */
+  participantLabels: Map<string, string>;
+  readOnly?: boolean;
+}
+
+/** Where a card sits: a theme, or the Unsorted pile. */
+type ColumnId = string | null;
+
+const DRAG_TYPE = 'application/x-resigna-observation';
+
+/** How many people a set of observations rests on, from their evidence. */
+function participantsOf(observations: Observation[]) {
+  return new Set(
+    observations.flatMap((o) => o.evidence.map((e) => e.participantId).filter(Boolean)),
+  ) as Set<string>;
+}
+
+function countLine(observations: Observation[], totalParticipants: number) {
+  const quotes = new Set(observations.flatMap((o) => o.evidence.map((e) => e.evidenceId))).size;
+  const people = participantsOf(observations).size;
+  return [
+    `${observations.length} ${observations.length === 1 ? 'observation' : 'observations'}`,
+    `${quotes} ${quotes === 1 ? 'quote' : 'quotes'}`,
+    totalParticipants > 0
+      ? `${people} of ${totalParticipants} participants`
+      : `${people} ${people === 1 ? 'participant' : 'participants'}`,
+  ].join(' · ');
+}
+
+/**
+ * The Themes board (Phase 4b): an affinity map in columns. Unsorted
+ * observations sit on the left; each theme is a column with how many
+ * observations, quotes and participants it rests on. Cards move by drag and
+ * drop or the "Move to" menu. AI themes arrive as suggestions to accept,
+ * rename or dismiss.
+ */
+export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoardProps) {
+  const { user } = useCurrentUser();
+  const themes = useThemes(projectId);
+  const observations = useObservations(projectId);
+  const actions = useThemeActions(projectId, user?.id);
+  const suggest = useSuggestThemes(projectId);
+  const status = useAIStatus();
+
+  const [naming, setNaming] = useState<{ theme?: Theme } | null>(null);
+  const [deleting, setDeleting] = useState<Theme | null>(null);
+  const [dropTarget, setDropTarget] = useState<ColumnId | undefined>(undefined);
+
+  if (themes.isLoading || observations.isLoading) {
+    return <p className="p-4 type-body-sm text-fg-secondary">Loading…</p>;
+  }
+  if (themes.isError || observations.isError) {
+    return <p className="p-4 type-body-sm text-danger-text">Could not load themes.</p>;
+  }
+
+  const themeList = themes.data ?? [];
+  const byId = new Map((observations.data ?? []).map((o) => [o.id, o]));
+  const grouped = new Set(themeList.flatMap((t) => t.members.map((m) => m.observationId)));
+  const unsorted = (observations.data ?? []).filter((o) => !grouped.has(o.id));
+  const suggested = themeList.filter((t) => t.validationStatus === 'suggested');
+  const accepted = themeList.filter((t) => t.validationStatus === 'accepted');
+  const total = participantLabels.size;
+
+  const aiOn = status.data?.aiEnabled ?? false;
+  const engine = AI_ENGINES[status.data?.plan ?? 'free'];
+  const atCap =
+    status.data?.plan === 'paid' && !!status.data && status.data.spend >= status.data.monthlyCapUsd;
+
+  const move = (observationId: string, from: ColumnId, to: ColumnId) =>
+    actions.move.mutate({ observationId, from, to });
+
+  const toolbar = (
+    <div
+      role="region"
+      aria-label="Themes actions"
+      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-accent-subtle px-4 py-2.5"
+    >
+      <span className="flex min-w-0 items-center gap-2 type-caption text-fg-secondary">
+        <Sparkles size={16} className="shrink-0 text-accent-text" aria-hidden="true" />
+        {status.isLoading
+          ? 'AI suggestions'
+          : !aiOn
+            ? 'AI is off. Turn it on in Settings to get theme suggestions.'
+            : `${engine.name}${status.data?.plan === 'free' ? ' (free)' : ''} groups unsorted observations that share tags or words.`}
+      </span>
+      {!readOnly && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            leadingIcon={Sparkles}
+            disabled={!aiOn || atCap || suggest.isPending || unsorted.length < 2}
+            title={unsorted.length < 2 ? 'Needs at least two unsorted observations' : undefined}
+            isLoading={suggest.isPending}
+            loadingText="Grouping…"
+            onClick={() => suggest.mutate()}
+          >
+            Suggest themes
+          </Button>
+          <Button size="sm" variant="secondary" leadingIcon={Plus} onClick={() => setNaming({})}>
+            New theme
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+
+  if ((observations.data ?? []).length === 0 && themeList.length === 0) {
+    return (
+      <>
+        {toolbar}
+        <EmptyState
+          size="compact"
+          icon={Layers}
+          title="No observations to group yet"
+          description="Themes group observations that share a pattern. Add or accept observations on your sources first."
+        />
+      </>
+    );
+  }
+
+  const columnProps = (id: ColumnId) =>
+    readOnly
+      ? {}
+      : {
+          onDragOver: (e: React.DragEvent) => {
+            if (!e.dataTransfer.types.includes(DRAG_TYPE)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            if (dropTarget !== id) setDropTarget(id);
+          },
+          onDragLeave: (e: React.DragEvent) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropTarget(undefined);
+          },
+          onDrop: (e: React.DragEvent) => {
+            e.preventDefault();
+            setDropTarget(undefined);
+            const raw = e.dataTransfer.getData(DRAG_TYPE);
+            if (!raw) return;
+            const { observationId, from } = JSON.parse(raw) as {
+              observationId: string;
+              from: ColumnId;
+            };
+            const target = themeList.find((t) => t.id === id);
+            if (target?.members.some((m) => m.observationId === observationId)) return;
+            move(observationId, from, id);
+          },
+        };
+
+  const renderCards = (list: Observation[], column: ColumnId) => (
+    <ul role="list" className="flex flex-col gap-2 p-2">
+      {list.map((o) => (
+        <ThemeCard
+          key={o.id}
+          projectId={projectId}
+          observation={o}
+          column={column}
+          participantLabels={participantLabels}
+          readOnly={readOnly}
+          moveItems={[
+            ...accepted
+              .concat(suggested)
+              .filter((t) => t.id !== column && !t.members.some((m) => m.observationId === o.id))
+              .map<MenuItem>((t) => ({
+                id: t.id,
+                label: `${column ? 'Move' : 'Add'} to “${t.name}”`,
+                icon: ArrowRightLeft,
+                onSelect: () => move(o.id, column, t.id),
+              })),
+            ...(column
+              ? [
+                  {
+                    id: 'remove',
+                    label: 'Remove from this theme',
+                    icon: X,
+                    onSelect: () => move(o.id, column, null),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      ))}
+      {list.length === 0 && (
+        <li className="rounded-control border border-dashed border-border px-3 py-6 text-center type-caption text-fg-muted">
+          {readOnly ? 'Empty' : 'Drag observations here'}
+        </li>
+      )}
+    </ul>
+  );
+
+  const membersOf = (t: Theme) =>
+    t.members.map((m) => byId.get(m.observationId)).filter((o): o is Observation => !!o);
+
+  return (
+    <>
+      {toolbar}
+      <div className="flex gap-3 overflow-x-auto bg-canvas p-3" data-testid="theme-board">
+        <section
+          aria-label="Unsorted observations"
+          className={cn(
+            'flex w-72 shrink-0 flex-col rounded-card border border-border bg-surface',
+            dropTarget === null && 'ring-2 ring-accent',
+          )}
+          {...columnProps(null)}
+        >
+          <header className="border-b border-border px-3 py-2.5">
+            <h3 className="type-label text-fg">Unsorted</h3>
+            <p className="type-caption text-fg-secondary">{countLine(unsorted, total)}</p>
+          </header>
+          {renderCards(unsorted, null)}
+        </section>
+
+        {[...suggested, ...accepted].map((t) => {
+          const members = membersOf(t);
+          const isSuggestion = t.validationStatus === 'suggested';
+          return (
+            <section
+              key={t.id}
+              aria-label={`Theme: ${t.name}`}
+              className={cn(
+                'flex w-72 shrink-0 flex-col rounded-card border bg-surface',
+                isSuggestion ? 'border-accent-border border-dashed' : 'border-border',
+                dropTarget === t.id && 'ring-2 ring-accent',
+              )}
+              {...columnProps(t.id)}
+            >
+              <header className="flex flex-col gap-1.5 border-b border-border px-3 py-2.5">
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="type-label text-fg">{t.name}</h3>
+                    <p className="type-caption text-fg-secondary">{countLine(members, total)}</p>
+                  </div>
+                  {!readOnly && (
+                    <Menu
+                      label={`Actions for theme ${t.name}`}
+                      align="end"
+                      items={[
+                        {
+                          id: 'rename',
+                          label: 'Rename',
+                          icon: Pencil,
+                          onSelect: () => setNaming({ theme: t }),
+                        },
+                        {
+                          id: 'delete',
+                          label: 'Delete theme',
+                          icon: Trash2,
+                          destructive: true,
+                          onSelect: () => setDeleting(t),
+                        },
+                      ]}
+                      trigger={(props) => (
+                        <IconButton
+                          {...props}
+                          icon={MoreHorizontal}
+                          size="sm"
+                          label={`Actions for theme ${t.name}`}
+                          tooltipSide="left"
+                        />
+                      )}
+                    />
+                  )}
+                </div>
+                {isSuggestion && (
+                  <div className="flex flex-col gap-2">
+                    <span className="flex items-center gap-1.5">
+                      <Badge tone="accent">AI suggestion</Badge>
+                    </span>
+                    {t.aiRationale && (
+                      <p className="type-caption text-fg-secondary">{t.aiRationale}</p>
+                    )}
+                    {!readOnly && (
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          leadingIcon={Check}
+                          disabled={actions.review.isPending}
+                          onClick={() => actions.review.mutate({ id: t.id, accept: true })}
+                        >
+                          Accept
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          leadingIcon={X}
+                          disabled={actions.review.isPending}
+                          onClick={() => actions.review.mutate({ id: t.id, accept: false })}
+                        >
+                          Dismiss
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </header>
+              {renderCards(members, t.id)}
+            </section>
+          );
+        })}
+      </div>
+
+      <ThemeNameDialog
+        open={!!naming}
+        theme={naming?.theme}
+        isPending={actions.create.isPending || actions.rename.isPending}
+        onClose={() => setNaming(null)}
+        onSave={async (name) => {
+          if (naming?.theme) await actions.rename.mutateAsync({ id: naming.theme.id, name });
+          else await actions.create.mutateAsync({ name });
+        }}
+      />
+      <ConfirmDeleteDialog
+        open={!!deleting}
+        title={`Delete “${deleting?.name ?? ''}”?`}
+        description="Its observations and their evidence stay; they go back to Unsorted."
+        confirmLabel="Delete theme"
+        isPending={actions.remove.isPending}
+        onClose={() => setDeleting(null)}
+        onConfirm={async () => {
+          if (deleting) await actions.remove.mutateAsync(deleting.id).catch(() => undefined);
+          setDeleting(null);
+        }}
+      />
+    </>
+  );
+}
+
+function ThemeCard({
+  projectId,
+  observation: o,
+  column,
+  participantLabels,
+  readOnly,
+  moveItems,
+}: {
+  projectId: string;
+  observation: Observation;
+  column: ColumnId;
+  participantLabels: Map<string, string>;
+  readOnly?: boolean;
+  moveItems: MenuItem[];
+}) {
+  const [open, setOpen] = useState(false);
+  const people = [...participantsOf([o])]
+    .map((id) => participantLabels.get(id))
+    .filter(Boolean)
+    .sort();
+  return (
+    <li
+      draggable={!readOnly}
+      onDragStart={(e) => {
+        e.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ observationId: o.id, from: column }));
+        e.dataTransfer.effectAllowed = 'move';
+      }}
+      className={cn(
+        'flex flex-col gap-1.5 rounded-control border border-border bg-surface-raised px-3 py-2 shadow-raised',
+        !readOnly && 'cursor-grab active:cursor-grabbing',
+      )}
+    >
+      <div className="flex items-start gap-1">
+        <p className="min-w-0 flex-1 type-body-sm text-fg">{o.content}</p>
+        {!readOnly && moveItems.length > 0 && (
+          <Menu
+            label="Move observation"
+            align="end"
+            items={moveItems}
+            trigger={(props) => (
+              <IconButton
+                {...props}
+                icon={ArrowRightLeft}
+                size="sm"
+                label="Move observation"
+                tooltipSide="left"
+              />
+            )}
+          />
+        )}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 type-caption text-fg-muted">
+        {o.kind && <Badge tone="neutral">{OBSERVATION_KIND_LABELS[o.kind]}</Badge>}
+        {people.length > 0 && <span>{people.join(', ')}</span>}
+      </div>
+      {o.evidence.length > 0 && (
+        <>
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            className="flex items-center gap-1 self-start rounded-xs type-caption text-accent-text hover:underline focus-ring"
+          >
+            {open ? (
+              <ChevronDown size={12} aria-hidden="true" />
+            ) : (
+              <ChevronRight size={12} aria-hidden="true" />
+            )}
+            {o.evidence.length} {o.evidence.length === 1 ? 'quote' : 'quotes'}
+          </button>
+          {open && (
+            <ul className="flex flex-col gap-1.5 border-l-2 border-border pl-2" aria-label="Quotes">
+              {o.evidence.map((e) => (
+                <li key={e.linkId}>
+                  <Link
+                    href={ROUTES.source(projectId, e.sourceId, e.evidenceId)}
+                    className="block rounded-xs type-caption text-fg-secondary hover:text-fg focus-ring"
+                  >
+                    <span className="line-clamp-3">“{e.content}”</span>
+                    <span className="text-fg-muted">
+                      {e.participantId && participantLabels.get(e.participantId)
+                        ? `${participantLabels.get(e.participantId)} · `
+                        : ''}
+                      {e.sourceTitle}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </li>
+  );
+}
+
+function ThemeNameDialog({
+  open,
+  theme,
+  isPending,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  theme?: Theme;
+  isPending: boolean;
+  onClose: () => void;
+  onSave: (name: string) => Promise<void>;
+}) {
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      size="sm"
+      title={theme ? 'Rename theme' : 'New theme'}
+      description="A few plain words that describe the pattern."
+    >
+      {open && (
+        <ThemeNameForm
+          key={theme?.id ?? 'new'}
+          initial={theme?.name ?? ''}
+          submitLabel={theme ? 'Save name' : 'Add theme'}
+          isPending={isPending}
+          onClose={onClose}
+          onSave={onSave}
+        />
+      )}
+    </Dialog>
+  );
+}
+
+function ThemeNameForm({
+  initial,
+  submitLabel,
+  isPending,
+  onClose,
+  onSave,
+}: {
+  initial: string;
+  submitLabel: string;
+  isPending: boolean;
+  onClose: () => void;
+  onSave: (name: string) => Promise<void>;
+}) {
+  const [name, setName] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const value = name.trim();
+    if (!value) return setError('Give the theme a name');
+    if (value.length > 200) return setError('Keep it to 200 characters or fewer');
+    try {
+      await onSave(value);
+      onClose();
+    } catch {
+      // The mutation shows the error.
+    }
+  };
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      <Field id="theme-name" label="Theme name" error={error ?? undefined}>
+        <Input
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Unsure a booking went through"
+        />
+      </Field>
+      <div className="flex justify-end gap-2">
+        <Button variant="secondary" onClick={onClose} disabled={isPending}>
+          Cancel
+        </Button>
+        <Button type="submit" isLoading={isPending} loadingText="Saving…">
+          {submitLabel}
+        </Button>
+      </div>
+    </form>
+  );
+}
