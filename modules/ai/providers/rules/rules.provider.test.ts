@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeSourceV1, extractObservationsV2, suggestTagsV1 } from '../../tasks';
+import {
+  analyzeSourceV1,
+  extractObservationsV2,
+  suggestTagsV1,
+  suggestThemesV1,
+} from '../../tasks';
 import {
   RulesProvider,
   analyzeSource,
   extractObservations,
   sentences,
   suggestTags,
+  suggestThemes,
 } from './rules.provider';
 import { findSignals, keywords } from './signals';
 
@@ -174,6 +180,63 @@ describe('Resigna Basic', () => {
       'pain point',
     ]);
     expect(out.tags.some((t) => t.evidence === 'E2' && t.tag === 'Habit')).toBe(false);
+  });
+
+  it('groups observations by shared tags, then shared words, each in one theme', () => {
+    const obs = (n: number, text: string, tags: string[], who: string, quote: string) => ({
+      id: id(n),
+      kind: 'pain_point',
+      text,
+      tags,
+      participants: [who],
+      evidence: [{ id: id(100 + n), text: quote }],
+    });
+    const themesInput = {
+      studyGoal: 'Understand how patients book appointments',
+      researchQuestions: [],
+      existingThemes: [],
+      observations: [
+        obs(
+          1,
+          'People run into trouble with “confirmation”.',
+          ['Trust', 'Pain point'],
+          'P01',
+          'I never know if it went through.',
+        ),
+        obs(
+          2,
+          'People call the clinic to check.',
+          ['trust'],
+          'P02',
+          'I call the clinic to check again.',
+        ),
+        obs(
+          3,
+          'Reminders arrive late.',
+          [],
+          'P03',
+          'The reminder email came after the appointment.',
+        ),
+        obs(4, 'Reminders go to spam.', [], 'P02', 'My reminder email went to spam.'),
+        obs(
+          5,
+          'Parking is hard to find.',
+          ['Pain point'],
+          'P04',
+          'Parking near Apollo is impossible.',
+        ),
+      ],
+    };
+    const out = suggestThemesV1.output.parse(suggestThemes(themesInput));
+    expect(out.themes.map((t) => t.name)).toEqual(['Trust', 'Reminder']);
+    expect(out.themes[0]!.observations).toEqual(['O1', 'O2']);
+    expect(out.themes[0]!.why).toBe('2 observations from P01, P02 share the tag “Trust”.');
+    expect(out.themes[1]!.observations).toEqual(['O3', 'O4']);
+    // Kind tags ("Pain point") never become a theme; a lone observation stays unsorted.
+    expect(out.themes.flatMap((t) => t.observations)).not.toContain('O5');
+    // An existing theme isn't suggested again.
+    const again = suggestThemes({ ...themesInput, existingThemes: ['trust'] });
+    expect(again.themes.some((t) => t.name === 'Trust')).toBe(false);
   });
 
   it('costs nothing and refuses tasks it does not know', async () => {

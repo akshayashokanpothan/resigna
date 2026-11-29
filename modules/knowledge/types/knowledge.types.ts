@@ -157,3 +157,27 @@ export interface SourceSuggestions {
   tags: TagSuggestion[];
   personalData: PiiFlag[];
 }
+
+// Themes (Phase 4b) -------------------------------------------------------------
+
+/** An observation's place in a theme. */
+export interface ThemeMember {
+  observationId: string;
+  position: number;
+  origin: Origin;
+  /** 'suggested' while the theme (or the move) is an AI suggestion. */
+  validationStatus: ValidationStatus;
+}
+
+/** A recurring pattern across observations: a column on the Themes board. */
+export interface Theme {
+  id: string;
+  projectId: string;
+  name: string;
+  description: string | null;
+  origin: Origin;
+  validationStatus: ValidationStatus;
+  aiRationale: string | null;
+  createdAt: string;
+  members: ThemeMember[];
+}
