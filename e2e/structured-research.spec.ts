@@ -35,7 +35,9 @@ async function setUpStudy(page: Page) {
   const participant = page.getByRole('dialog', { name: 'Add participant' });
   await participant.getByLabel('Consent granted').check();
   await participant.getByRole('button', { name: 'Add participant' }).click();
-  await expect(page.getByRole('list', { name: 'Participants' }).getByText('P01')).toBeVisible();
+  await expect(
+    page.getByRole('list', { name: 'Participants' }).getByRole('link', { name: 'P01' }),
+  ).toBeVisible();
 
   await page.getByRole('tab', { name: /Studies/ }).click();
   await page.getByRole('button', { name: 'New study' }).click();
