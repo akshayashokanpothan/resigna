@@ -1,52 +1,211 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<!--
+  <head>
+    <meta charset="utf-8" />
+    <!--
   Confirm signup email template.
   Paste into Supabase Dashboard → Authentication → Emails → Confirm signup (subject: "Confirm your Resigna account").
   {{ .RedirectTo }} is the app's /api/auth/confirm?next=... URL, so the link lands on the same
   host (BA or GA) the user started from and works on any device. The logo loads from the GA app.
   Also sent when someone new asks for a magic link, so it carries the code too.
 -->
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="supported-color-schemes" content="dark">
-<title>Confirm your Resigna account</title>
-</head>
-<body style="margin:0;padding:0;background:#0B0D12;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0">Confirm your email to finish setting up Resigna.</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0B0D12">
-    <tr><td align="center" style="padding:40px 16px">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px">
-        <tr><td style="padding:0 4px 20px">
-          <a href="https://app.resigna.akshayashokanpothan.com" style="text-decoration:none"><img src="https://app.resigna.akshayashokanpothan.com/brand/email/resigna-logo.png" width="140" height="32" alt="Resigna" style="display:block;border:0;height:32px;width:140px;color:#F5F7FA;font-size:20px;font-weight:700"></a>
-        </td></tr>
-        <tr><td style="background:#11151C;border:1px solid #262D39;border-radius:16px;padding:32px 28px">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-            <tr><td style="font-weight:700;font-size:24px;line-height:32px;color:#F5F7FA;letter-spacing:-0.3px;padding-bottom:12px">Confirm your email</td></tr>
-            <tr><td style="font-size:15px;line-height:24px;color:#C9D1DB;padding-bottom:20px">Welcome to Resigna. Tap the button to confirm <strong style="color:#F5F7FA">{{ .Email }}</strong> and sign in.</td></tr>
-            <tr><td style="padding:4px 0 4px">
-              <a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=email" style="display:inline-block;background:#6E5CF6;color:#FFFFFF;text-decoration:none;font-weight:600;font-size:15px;line-height:20px;padding:13px 26px;border-radius:10px">Confirm and sign in</a>
-            </td></tr>
-            <tr><td style="padding:24px 0 0">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#181D26;border:1px solid #262D39;border-radius:10px">
-                <tr><td style="padding:16px 18px">
-                  <div style="font-size:13px;line-height:20px;color:#9AA5B1">Or enter this code on the sign-in page:</div>
-                  <div style="padding-top:6px;font-family:'IBM Plex Mono',SFMono-Regular,Menlo,Consolas,monospace;font-size:28px;line-height:36px;font-weight:600;letter-spacing:6px;color:#F5F7FA">{{ .Token }}</div>
-                </td></tr>
-              </table>
-            </td></tr>
-            <tr><td style="padding:20px 0 0;font-size:13px;line-height:20px;color:#9AA5B1">Button not working? Copy this link into your browser:<br><a href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=email" style="color:#8B7CFF;word-break:break-all">{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=email</a></td></tr>
-            <tr><td style="padding:20px 0 0;font-size:13px;line-height:20px;color:#9AA5B1">This link and code work once and expire in 1 hour. If you didn’t create a Resigna account, you can ignore this email.</td></tr>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="supported-color-schemes" content="dark" />
+    <title>Confirm your Resigna account</title>
+  </head>
+  <body
+    style="
+      margin: 0;
+      padding: 0;
+      background: #0b0d12;
+      font-family:
+        Inter,
+        -apple-system,
+        'Segoe UI',
+        Roboto,
+        Helvetica,
+        Arial,
+        sans-serif;
+    "
+  >
+    <div style="display: none; max-height: 0; overflow: hidden; opacity: 0">
+      Confirm your email to finish setting up Resigna.
+    </div>
+    <table
+      role="presentation"
+      width="100%"
+      cellpadding="0"
+      cellspacing="0"
+      style="background: #0b0d12"
+    >
+      <tr>
+        <td align="center" style="padding: 40px 16px">
+          <table
+            role="presentation"
+            width="100%"
+            cellpadding="0"
+            cellspacing="0"
+            style="max-width: 480px"
+          >
+            <tr>
+              <td style="padding: 0 4px 20px">
+                <a href="https://app.resigna.akshayashokanpothan.com" style="text-decoration: none"
+                  ><img
+                    src="https://app.resigna.akshayashokanpothan.com/brand/email/resigna-logo.png"
+                    width="140"
+                    height="32"
+                    alt="Resigna"
+                    style="
+                      display: block;
+                      border: 0;
+                      height: 32px;
+                      width: 140px;
+                      color: #f5f7fa;
+                      font-size: 20px;
+                      font-weight: 700;
+                    "
+                /></a>
+              </td>
+            </tr>
+            <tr>
+              <td
+                style="
+                  background: #11151c;
+                  border: 1px solid #262d39;
+                  border-radius: 16px;
+                  padding: 32px 28px;
+                "
+              >
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                  <tr>
+                    <td
+                      style="
+                        font-weight: 700;
+                        font-size: 24px;
+                        line-height: 32px;
+                        color: #f5f7fa;
+                        letter-spacing: -0.3px;
+                        padding-bottom: 12px;
+                      "
+                    >
+                      Confirm your email
+                    </td>
+                  </tr>
+                  <tr>
+                    <td
+                      style="
+                        font-size: 15px;
+                        line-height: 24px;
+                        color: #c9d1db;
+                        padding-bottom: 20px;
+                      "
+                    >
+                      Welcome to Resigna. Tap the button to confirm
+                      <strong style="color: #f5f7fa">{{ .Email }}</strong> and sign in.
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding: 4px 0 4px">
+                      <a
+                        href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=email"
+                        style="
+                          display: inline-block;
+                          background: #6e5cf6;
+                          color: #ffffff;
+                          text-decoration: none;
+                          font-weight: 600;
+                          font-size: 15px;
+                          line-height: 20px;
+                          padding: 13px 26px;
+                          border-radius: 10px;
+                        "
+                        >Confirm and sign in</a
+                      >
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding: 24px 0 0">
+                      <table
+                        role="presentation"
+                        width="100%"
+                        cellpadding="0"
+                        cellspacing="0"
+                        style="background: #181d26; border: 1px solid #262d39; border-radius: 10px"
+                      >
+                        <tr>
+                          <td style="padding: 16px 18px">
+                            <div style="font-size: 13px; line-height: 20px; color: #9aa5b1">
+                              Or enter this code on the sign-in page:
+                            </div>
+                            <div
+                              style="
+                                padding-top: 6px;
+                                font-family:
+                                  'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, monospace;
+                                font-size: 28px;
+                                line-height: 36px;
+                                font-weight: 600;
+                                letter-spacing: 6px;
+                                color: #f5f7fa;
+                              "
+                            >
+                              {{ .Token }}
+                            </div>
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td
+                      style="padding: 20px 0 0; font-size: 13px; line-height: 20px; color: #9aa5b1"
+                    >
+                      Button not working? Copy this link into your browser:<br /><a
+                        href="{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=email"
+                        style="color: #8b7cff; word-break: break-all"
+                        >{{ .RedirectTo }}&amp;token_hash={{ .TokenHash }}&amp;type=email</a
+                      >
+                    </td>
+                  </tr>
+                  <tr>
+                    <td
+                      style="padding: 20px 0 0; font-size: 13px; line-height: 20px; color: #9aa5b1"
+                    >
+                      This link and code work once and expire in 1 hour. If you didn’t create a
+                      Resigna account, you can ignore this email.
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td
+                style="
+                  padding: 20px 8px 0;
+                  font-size: 12px;
+                  line-height: 18px;
+                  color: #9aa5b1;
+                  text-align: center;
+                "
+              >
+                Resigna · Transform research into evidence-backed design.<br />
+                <a
+                  href="https://app.resigna.akshayashokanpothan.com"
+                  style="color: #9aa5b1; text-decoration: none"
+                  >Resigna</a
+                >
+                by
+                <a
+                  href="https://akshayashokanpothan.com/"
+                  style="color: #8b7cff; text-decoration: underline"
+                  >Akshay Ashokan Pothan</a
+                >
+              </td>
+            </tr>
           </table>
-        </td></tr>
-        <tr><td style="padding:20px 8px 0;font-size:12px;line-height:18px;color:#9AA5B1;text-align:center">
-          Resigna · Transform research into evidence-backed design.<br>
-          <a href="https://app.resigna.akshayashokanpothan.com" style="color:#9AA5B1;text-decoration:none">Resigna</a> by <a href="https://akshayashokanpothan.com/" style="color:#8B7CFF;text-decoration:underline">Akshay Ashokan Pothan</a>
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
-</body>
+        </td>
+      </tr>
+    </table>
+  </body>
 </html>
