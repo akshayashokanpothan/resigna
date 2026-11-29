@@ -49,6 +49,16 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
+/** A label and value on one line, for the details under the title. */
+function InlineDetail({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <dt className="text-fg-secondary">{label}</dt>
+      <dd className="text-fg">{children}</dd>
+    </div>
+  );
+}
+
 export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
   const router = useRouter();
   const { data: project } = useProject(projectId);
@@ -151,6 +161,51 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
         }
       />
 
+      {src.contentText && src.status === 'ready' && (
+        <dl className="-mt-3 mb-5 flex flex-wrap gap-x-6 gap-y-1 type-body-sm">
+          <InlineDetail label="Study">
+            {study.data ? (
+              <Link
+                href={ROUTES.study(projectId, study.data.id)}
+                className="text-accent-text hover:underline focus-ring rounded-xs"
+              >
+                {study.data.title}
+              </Link>
+            ) : (
+              '…'
+            )}
+          </InlineDetail>
+          <InlineDetail label="Participant">
+            {participant ? (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="font-mono">{participant.label}</span>
+                <Badge tone={CONSENT_META[participant.consentStatus].tone} dot>
+                  {CONSENT_META[participant.consentStatus].label}
+                </Badge>
+              </span>
+            ) : (
+              <span className="text-fg-secondary">None</span>
+            )}
+          </InlineDetail>
+          <InlineDetail label="Conducted">
+            {src.conductedAt ? (
+              formatDay(src.conductedAt)
+            ) : (
+              <span className="text-fg-secondary">Not set</span>
+            )}
+          </InlineDetail>
+          <InlineDetail label="Added">
+            {formatDate(src.createdAt)} · {src.inputMethod === 'paste' ? 'Pasted' : 'Uploaded'}
+          </InlineDetail>
+          {src.originalFilename && (
+            <InlineDetail label="File">
+              <span className="break-all">{src.originalFilename}</span>
+              <span className="text-fg-secondary"> · {formatBytes(src.sizeBytes)}</span>
+            </InlineDetail>
+          )}
+        </dl>
+      )}
+
       {participant?.consentStatus === 'withdrawn' && (
         <Notification
           tone="danger"
@@ -172,57 +227,6 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
               <span className="type-caption text-fg-secondary">
                 {words.toLocaleString('en-US')} words
               </span>
-            }
-            details={
-              <div className="flex flex-col gap-4">
-                <dl className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
-                  <Detail label="Study">
-                    {study.data ? (
-                      <Link
-                        href={ROUTES.study(projectId, study.data.id)}
-                        className="text-accent-text hover:underline focus-ring rounded-xs"
-                      >
-                        {study.data.title}
-                      </Link>
-                    ) : (
-                      '…'
-                    )}
-                  </Detail>
-                  <Detail label="Participant">
-                    {participant ? (
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono">{participant.label}</span>
-                        <Badge tone={CONSENT_META[participant.consentStatus].tone} dot>
-                          {CONSENT_META[participant.consentStatus].label}
-                        </Badge>
-                      </span>
-                    ) : (
-                      <span className="text-fg-secondary">None</span>
-                    )}
-                  </Detail>
-                  <Detail label="Date conducted">
-                    {src.conductedAt ? (
-                      formatDay(src.conductedAt)
-                    ) : (
-                      <span className="text-fg-secondary">Not set</span>
-                    )}
-                  </Detail>
-                  <Detail label="Added">
-                    {formatDate(src.createdAt)} ·{' '}
-                    {src.inputMethod === 'paste' ? 'Pasted' : 'Uploaded'}
-                  </Detail>
-                  {src.originalFilename && (
-                    <Detail label="File">
-                      <span className="break-all">{src.originalFilename}</span>
-                      <span className="text-fg-secondary"> · {formatBytes(src.sizeBytes)}</span>
-                    </Detail>
-                  )}
-                </dl>
-                <p className="px-1 type-caption text-fg-secondary">
-                  Source text is original research and can’t be edited, so evidence taken from it
-                  always matches what was said.
-                </p>
-              </div>
             }
           />
         </Suspense>

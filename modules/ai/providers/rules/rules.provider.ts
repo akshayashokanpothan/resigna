@@ -33,7 +33,8 @@ export class RulesProvider implements AIProvider {
 
 // Evidence and personal data ------------------------------------------------------
 
-const LABEL = /^[\p{L}\p{N} ._-]{1,40}:\s*/u;
+/** A turn's lead-in: an optional timestamp ("[00:01:23]", "00:01:23") and speaker label ("P01:"). */
+const LABEL = /^(?:\[?\d{1,2}(?::\d{2}){1,2}(?:[.,]\d+)?\]?\s*)?(?:[\p{L}\p{N} ._-]{1,40}:\s*)?/u;
 
 /** Sentences of a text, as exact substrings. */
 export function sentences(text: string): string[] {

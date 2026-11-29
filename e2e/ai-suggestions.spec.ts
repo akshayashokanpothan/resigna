@@ -50,10 +50,11 @@ test.describe('AI suggestions', () => {
       timeout: 30_000,
     });
 
-    await page.getByRole('tab', { name: /AI suggestions/ }).click();
+    // The AI bar sits on top of the source text; results open in the review list.
+    const bar = page.getByRole('region', { name: 'AI suggestions for this source' });
+    await expect(bar.getByText(/Resigna Basic/)).toBeVisible();
+    await bar.getByRole('button', { name: 'Find evidence' }).click();
     const panel = page.getByTestId('ai-suggestions');
-    await expect(panel.getByText(/Resigna Basic/).first()).toBeVisible();
-    await panel.getByRole('button', { name: 'Find evidence' }).click();
 
     // Evidence suggestions cite the exact words, without the speaker label.
     const suggested = panel.getByRole('region', { name: 'Suggested evidence' });
@@ -72,6 +73,7 @@ test.describe('AI suggestions', () => {
     // Accept one quote, dismiss the other.
     const first = suggested.getByRole('listitem').filter({ hasText: 'called the hospital' });
     await first.getByRole('button', { name: 'Accept' }).click();
+    await expect(first).toBeHidden();
     const rest = suggested.getByRole('listitem').first();
     if (await rest.isVisible().catch(() => false)) {
       await rest.getByRole('button', { name: 'Dismiss evidence suggestion' }).click();
@@ -82,8 +84,8 @@ test.describe('AI suggestions', () => {
     ).toBeVisible();
 
     // Observations from accepted evidence; edit one before accepting.
-    await page.getByRole('tab', { name: /AI suggestions/ }).click();
-    await panel.getByRole('button', { name: 'Suggest observations' }).click();
+    await page.getByRole('tab', { name: /^Suggestions/ }).click();
+    await bar.getByRole('button', { name: 'Suggest observations' }).click();
     const observations = panel.getByRole('region', { name: 'Suggested observations' });
     await expect(observations.getByText(/People run into trouble with/)).toBeVisible();
     await observations.getByRole('button', { name: 'Edit' }).first().click();

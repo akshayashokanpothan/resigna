@@ -73,7 +73,7 @@ export function Tabs({ label, items, value, onValueChange, children, className }
               disabled={tab.disabled}
               onClick={() => onValueChange(tab.id)}
               className={cn(
-                'relative -mb-px inline-flex h-9 items-center gap-2 rounded-t-sm border-b-2 px-3 text-sm',
+                'relative -mb-px inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-t-sm border-b-2 px-3 text-sm',
                 'transition-colors duration-fast ease-standard focus-ring-inset',
                 selected
                   ? 'border-accent font-medium text-fg'
