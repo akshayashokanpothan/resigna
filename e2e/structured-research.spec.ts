@@ -96,7 +96,10 @@ test.describe('structured research', () => {
 
     // Save a quote as evidence.
     await selectInReader(page, QUOTE);
-    await page.getByRole('button', { name: 'Save as evidence' }).click();
+    await page
+      .getByRole('toolbar', { name: 'Selected text' })
+      .getByRole('button', { name: 'Save as evidence' })
+      .click();
     const evidence = page.getByRole('list', { name: 'Evidence' });
     await expect(evidence.getByText(`“${QUOTE}”`)).toBeVisible();
     await expect(reader.locator('mark', { hasText: 'called the hospital again' })).toBeVisible();
@@ -109,7 +112,10 @@ test.describe('structured research', () => {
 
     // An observation from a second selection: the speaker label is left out of the quote.
     await selectInReader(page, 'P01: A text message straight away.');
-    await page.getByRole('button', { name: 'Add observation' }).click();
+    await page
+      .getByRole('toolbar', { name: 'Selected text' })
+      .getByRole('button', { name: 'Add observation' })
+      .click();
     const dialog = page.getByRole('dialog', { name: 'Add observation' });
     await expect(dialog.getByText('“A text message straight away.”')).toBeVisible();
     await dialog.getByLabel('Observation').fill('Patients want instant confirmation');
