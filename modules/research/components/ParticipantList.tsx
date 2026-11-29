@@ -1,6 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { ROUTES } from '@/shared/constants/routes';
 import { Badge } from '@/shared/components/Badge';
 import { IconButton } from '@/shared/components/IconButton';
 import { Menu } from '@/shared/components/Menu';
@@ -8,13 +10,20 @@ import { CONSENT_META } from '../domain/research.domain';
 import type { Participant, ResearchSourceSummary } from '../types/research.types';
 
 interface ParticipantListProps {
+  projectId: string;
   participants: Participant[];
   sources: ResearchSourceSummary[];
   onEdit: (participant: Participant) => void;
   onPurge: (participant: Participant) => void;
 }
 
-export function ParticipantList({ participants, sources, onEdit, onPurge }: ParticipantListProps) {
+export function ParticipantList({
+  projectId,
+  participants,
+  sources,
+  onEdit,
+  onPurge,
+}: ParticipantListProps) {
   return (
     <ul role="list" aria-label="Participants" className="flex flex-col">
       {participants.map((participant) => {
@@ -34,7 +43,12 @@ export function ParticipantList({ participants, sources, onEdit, onPurge }: Part
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-sm font-medium text-fg">{participant.label}</span>
+                <Link
+                  href={ROUTES.participant(projectId, participant.id)}
+                  className="rounded-xs font-mono text-sm font-medium text-fg hover:text-accent-text hover:underline focus-ring"
+                >
+                  {participant.label}
+                </Link>
                 <Badge tone={consent.tone} dot>
                   {consent.label}
                 </Badge>

@@ -47,6 +47,10 @@ export interface Study {
   status: StudyStatus;
   startsOn: string | null;
   endsOn: string | null;
+  /** AI may use evidence from limited-consent participants in this study (decision AI6). */
+  aiIncludeLimitedConsent: boolean;
+  /** AI may use this study's sources marked sensitive. */
+  aiIncludeSensitiveSources: boolean;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
@@ -60,6 +64,8 @@ export interface StudyInput {
   status: StudyStatus;
   startsOn: string | null;
   endsOn: string | null;
+  aiIncludeLimitedConsent: boolean;
+  aiIncludeSensitiveSources: boolean;
 }
 
 export interface Participant {
@@ -103,6 +109,9 @@ export interface ResearchSourceSummary {
 export interface ResearchSource extends ResearchSourceSummary {
   contentText: string | null;
   storagePath: string | null;
+  /** Why reading the text failed, in words a researcher can act on. */
+  errorMessage: string | null;
+  normalizedAt: string | null;
 }
 
 export interface SourceMetadataInput {

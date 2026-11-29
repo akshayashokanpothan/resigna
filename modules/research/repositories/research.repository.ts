@@ -35,6 +35,8 @@ export interface ResearchRepository {
   createSource(input: CreateSourceInput): Promise<ResearchSourceSummary>;
   updateSourceMetadata(id: string, input: SourceMetadataInput): Promise<ResearchSourceSummary>;
   deleteSource(id: string): Promise<void>;
+  /** Reads the source's text and segments it on the server (a background job). */
+  extractSource(id: string): Promise<{ status: string; errorMessage: string | null }>;
   /** A short-lived link to download the original uploaded file. */
   sourceDownloadUrl(storagePath: string): Promise<string>;
 

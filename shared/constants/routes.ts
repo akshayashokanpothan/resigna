@@ -9,10 +9,13 @@ export const ROUTES = {
   signup: '/signup',
   landing: '/landing',
   projects: '/projects',
-  project: (id: string, tab?: 'studies' | 'sources' | 'participants') =>
+  project: (id: string, tab?: 'studies' | 'sources' | 'participants' | 'observations') =>
     tab ? `/projects/${id}?tab=${tab}` : `/projects/${id}`,
   study: (projectId: string, studyId: string) => `/projects/${projectId}/studies/${studyId}`,
-  source: (projectId: string, sourceId: string) => `/projects/${projectId}/sources/${sourceId}`,
+  source: (projectId: string, sourceId: string, evidenceId?: string) =>
+    `/projects/${projectId}/sources/${sourceId}${evidenceId ? `?evidence=${evidenceId}` : ''}`,
+  participant: (projectId: string, participantId: string) =>
+    `/projects/${projectId}/participants/${participantId}`,
   research: (query?: string) => (query ? `/research?q=${encodeURIComponent(query)}` : '/research'),
   settings: '/settings',
   designSystem: '/design-system',

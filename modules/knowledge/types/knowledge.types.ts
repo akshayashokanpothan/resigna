@@ -1,0 +1,122 @@
+/** Layer 2 of the Knowledge Model, Organize: evidence, observations, tags and source structure. */
+
+export type SegmentKind = 'turn' | 'paragraph' | 'cue' | 'row' | 'page';
+
+export interface SourceSegment {
+  id: string;
+  ordinal: number;
+  kind: SegmentKind;
+  /** Code point offsets into the source text, end exclusive. */
+  startOffset: number;
+  endOffset: number;
+  speaker: string | null;
+  startMs: number | null;
+  endMs: number | null;
+  pageNumber: number | null;
+  fields: Record<string, string> | null;
+}
+
+export interface SourceSpeaker {
+  sourceId: string;
+  speaker: string;
+  participantId: string | null;
+  isResearcher: boolean;
+  segmentCount: number;
+}
+
+export type EvidenceType = 'quote' | 'excerpt' | 'response' | 'data_point' | 'field_note';
+export type Origin = 'human' | 'ai' | 'import';
+export type ValidationStatus = 'draft' | 'suggested' | 'accepted' | 'rejected';
+
+export type TagCategory =
+  | 'theme'
+  | 'pain_point'
+  | 'need'
+  | 'behaviour'
+  | 'emotion'
+  | 'persona_trait'
+  | 'journey_stage'
+  | 'custom';
+
+export interface Tag {
+  id: string;
+  name: string;
+  category: TagCategory;
+  color: string | null;
+}
+
+export interface Evidence {
+  id: string;
+  projectId: string;
+  sourceId: string;
+  participantId: string | null;
+  evidenceType: EvidenceType;
+  content: string;
+  startOffset: number | null;
+  endOffset: number | null;
+  startMs: number | null;
+  speaker: string | null;
+  origin: Origin;
+  validationStatus: ValidationStatus;
+  createdAt: string;
+  tags: Tag[];
+  observationIds: string[];
+}
+
+/** Evidence with where it came from, for lists outside its source. */
+export interface EvidenceWithSource extends Evidence {
+  sourceTitle: string;
+  studyId: string;
+}
+
+export type ObservationKind =
+  'behaviour' | 'pain_point' | 'need' | 'goal' | 'motivation' | 'expectation' | 'other';
+
+export interface ObservationEvidence {
+  linkId: string;
+  evidenceId: string;
+  content: string;
+  sourceId: string;
+  sourceTitle: string;
+  participantId: string | null;
+  stance: 'supports' | 'contradicts' | 'context';
+}
+
+export interface Observation {
+  id: string;
+  projectId: string;
+  studyId: string | null;
+  kind: ObservationKind | null;
+  content: string;
+  origin: Origin;
+  validationStatus: ValidationStatus;
+  createdAt: string;
+  tags: Tag[];
+  evidence: ObservationEvidence[];
+}
+
+export interface CreateEvidenceInput {
+  projectId: string;
+  sourceId: string;
+  createdBy: string;
+  content: string;
+  startOffset: number;
+  endOffset: number;
+  startMs: number | null;
+  speaker: string | null;
+  participantId: string | null;
+  evidenceType: EvidenceType;
+}
+
+export interface ObservationInput {
+  kind: ObservationKind | null;
+  content: string;
+}
+
+export interface EvidenceUsage {
+  targetType: 'observation' | 'theme' | 'insight' | 'opportunity' | 'decision' | 'artifact_version';
+  targetId: string;
+  label: string;
+  stance: string | null;
+  via: 'direct' | 'observation' | 'citation';
+}
