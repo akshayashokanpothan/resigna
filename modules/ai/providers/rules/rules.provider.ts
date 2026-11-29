@@ -160,6 +160,9 @@ const TEMPLATE: Record<SignalKind, (topic: string) => string> = {
   goal: (t) => `People are trying to get ${t} done`,
 };
 
+/** Words ending like verbs ("calling", "happened") usually make weaker topics than nouns. */
+const verbLike = (w: string) => /(?:ing|ed)$/.test(w);
+
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function extractObservations(i: ExtractObservationsV2Input): ExtractObservationsV2Output {
@@ -171,6 +174,12 @@ export function extractObservations(i: ExtractObservationsV2Input): ExtractObser
   }));
   const existing = new Set(i.existing.map((s) => s.toLowerCase()));
   const study = new Set(keywords([i.studyGoal ?? '', ...i.researchQuestions].join(' ')));
+  // Names of people and companies (capitalised mid-sentence) make poor topics and may be personal data.
+  const names = new Set(
+    i.evidence.flatMap((e) =>
+      [...e.text.matchAll(/(?<=[\p{Ll},;] )\p{Lu}[\p{Ll}'’-]+/gu)].map((m) => m[0].toLowerCase()),
+    ),
+  );
   const observations: ExtractObservationsV2Output['observations'] = [];
 
   const byKind = new Map<SignalKind, typeof items>();
@@ -186,11 +195,12 @@ export function extractObservations(i: ExtractObservationsV2Input): ExtractObser
     const counts = new Map<string, number>();
     for (const it of group) for (const w of it.words) counts.set(w, (counts.get(w) ?? 0) + 1);
     const topics = [...counts.entries()]
-      .filter(([, c]) => c >= 2 || group.length === 1)
+      .filter(([w, c]) => !names.has(w) && (c >= 2 || group.length === 1))
       .sort(
         (a, b) =>
           b[1] - a[1] ||
           Number(study.has(b[0])) - Number(study.has(a[0])) ||
+          Number(verbLike(a[0])) - Number(verbLike(b[0])) ||
           b[0].length - a[0].length,
       )
       .slice(0, 3);

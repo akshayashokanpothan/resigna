@@ -63,11 +63,17 @@ test.describe('AI suggestions', () => {
     ).toBeVisible();
     await expect(page.locator('mark[data-suggested]').first()).toBeVisible();
 
-    // The email is flagged; hiding it from AI keeps the source text as it was.
+    // The selector shows one kind at a time. The email is flagged; hiding it
+    // from AI keeps the source text as it was.
+    const show = panel.getByRole('group', { name: 'Show suggestions' });
+    await show.getByRole('button', { name: /Personal data/ }).click();
+    await expect(suggested).toBeHidden();
     const pii = panel.getByRole('region', { name: 'Possible personal data' });
     await expect(pii.getByText('sam.p@example.com')).toBeVisible();
     await pii.getByRole('button', { name: 'Hide from AI' }).first().click();
     await expect(pii).toBeHidden();
+    // Nothing left in that kind: back to All.
+    await expect(suggested).toBeVisible();
     await expect(page.getByTestId('source-reader')).toContainText('sam.p@example.com');
 
     // Accept one quote, dismiss the other.

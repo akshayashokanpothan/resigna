@@ -232,7 +232,10 @@ const STOPWORDS = new Set(
     'know think mean kind sort got get going go went said say says lot bit maybe actually ' +
     'well um uh oh one two way time something anything everything nothing someone people ' +
     "don't didn't can't couldn't wasn't isn't it's i'm i've i'd that's there's they're " +
-    'want need wish would like sure still even much many make made us let back'
+    'want need wish would like sure still even much many make made us let back ' +
+    'honestly basically literally probably definitely totally usually always never often ' +
+    'sometimes gets getting kinda gonna wanna happen happens happened feel feels felt ' +
+    'come comes came take takes took looks seems seemed'
   ).split(' '),
 );
 
