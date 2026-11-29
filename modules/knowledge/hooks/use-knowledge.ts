@@ -5,6 +5,7 @@ import { queryKeys } from '@/shared/constants/query-keys';
 import { AppError } from '@/shared/errors/AppError';
 import { ErrorCode } from '@/shared/errors/error-codes';
 import { toast } from '@/shared/utils/toast';
+import { runAIStream } from '@/modules/ai/hooks/use-ai-run';
 import { knowledgeService } from '../services/knowledge.service';
 import type {
   CreateEvidenceInput,
@@ -237,53 +238,28 @@ export interface SuggestionRunResult {
   costUsd: number;
 }
 
-class SuggestionRunError extends Error {
-  constructor(
-    message: string,
-    readonly code: string | null,
-  ) {
-    super(message);
-  }
-}
+const RUN_TITLES: Record<SuggestionKind, string> = {
+  evidence: 'Finding evidence',
+  observations: 'Suggesting observations',
+  tags: 'Suggesting tags',
+};
 
-/** Asks the AI for one kind of suggestion on a source (server route; every guard runs there). */
+/** Where a source's AI run shows its steps (see AIRunSteps). */
+export const sourceRunKey = (sourceId: string) => `source:${sourceId}`;
+
+/** Asks the AI for one kind of suggestion on a source; its steps stream in (server route; every guard runs there). */
 export function useRunSuggestions(projectId: string, sourceId: string) {
   const invalidate = useInvalidate(projectId);
   return useMutation({
-    mutationFn: async (kind: SuggestionKind): Promise<SuggestionRunResult> => {
-      const res = await fetch(`/api/ai/sources/${sourceId}/suggestions`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ kind }),
-      });
-      const body = (await res.json().catch(() => ({}))) as {
-        result?: SuggestionRunResult;
-        error?: string;
-        code?: string;
-      };
-      if (!res.ok || !body.result) {
-        throw new SuggestionRunError(
-          body.error ?? 'Could not run AI suggestions.',
-          body.code ?? null,
-        );
-      }
-      return body.result;
-    },
-    onSuccess: (r, kind) => {
-      void invalidate();
-      const made =
-        kind === 'evidence'
-          ? r.created.evidence + r.created.personalData
-          : kind === 'observations'
-            ? r.created.observations
-            : r.created.tags;
-      toast.success(
-        made === 0
-          ? 'No new suggestions this time'
-          : `${made} new suggestion${made === 1 ? '' : 's'} to review`,
-      );
-    },
-    onError: (error) => toast.error(error.message),
+    mutationFn: (kind: SuggestionKind) =>
+      runAIStream<SuggestionRunResult>({
+        key: sourceRunKey(sourceId),
+        title: RUN_TITLES[kind],
+        url: `/api/ai/sources/${sourceId}/suggestions`,
+        body: { kind },
+      }),
+    // The steps panel shows the outcome, including any failure.
+    onSuccess: () => void invalidate(),
   });
 }
 

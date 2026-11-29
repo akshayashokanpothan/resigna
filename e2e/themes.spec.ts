@@ -76,6 +76,10 @@ test.describe('Themes', () => {
 
     await page.getByRole('button', { name: 'Suggest themes' }).click();
     const theme = board.getByRole('region', { name: 'Theme: Reminder' });
+    // The run shows its steps as it goes.
+    const progress = page.getByRole('region', { name: 'AI progress' });
+    await expect(progress).toContainText('Checking each theme groups real observations');
+    await expect(progress).toContainText('done', { timeout: 15_000 });
     await expect(theme.getByText('AI suggestion')).toBeVisible();
     await expect(theme).toContainText('3 observations from P01 mention “reminder”.');
     await expect(theme).toContainText('3 observations · 3 quotes · 1 of 1 participants');

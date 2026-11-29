@@ -1,0 +1,94 @@
+'use client';
+
+import { Check, Circle, Loader2, Sparkles, X } from 'lucide-react';
+import { IconButton } from '@/shared/components/IconButton';
+import { cn } from '@/shared/utils/cn';
+import { useAIRun, useAIRunStore } from '../hooks/use-ai-run';
+
+/**
+ * What the AI is doing, step by step, while a run streams in: what it may
+ * read, what it reads, how it checks its work, and what waits for review.
+ * Stays after the run as a short record until it's closed or a new run starts.
+ */
+export function AIRunSteps({ runKey, className }: { runKey: string; className?: string }) {
+  const run = useAIRun(runKey);
+  const clear = useAIRunStore((s) => s.set);
+  if (!run) return null;
+  const running = run.status === 'running';
+
+  return (
+    <section
+      aria-label="AI progress"
+      aria-live="polite"
+      aria-busy={running}
+      className={cn(
+        'flex flex-col gap-3 rounded-card border bg-surface-raised p-3',
+        run.status === 'failed' ? 'border-danger-text' : 'border-accent-border',
+        className,
+      )}
+    >
+      <header className="flex items-center gap-2">
+        <Sparkles size={16} className="shrink-0 text-accent-text" aria-hidden="true" />
+        <h3 className="min-w-0 flex-1 type-label text-fg">
+          {run.title}{' '}
+          <span className="ml-1 font-normal text-fg-secondary">
+            {running ? '· working…' : run.status === 'done' ? '· done' : '· stopped'}
+          </span>
+        </h3>
+        {!running && (
+          <IconButton
+            icon={X}
+            size="sm"
+            label="Close AI progress"
+            tooltipSide="left"
+            onClick={() => clear(runKey, undefined)}
+          />
+        )}
+      </header>
+      <ol className="flex flex-col gap-2.5">
+        {run.steps.map((s, i) => (
+          <li key={s.id} className="flex gap-2.5">
+            <span
+              className={cn(
+                'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border',
+                s.state === 'done' && 'border-transparent bg-success-subtle text-success-text',
+                s.state === 'running' && 'border-accent-border text-accent-text',
+                s.state === 'failed' && 'border-transparent bg-danger-subtle text-danger-text',
+              )}
+              aria-hidden="true"
+            >
+              {s.state === 'done' ? (
+                <Check size={12} />
+              ) : s.state === 'running' ? (
+                <Loader2 size={12} className="animate-spin" />
+              ) : (
+                <X size={12} />
+              )}
+            </span>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="type-body-sm text-fg">
+                <span className="sr-only">
+                  Step {i + 1}, {s.state === 'running' ? 'in progress' : s.state}:{' '}
+                </span>
+                {s.label}
+              </span>
+              {s.detail && <span className="type-caption text-fg-secondary">{s.detail}</span>}
+            </div>
+          </li>
+        ))}
+        {running && run.steps.length === 0 && (
+          <li className="flex gap-2.5 text-fg-muted">
+            <span
+              className="mt-0.5 flex size-5 shrink-0 items-center justify-center"
+              aria-hidden="true"
+            >
+              <Circle size={10} />
+            </span>
+            <span className="type-body-sm">Starting…</span>
+          </li>
+        )}
+      </ol>
+      {run.error && <p className="type-body-sm text-danger-text">{run.error}</p>}
+    </section>
+  );
+}
