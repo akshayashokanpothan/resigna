@@ -6,7 +6,13 @@ import { AppError } from '@/shared/errors/AppError';
 import { ErrorCode } from '@/shared/errors/error-codes';
 import { toast } from '@/shared/utils/toast';
 import { knowledgeService } from '../services/knowledge.service';
-import type { CreateEvidenceInput, ObservationInput, TagCategory } from '../types/knowledge.types';
+import type {
+  CreateEvidenceInput,
+  ObservationInput,
+  PiiFlag,
+  TagCategory,
+  TagSuggestion,
+} from '../types/knowledge.types';
 
 const keys = queryKeys.research;
 
@@ -205,4 +211,129 @@ export function useTagActions(projectId: string) {
     onError: (error) => toast.error('Could not remove the tag. Please try again.', error),
   });
   return { create, assign, unassign };
+}
+
+// AI suggestions (Phase 4a) ------------------------------------------------------
+
+export function useSourceSuggestions(projectId: string, sourceId: string) {
+  return useQuery({
+    queryKey: keys.suggestions(projectId, sourceId),
+    queryFn: () => knowledgeService().listSuggestions(sourceId),
+  });
+}
+
+export function usePiiFlags(projectId: string, sourceId: string) {
+  return useQuery({
+    queryKey: keys.piiFlags(projectId, sourceId),
+    queryFn: () => knowledgeService().listPiiFlags(sourceId),
+  });
+}
+
+export type SuggestionKind = 'evidence' | 'observations' | 'tags';
+
+export interface SuggestionRunResult {
+  created: { evidence: number; personalData: number; observations: number; tags: number };
+  dropped: number;
+  costUsd: number;
+}
+
+class SuggestionRunError extends Error {
+  constructor(
+    message: string,
+    readonly code: string | null,
+  ) {
+    super(message);
+  }
+}
+
+/** Asks the AI for one kind of suggestion on a source (server route; every guard runs there). */
+export function useRunSuggestions(projectId: string, sourceId: string) {
+  const invalidate = useInvalidate(projectId);
+  return useMutation({
+    mutationFn: async (kind: SuggestionKind): Promise<SuggestionRunResult> => {
+      const res = await fetch(`/api/ai/sources/${sourceId}/suggestions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ kind }),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        result?: SuggestionRunResult;
+        error?: string;
+        code?: string;
+      };
+      if (!res.ok || !body.result) {
+        throw new SuggestionRunError(
+          body.error ?? 'Could not run AI suggestions.',
+          body.code ?? null,
+        );
+      }
+      return body.result;
+    },
+    onSuccess: (r, kind) => {
+      void invalidate();
+      const made =
+        kind === 'evidence'
+          ? r.created.evidence + r.created.personalData
+          : kind === 'observations'
+            ? r.created.observations
+            : r.created.tags;
+      toast.success(
+        made === 0
+          ? 'No new suggestions this time'
+          : `${made} new suggestion${made === 1 ? '' : 's'} to review`,
+      );
+    },
+    onError: (error) => toast.error(error.message),
+  });
+}
+
+export function useReviewSuggestions(projectId: string, userId: string | undefined) {
+  const invalidate = useInvalidate(projectId);
+  const repo = () => knowledgeService();
+  const need = () => {
+    if (!userId) throw new Error('Your session is still loading. Please try again in a moment.');
+    return userId;
+  };
+  const onError = (error: Error) =>
+    toast.error('Could not save your review. Please try again.', error);
+  return {
+    evidence: useMutation({
+      mutationFn: (args: { ids: string[]; accept: boolean }) =>
+        repo().reviewEvidence(args.ids, need(), args.accept),
+      onSuccess: () => void invalidate(),
+      onError,
+    }),
+    observation: useMutation({
+      mutationFn: (args: { id: string; accept: boolean; edits?: ObservationInput }) =>
+        repo().reviewObservation(args.id, need(), args.accept, args.edits),
+      onSuccess: () => void invalidate(),
+      onError,
+    }),
+    tag: useMutation({
+      mutationFn: (args: { suggestion: TagSuggestion; accept: boolean }) =>
+        repo().reviewTag(args.suggestion, need(), args.accept),
+      onSuccess: () => void invalidate(),
+      onError,
+    }),
+    pii: useMutation({
+      mutationFn: (args: { id: string; accept: boolean }) =>
+        repo().reviewPiiFlag(args.id, need(), args.accept),
+      onSuccess: () => void invalidate(),
+      onError,
+    }),
+    flag: useMutation({
+      mutationFn: (args: {
+        sourceId: string;
+        content: string;
+        startOffset: number;
+        endOffset: number;
+        category: PiiFlag['category'];
+      }) => repo().flagPii({ projectId, userId: need(), ...args }),
+      onSuccess: () => {
+        void invalidate();
+        toast.success('Marked as personal data');
+      },
+      onError,
+    }),
+  };
 }

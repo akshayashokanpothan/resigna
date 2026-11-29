@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   loadAISettings,
   loadEligibleEvidence,
+  loadEligibleSegments,
   spendThisMonth,
 } from '../repositories/ai.repository';
 import type { AIProvider, AITask } from '../types';
@@ -24,6 +25,8 @@ export async function runAITask<I, O>(
     task: AITask<I, O>;
     input: I;
     provider: AIProvider;
+    /** Set when the task reads a source's text: its segments are checked against the consent filter. */
+    sourceId?: string;
   },
 ) {
   const { data: project, error } = await supabase
@@ -47,6 +50,7 @@ export async function runAITask<I, O>(
           model: 'pending',
           status: 'running',
           input_evidence_ids: run.evidenceIds,
+          input_segment_ids: run.segmentIds,
           input_sha256: createHash('sha256').update(run.prompt).digest('hex'),
           triggered_by: args.userId,
           started_at: new Date().toISOString(),
@@ -94,6 +98,10 @@ export async function runAITask<I, O>(
       spend: () => spendThisMonth(supabase, workspaceId),
       eligibleEvidenceIds: async () =>
         new Set((await loadEligibleEvidence(supabase, args.projectId)).map((e) => e.evidenceId)),
+      eligibleSegmentIds: async () =>
+        args.sourceId
+          ? new Set((await loadEligibleSegments(supabase, args.sourceId)).map((s) => s.segmentId))
+          : new Set<string>(),
     },
   });
 }

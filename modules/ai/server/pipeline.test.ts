@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FakeAIProvider } from '../providers/fake.provider';
-import { extractObservationsV1 } from '../tasks';
+import { analyzeSourceV1, extractObservationsV1 } from '../tasks';
 import { DEFAULT_AI_SETTINGS } from '../types';
 import { AIRunError, runTaskPipeline, type AIRunRecorder } from './pipeline';
 
@@ -90,6 +90,12 @@ describe('AI run pipeline', () => {
     expect(capped.runs).toHaveLength(0);
   });
 
+  it('lets a free engine run past the cap, since it costs nothing', async () => {
+    const capped = setup({ spend: 5 });
+    Object.assign(capped.provider, { free: true });
+    expect(await codeOf(capped.run())).toBe('ok');
+  });
+
   it('refuses evidence the consent filter excludes, before calling the provider', async () => {
     const { run, provider, runs } = setup({ eligible: [E1] });
     expect(await codeOf(run())).toBe('ineligible_evidence');
@@ -109,5 +115,60 @@ describe('AI run pipeline', () => {
     });
     expect(await codeOf(invented.run())).toBe('uncited_evidence');
     expect(invented.runs[0]!.finished).toMatchObject({ status: 'failed' });
+  });
+});
+
+describe('runTaskPipeline with source segments', () => {
+  const SEG1 = '44444444-4444-4444-8444-444444444444';
+  const SEG2 = '55555555-5555-4555-8555-555555555555';
+  const segInput = {
+    studyGoal: null,
+    researchQuestions: [],
+    sourceType: 'interview_transcript',
+    segments: [
+      { id: SEG1, speaker: 'Mod', isResearcher: true, participant: null, text: 'How do you book?' },
+      { id: SEG2, speaker: 'P04', isResearcher: false, participant: 'P04', text: 'P04: I call.' },
+    ],
+  };
+  const recorder: AIRunRecorder = { start: async () => 'run-1', finish: async () => undefined };
+  const guards = (eligible: string[]) => ({
+    settings: async () => ({ workspaceId: 'w', ...DEFAULT_AI_SETTINGS, aiEnabled: true }),
+    spend: async () => 0,
+    eligibleEvidenceIds: async () => new Set<string>(),
+    eligibleSegmentIds: async () => new Set(eligible),
+  });
+
+  it('refuses segments the consent filter excludes', async () => {
+    const provider = new FakeAIProvider(() => ({ quotes: [], personalData: [] }));
+    await expect(
+      runTaskPipeline({
+        task: analyzeSourceV1,
+        input: segInput,
+        provider,
+        recorder,
+        guards: guards([SEG1]),
+      }),
+    ).rejects.toMatchObject({ code: 'ineligible_evidence' });
+    expect(provider.calls).toHaveLength(0);
+  });
+
+  it('shows segments as S refs and resolves the refs it cites', async () => {
+    const provider = new FakeAIProvider(() => ({
+      quotes: [
+        { segment: 'S2', quote: 'I call.', why: 'Books by phone' },
+        { segment: 'S9', quote: 'Made up', why: 'No such segment' },
+      ],
+      personalData: [],
+    }));
+    const result = await runTaskPipeline({
+      task: analyzeSourceV1,
+      input: segInput,
+      provider,
+      recorder,
+      guards: guards([SEG1, SEG2]),
+    });
+    expect(provider.calls[0]!.prompt).toContain('[S1] (RESEARCHER) How do you book?');
+    expect(provider.calls[0]!.prompt).toContain('[S2] (P04) P04: I call.');
+    expect(analyzeSourceV1.citedSegmentIds!(result.output, segInput)).toEqual([SEG2]);
   });
 });

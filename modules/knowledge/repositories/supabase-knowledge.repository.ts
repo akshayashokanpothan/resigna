@@ -8,6 +8,9 @@ import type {
   EvidenceWithSource,
   Observation,
   ObservationInput,
+  PiiFlag,
+  SourceSuggestions,
+  TagSuggestion,
   SourceSegment,
   SourceSpeaker,
   Tag,
@@ -21,7 +24,7 @@ function fail(code: ErrorCode, error: PostgrestError | Error | { message: string
 }
 
 const EVIDENCE_COLUMNS =
-  'id, project_id, source_id, participant_id, evidence_type, content, start_offset, end_offset, start_ms, speaker, origin, validation_status, created_at, tag_assignments(tags(id, name, category, color)), evidence_links(observation_id)';
+  'id, project_id, source_id, participant_id, evidence_type, content, start_offset, end_offset, start_ms, speaker, origin, validation_status, ai_rationale, created_at, tag_assignments(validation_status, tags(id, name, category, color)), evidence_links(observation_id, validation_status)';
 
 function mapTag(row: Row): Tag {
   return {
@@ -32,8 +35,10 @@ function mapTag(row: Row): Tag {
   };
 }
 
+/** Accepted tags only; AI-suggested tags wait in the suggestions panel. */
 function tagsOf(row: Row): Tag[] {
   return ((row['tag_assignments'] as Row[] | null) ?? [])
+    .filter((a) => (a['validation_status'] ?? 'accepted') === 'accepted')
     .map((a) => a['tags'] as Row | null)
     .filter((t): t is Row => !!t)
     .map(mapTag)
@@ -54,9 +59,11 @@ function mapEvidence(row: Row): Evidence {
     speaker: (row['speaker'] as string | null) ?? null,
     origin: row['origin'] as Evidence['origin'],
     validationStatus: row['validation_status'] as Evidence['validationStatus'],
+    aiRationale: (row['ai_rationale'] as string | null) ?? null,
     createdAt: row['created_at'] as string,
     tags: tagsOf(row),
     observationIds: ((row['evidence_links'] as Row[] | null) ?? [])
+      .filter((l) => (l['validation_status'] ?? 'accepted') === 'accepted')
       .map((l) => l['observation_id'] as string | null)
       .filter((id): id is string => !!id),
   };
@@ -86,11 +93,12 @@ function mapObservation(row: Row): Observation {
     content: row['content'] as string,
     origin: row['origin'] as Observation['origin'],
     validationStatus: row['validation_status'] as Observation['validationStatus'],
+    aiRationale: (row['ai_rationale'] as string | null) ?? null,
     createdAt: row['created_at'] as string,
     tags: tagsOf(row),
     evidence: ((row['evidence_links'] as Row[] | null) ?? []).flatMap((l) => {
       const e = l['evidence'] as Row | null;
-      if (!e) return [];
+      if (!e || l['validation_status'] === 'rejected') return [];
       const source = e['research_sources'] as Row | null;
       return [
         {
@@ -111,7 +119,7 @@ function mapObservation(row: Row): Observation {
 }
 
 const OBSERVATION_COLUMNS =
-  'id, project_id, study_id, kind, content, origin, validation_status, created_at, tag_assignments(tags(id, name, category, color)), evidence_links(id, stance, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
+  'id, project_id, study_id, kind, content, origin, validation_status, ai_rationale, created_at, tag_assignments(validation_status, tags(id, name, category, color)), evidence_links(id, stance, validation_status, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
 
 /** Evidence, observations, tags and source structure. RLS scopes every call. */
 export class SupabaseKnowledgeRepository {
@@ -201,11 +209,13 @@ export class SupabaseKnowledgeRepository {
         .from('evidence')
         .select(columns)
         .eq('project_id', projectId)
+        .eq('validation_status', 'accepted')
         .eq('participant_id', participantId),
       this.supabase
         .from('evidence')
         .select(columns)
         .eq('project_id', projectId)
+        .eq('validation_status', 'accepted')
         .is('participant_id', null)
         .eq('research_sources.participant_id', participantId),
     ]);
@@ -271,6 +281,7 @@ export class SupabaseKnowledgeRepository {
       .from('observations')
       .select(OBSERVATION_COLUMNS)
       .eq('project_id', projectId)
+      .eq('validation_status', 'accepted')
       .order('created_at', { ascending: false });
     if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
     return (data ?? []).map((r) => mapObservation(r as Row));
@@ -408,6 +419,209 @@ export class SupabaseKnowledgeRepository {
         ? query.eq('evidence_id', args.target.evidenceId)
         : query.eq('observation_id', args.target.observationId);
     const { error } = await query;
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  // AI suggestions (Phase 4a) ------------------------------------------------
+
+  /** Personal-data flags in a source that aren't dismissed. */
+  async listPiiFlags(sourceId: string): Promise<PiiFlag[]> {
+    const { data, error } = await this.supabase
+      .from('pii_flags')
+      .select(
+        'id, source_id, category, content, start_offset, end_offset, detector, validation_status, ai_rationale',
+      )
+      .eq('source_id', sourceId)
+      .neq('validation_status', 'rejected')
+      .order('start_offset');
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    return (data ?? []).map((r) => ({
+      id: r.id as string,
+      sourceId: r.source_id as string,
+      category: r.category as PiiFlag['category'],
+      content: r.content as string,
+      startOffset: r.start_offset as number,
+      endOffset: r.end_offset as number,
+      detector: r.detector as PiiFlag['detector'],
+      validationStatus: r.validation_status as PiiFlag['validationStatus'],
+      rationale: (r.ai_rationale as string | null) ?? null,
+    }));
+  }
+
+  /** What AI suggested for a source and a person hasn't reviewed yet. */
+  async listSuggestions(sourceId: string): Promise<SourceSuggestions> {
+    const [evidenceRes, flags, tagRes] = await Promise.all([
+      this.supabase
+        .from('evidence')
+        .select(EVIDENCE_COLUMNS)
+        .eq('source_id', sourceId)
+        .eq('validation_status', 'suggested')
+        .order('start_offset', { ascending: true, nullsFirst: false }),
+      this.listPiiFlags(sourceId),
+      this.supabase
+        .from('tag_assignments')
+        .select(
+          'id, evidence_id, ai_rationale, tags(id, name, category, color, origin), evidence!inner(content, source_id, start_offset)',
+        )
+        .eq('validation_status', 'suggested')
+        .eq('evidence.source_id', sourceId),
+    ]);
+    if (evidenceRes.error) fail(ErrorCode.RESEARCH_LOAD_FAILED, evidenceRes.error);
+    if (tagRes.error) fail(ErrorCode.RESEARCH_LOAD_FAILED, tagRes.error);
+
+    const { data: links, error: linkError } = await this.supabase
+      .from('evidence_links')
+      .select('observation_id, evidence!inner(source_id)')
+      .eq('validation_status', 'suggested')
+      .not('observation_id', 'is', null)
+      .eq('evidence.source_id', sourceId);
+    if (linkError) fail(ErrorCode.RESEARCH_LOAD_FAILED, linkError);
+    const observationIds = [...new Set((links ?? []).map((l) => l.observation_id as string))];
+    let observations: Observation[] = [];
+    if (observationIds.length) {
+      const { data, error } = await this.supabase
+        .from('observations')
+        .select(OBSERVATION_COLUMNS)
+        .in('id', observationIds)
+        .eq('validation_status', 'suggested')
+        .order('created_at');
+      if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+      observations = (data ?? []).map((r) => mapObservation(r as Row));
+    }
+
+    const tags: TagSuggestion[] = ((tagRes.data ?? []) as Row[])
+      .map((r) => {
+        const tag = r['tags'] as Row | null;
+        const ev = r['evidence'] as Row | null;
+        if (!tag || !ev) return null;
+        return {
+          id: r['id'] as string,
+          evidenceId: r['evidence_id'] as string,
+          evidenceContent: ev['content'] as string,
+          tag: mapTag(tag),
+          tagIsNew: tag['origin'] === 'ai',
+          rationale: (r['ai_rationale'] as string | null) ?? '',
+          order: (ev['start_offset'] as number | null) ?? 0,
+        };
+      })
+      .filter((t): t is TagSuggestion & { order: number } => !!t)
+      .sort((a, b) => a.order - b.order)
+      .map((t) => {
+        const { order, ...rest } = t;
+        void order;
+        return rest;
+      });
+
+    return {
+      evidence: (evidenceRes.data ?? []).map((r) => mapEvidence(r as Row)),
+      observations,
+      tags,
+      personalData: flags.filter((f) => f.validationStatus === 'suggested'),
+    };
+  }
+
+  private reviewFields(userId: string, accept: boolean) {
+    return {
+      validation_status: accept ? 'accepted' : 'rejected',
+      reviewed_by: userId,
+      reviewed_at: new Date().toISOString(),
+    };
+  }
+
+  /** Accepting AI evidence makes it research; dismissing keeps it hidden so it isn't suggested again. */
+  async reviewEvidence(ids: string[], userId: string, accept: boolean): Promise<void> {
+    if (!ids.length) return;
+    const { error } = await this.supabase
+      .from('evidence')
+      .update(this.reviewFields(userId, accept))
+      .in('id', ids)
+      .eq('validation_status', 'suggested');
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  /**
+   * Accepts (optionally with your edits; the AI's wording stays in ai_original)
+   * or dismisses an AI observation, with its evidence links.
+   */
+  async reviewObservation(
+    id: string,
+    userId: string,
+    accept: boolean,
+    edits?: ObservationInput,
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .from('observations')
+      .update({
+        ...this.reviewFields(userId, accept),
+        ...(accept && edits ? { content: edits.content, kind: edits.kind } : {}),
+      })
+      .eq('id', id)
+      .eq('validation_status', 'suggested');
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+    const { error: linkError } = await this.supabase
+      .from('evidence_links')
+      .update(this.reviewFields(userId, accept))
+      .eq('observation_id', id)
+      .eq('validation_status', 'suggested');
+    if (linkError) fail(ErrorCode.RESEARCH_SAVE_FAILED, linkError);
+  }
+
+  /** Accepts or dismisses a suggested tag; a new AI tag nothing uses any more is removed. */
+  async reviewTag(suggestion: TagSuggestion, userId: string, accept: boolean): Promise<void> {
+    const { error } = await this.supabase
+      .from('tag_assignments')
+      .update(this.reviewFields(userId, accept))
+      .eq('id', suggestion.id)
+      .eq('validation_status', 'suggested');
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+    if (accept || !suggestion.tagIsNew) return;
+    const { count } = await this.supabase
+      .from('tag_assignments')
+      .select('id', { count: 'exact', head: true })
+      .eq('tag_id', suggestion.tag.id)
+      .neq('validation_status', 'rejected');
+    if (count === 0) {
+      await this.supabase.from('tags').delete().eq('id', suggestion.tag.id).eq('origin', 'ai');
+    }
+  }
+
+  /** Confirms a span as personal data (masked from AI from now on), or dismisses it. */
+  async reviewPiiFlag(id: string, userId: string, accept: boolean): Promise<void> {
+    const { error } = await this.supabase
+      .from('pii_flags')
+      .update(this.reviewFields(userId, accept))
+      .eq('id', id);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  /** Flags a span you selected as personal data yourself. */
+  async flagPii(args: {
+    projectId: string;
+    sourceId: string;
+    userId: string;
+    content: string;
+    startOffset: number;
+    endOffset: number;
+    category: PiiFlag['category'];
+  }): Promise<void> {
+    const now = new Date().toISOString();
+    const { error } = await this.supabase.from('pii_flags').upsert(
+      {
+        project_id: args.projectId,
+        source_id: args.sourceId,
+        category: args.category,
+        content: args.content,
+        start_offset: args.startOffset,
+        end_offset: args.endOffset,
+        detector: 'person',
+        origin: 'human',
+        validation_status: 'accepted',
+        reviewed_by: args.userId,
+        reviewed_at: now,
+        created_by: args.userId,
+      },
+      { onConflict: 'source_id,start_offset,end_offset' },
+    );
     if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
   }
 }
