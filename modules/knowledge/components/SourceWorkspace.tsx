@@ -36,7 +36,7 @@ interface SourceWorkspaceProps {
   };
   participants: { id: string; label: string }[];
   readOnly?: boolean;
-  /** Source details, shown in the side panel's Details tab. */
+  /** Source details, shown at the top of the side panel. */
   details: React.ReactNode;
   /** Shown above the text, e.g. the word count. */
   headerMeta?: React.ReactNode;
@@ -196,7 +196,8 @@ export function SourceWorkspace({
         )}
       </section>
 
-      <aside aria-label="Organise this source" className="flex min-w-0 flex-col gap-3">
+      <aside aria-label="Organise this source" className="flex min-w-0 flex-col gap-4">
+        {details}
         <Tabs
           label="Source panels"
           value={tab}
@@ -204,7 +205,6 @@ export function SourceWorkspace({
           items={[
             { id: 'evidence', label: 'Evidence', count: evidence.data?.length },
             { id: 'speakers', label: 'Speakers', count: speakers.data?.length },
-            { id: 'details', label: 'Details' },
           ]}
         >
           {(selected) => (
@@ -233,7 +233,6 @@ export function SourceWorkspace({
                   readOnly={readOnly}
                 />
               )}
-              {selected === 'details' && details}
             </div>
           )}
         </Tabs>

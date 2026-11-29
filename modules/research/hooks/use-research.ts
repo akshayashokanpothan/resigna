@@ -73,7 +73,7 @@ export function useSource(projectId: string, sourceId: string | undefined) {
     enabled: !!sourceId,
     // While the server reads the text, check back every few seconds.
     refetchInterval: (query) =>
-      query.state.data && IN_PROGRESS.has(query.state.data.status) ? 3000 : false,
+      query.state.data && IN_PROGRESS.has(query.state.data.status) ? 1500 : false,
   });
 }
 

@@ -7,7 +7,8 @@ Owns layer 1 of the Knowledge Model, Collect: studies, participants with consent
 ## What it does
 
 - **Studies** inside a project: title, goal, research questions, methods, status and timeline.
-- **Sources** inside a study: paste text, or upload `.txt .md .vtt .srt .csv` (text read in the browser, status `ready`) or `.pdf .docx` (stored in the private `research-sources` bucket, status `pending` until text extraction lands in Phase 3). Source text is never edited; only its details are.
+- **Sources** inside a study: paste text, or upload `.txt .md .vtt .srt .csv .pdf .docx` (the original file is kept in the private `research-sources` bucket). Every new source then goes through **extraction** (Phase 3, `extraction/`): PDF and Word text is read on the server, subtitles become speaker turns with times, CSV rows become readable blocks, and the text is split into segments with exact offsets and speakers matched to participants. Status goes `pending → extracting → normalizing → ready` (or `failed` with a reason and Try again). Source text never changes once evidence points into it.
+- **Participant profiles** (`/projects/[id]/participants/[participantId]`): attributes, consent, participation history and all their evidence.
 - **Participants**: pseudonymous labels (P01…), attributes, consent (`pending`, `granted`, `limited`, `withdrawn`). "Delete with all data" calls `purge_participant()`, which removes their sources, evidence and the participant in one transaction and returns the file paths to remove from storage.
 - **Search** (`/research`): projects, studies (title, goal) and sources (title, file name, full text through `search_research_sources()`, with a snippet).
 

@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Pencil } from 'lucide-react';
-import { ParticipantEvidenceList } from '@/modules/knowledge';
+import { ParticipantEvidenceList, useParticipantEvidence } from '@/modules/knowledge';
 import { useProject } from '@/modules/projects';
 import { Badge } from '@/shared/components/Badge';
 import { Button, buttonVariants } from '@/shared/components/Button';
@@ -27,15 +27,20 @@ export function ParticipantProfile({ projectId, participantId }: ParticipantProf
   const participants = useParticipants(projectId);
   const sources = useSources(projectId);
   const studies = useStudies(projectId);
+  const evidence = useParticipantEvidence(projectId, participantId);
   const [isEditing, setEditing] = useState(false);
 
   const participant = participants.data?.find((p) => p.id === participantId);
   const history = useMemo(() => {
-    const theirs = (sources.data ?? []).filter((s) => s.participantId === participantId);
+    // Their own sources, plus any source where they speak (a group session, a mapped speaker).
+    const spokeIn = new Set((evidence.data ?? []).map((e) => e.sourceId));
+    const theirs = (sources.data ?? []).filter(
+      (s) => s.participantId === participantId || spokeIn.has(s.id),
+    );
     return (studies.data ?? [])
       .map((study) => ({ study, sources: theirs.filter((s) => s.studyId === study.id) }))
       .filter((h) => h.sources.length > 0);
-  }, [sources.data, studies.data, participantId]);
+  }, [sources.data, studies.data, evidence.data, participantId]);
 
   if (participants.isLoading) {
     return (
