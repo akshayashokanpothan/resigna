@@ -87,6 +87,24 @@ describe('Resigna Basic', () => {
     expect(out.quotes.some((q) => q.quote === 'Yes. Okay. Sure.')).toBe(false);
   });
 
+  it('leaves timestamps and speaker labels out of quotes', () => {
+    const out = analyzeSource({
+      ...input,
+      segments: [
+        {
+          id: id(9),
+          speaker: 'P01',
+          isResearcher: false,
+          participant: 'P01',
+          text: '[00:00:48] P01: Honestly the booking page is so confusing and I gave up twice.',
+        },
+      ],
+    });
+    expect(out.quotes[0]?.quote).toBe(
+      'Honestly the booking page is so confusing and I gave up twice.',
+    );
+  });
+
   it('flags names and workplaces as possible personal data', () => {
     const { personalData } = analyzeSource(input);
     expect(personalData).toEqual(

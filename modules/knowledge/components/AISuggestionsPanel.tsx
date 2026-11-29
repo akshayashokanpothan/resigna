@@ -1,32 +1,13 @@
 'use client';
 
-import Link from 'next/link';
-import {
-  Check,
-  EyeOff,
-  MessageSquarePlus,
-  Pencil,
-  Quote,
-  Sparkles,
-  Tag as TagIcon,
-  X,
-} from 'lucide-react';
-import { AI_ENGINES } from '@/modules/ai/engine';
-import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
+import { Check, EyeOff, MessageSquarePlus, Pencil, Quote, Tag as TagIcon, X } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
 import { IconButton } from '@/shared/components/IconButton';
-import { Notification } from '@/shared/components/Notification';
 import { Skeleton } from '@/shared/components/Skeleton';
-import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
-import {
-  useReviewSuggestions,
-  useRunSuggestions,
-  useSourceSuggestions,
-  type SuggestionKind,
-} from '../hooks/use-knowledge';
+import { useReviewSuggestions, useSourceSuggestions } from '../hooks/use-knowledge';
 import { OBSERVATION_KIND_LABELS } from '../domain/knowledge.domain';
 import type { Observation, PiiCategory } from '../types/knowledge.types';
 
@@ -98,12 +79,10 @@ export function AISuggestionsPanel({
   readOnly = false,
 }: AISuggestionsPanelProps) {
   const { user } = useCurrentUser();
-  const status = useAIStatus();
   const suggestions = useSourceSuggestions(projectId, sourceId);
-  const run = useRunSuggestions(projectId, sourceId);
   const review = useReviewSuggestions(projectId, user?.id);
 
-  if (status.isLoading || suggestions.isLoading) {
+  if (suggestions.isLoading) {
     return (
       <div className="flex flex-col gap-2" role="status">
         <span className="sr-only">Loading AI suggestions</span>
@@ -113,67 +92,19 @@ export function AISuggestionsPanel({
     );
   }
 
-  const enabled = status.data?.aiEnabled ?? false;
-  const plan = status.data?.plan ?? 'free';
-  const engine = AI_ENGINES[plan];
-  const atCap = plan === 'paid' && !!status.data && status.data.spend >= status.data.monthlyCapUsd;
   const s = suggestions.data ?? { evidence: [], observations: [], tags: [], personalData: [] };
   const total = s.evidence.length + s.observations.length + s.tags.length + s.personalData.length;
-  const busy = run.isPending ? run.variables : null;
-  const canRun = enabled && !atCap && !readOnly && !run.isPending;
-
-  const runButton = (kind: SuggestionKind, label: string, icon: typeof Quote) => (
-    <Button
-      size="sm"
-      variant="secondary"
-      leadingIcon={icon}
-      disabled={!canRun}
-      isLoading={busy === kind}
-      loadingText="Reading…"
-      onClick={() => run.mutate(kind)}
-    >
-      {label}
-    </Button>
-  );
 
   return (
     <div className="flex flex-col gap-4" data-testid="ai-suggestions">
-      {!enabled ? (
-        <Notification tone="info" title="AI is off for this workspace">
-          Turn it on in{' '}
-          <Link href={`${ROUTES.settings}?tab=ai`} className="text-accent-text hover:underline">
-            Settings → AI
-          </Link>{' '}
-          to get suggested evidence, observations and tags. Suggestions you already have stay here.
-        </Notification>
-      ) : atCap ? (
-        <Notification tone="warning" title="Monthly AI limit reached">
-          This workspace has used its AI limit for the month. An admin can raise it in{' '}
-          <Link href={`${ROUTES.settings}?tab=ai`} className="text-accent-text hover:underline">
-            Settings → AI
-          </Link>
-          .
-        </Notification>
+      {total === 0 ? (
+        <p className="type-body-sm text-fg-secondary">
+          No suggestions waiting. Use Find evidence above the text; observations and tags are
+          suggested from evidence you accept.
+        </p>
       ) : (
         <p className="type-caption text-fg-secondary">
-          {engine.name} reads this source and suggests what to keep. Every suggestion points to the
-          exact words and says why. Nothing is saved as research until you accept it.
-          {plan === 'free' && ' Resigna Basic is the free, rule-based engine: it costs nothing.'}
-        </p>
-      )}
-
-      {!readOnly && (
-        <div className="flex flex-wrap gap-2">
-          {runButton('evidence', 'Find evidence', Sparkles)}
-          {runButton('observations', 'Suggest observations', MessageSquarePlus)}
-          {runButton('tags', 'Suggest tags', TagIcon)}
-        </div>
-      )}
-
-      {total === 0 && (
-        <p className="type-body-sm text-fg-secondary">
-          No suggestions waiting. Start with Find evidence; observations and tags are suggested from
-          evidence you accept.
+          Each suggestion shows the exact words and why. Nothing is saved until you accept it.
         </p>
       )}
 

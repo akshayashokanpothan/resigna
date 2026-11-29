@@ -22,6 +22,7 @@ import {
 } from '../hooks/use-knowledge';
 import { stripSpeakerLabel } from '../domain/knowledge.domain';
 import type { Evidence, Observation } from '../types/knowledge.types';
+import { AIActionBar } from './AIActionBar';
 import { AISuggestionsPanel } from './AISuggestionsPanel';
 import { createOffsetMap } from '@/shared/utils/text-offsets';
 import { EvidencePanel } from './EvidencePanel';
@@ -40,8 +41,8 @@ interface SourceWorkspaceProps {
   };
   participants: { id: string; label: string }[];
   readOnly?: boolean;
-  /** Source details, shown at the top of the side panel. */
-  details: React.ReactNode;
+  /** Extra source details, shown under the side panel's tabs. */
+  details?: React.ReactNode;
   /** Shown above the text, e.g. the word count. */
   headerMeta?: React.ReactNode;
   /** Reads the source again to find speakers and sections (sources added before Phase 3). */
@@ -74,7 +75,7 @@ export function SourceWorkspace({
   const review = useReviewSuggestions(projectId, user?.id);
   const [editingSuggestion, setEditingSuggestion] = useState<Observation | null>(null);
 
-  const [tab, setTab] = useState('evidence');
+  const [pickedTab, setTab] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(searchParams.get('evidence'));
   const [observationFor, setObservationFor] = useState<
     | { kind: 'selection'; selection: TextSelection }
@@ -106,6 +107,9 @@ export function SourceWorkspace({
       suggestions.data.tags.length +
       suggestions.data.personalData.length
     : undefined;
+
+  // Until someone picks a tab, open on the review list when suggestions are waiting.
+  const tab = pickedTab ?? (suggestionCount && !searchParams.get('evidence') ? 'ai' : 'evidence');
 
   const focusEvidence = (id: string | null) => {
     setFocused(id);
@@ -205,6 +209,9 @@ export function SourceWorkspace({
           </div>
         ) : (
           <>
+            {!readOnly && (
+              <AIActionBar projectId={projectId} sourceId={source.id} onRan={() => setTab('ai')} />
+            )}
             {!readOnly &&
               onReprocess &&
               segments.data?.length === 0 &&
@@ -256,14 +263,13 @@ export function SourceWorkspace({
       </section>
 
       <aside aria-label="Organise this source" className="flex min-w-0 flex-col gap-4">
-        {details}
         <Tabs
           label="Source panels"
           value={tab}
           onValueChange={setTab}
           items={[
             { id: 'evidence', label: 'Evidence', count: totalEvidence },
-            { id: 'ai', label: 'AI suggestions', count: suggestionCount },
+            { id: 'ai', label: 'Suggestions', count: suggestionCount },
             { id: 'speakers', label: 'Speakers', count: speakers.data?.length },
           ]}
         >
@@ -309,6 +315,7 @@ export function SourceWorkspace({
             </div>
           )}
         </Tabs>
+        {details}
       </aside>
 
       <ObservationDialog
