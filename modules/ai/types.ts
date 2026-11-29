@@ -1,10 +1,11 @@
-import type { z } from 'zod';
+import type { z } from 'zod/v4';
 
 /**
  * Task-based AI interfaces (AI Implementation Plan v1.0, hook 5). Each AI
  * feature is a versioned task with typed input and output, so prompts,
  * models and evaluation are per task, and swapping provider changes no UI.
- * Phase 3 ships the interfaces and a fake provider only: no AI calls.
+ * Phase 3 shipped the interfaces and a fake provider; Phase 4 adds Claude.
+ * Schemas use zod/v4 so a provider can turn them into a JSON schema.
  */
 
 /** Model size by job: fast extraction, balanced cards and clustering, deep drafting. */
@@ -23,10 +24,16 @@ export interface AITask<I, O> {
   system: string;
   /** The per-run message built from validated input. */
   buildPrompt(input: I): string;
+  /** Largest output the task may write, in tokens. */
+  maxOutputTokens?: number;
   /** Evidence ids the input sends to the provider, for the audit trail. */
   evidenceIds(input: I): string[];
   /** Evidence ids the output cites; each must be one the input sent. */
-  citedEvidenceIds(output: O): string[];
+  citedEvidenceIds(output: O, input: I): string[];
+  /** Source segment ids the input sends (tasks that read source text). */
+  segmentIds?(input: I): string[];
+  /** Segment ids the output cites; each must be one the input sent. */
+  citedSegmentIds?(output: O, input: I): string[];
 }
 
 export interface AIUsage {
@@ -62,6 +69,22 @@ export interface EligibleEvidence {
   startOffset: number | null;
   endOffset: number | null;
   speaker: string | null;
+}
+
+/** A part of a source AI may read (ai_eligible_segments): consent-filtered, pseudonymous. */
+export interface EligibleSegment {
+  segmentId: string;
+  ordinal: number;
+  kind: string;
+  /** Code point offsets into the source text, end exclusive. */
+  startOffset: number;
+  endOffset: number;
+  startMs: number | null;
+  speaker: string | null;
+  isResearcher: boolean;
+  participantId: string | null;
+  participantLabel: string | null;
+  content: string;
 }
 
 export interface WorkspaceAISettings {

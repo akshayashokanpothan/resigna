@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { UserRound } from 'lucide-react';
 import { Card } from '@/shared/components/Card';
 import { EmptyState } from '@/shared/components/EmptyState';
@@ -16,7 +17,10 @@ const TABS: TabItem[] = [
 ];
 
 export function SettingsTabs() {
-  const [tab, setTab] = useState('account');
+  const requested = useSearchParams().get('tab');
+  const [tab, setTab] = useState(
+    TABS.some((t) => t.id === requested && !t.disabled) ? requested! : 'account',
+  );
   return (
     <Tabs label="Settings sections" items={TABS} value={tab} onValueChange={setTab}>
       {(selected) => (

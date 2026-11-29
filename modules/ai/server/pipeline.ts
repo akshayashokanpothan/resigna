@@ -26,6 +26,7 @@ export interface AIRunRecorder {
     taskVersion: number;
     provider: string;
     evidenceIds: string[];
+    segmentIds: string[];
     prompt: string;
   }): Promise<string>;
   finish(
@@ -40,6 +41,8 @@ export interface AIRunGuards {
   settings(): Promise<WorkspaceAISettings>;
   spend(): Promise<number>;
   eligibleEvidenceIds(): Promise<Set<string>>;
+  /** Segments AI may read (ai_eligible_segments); needed by tasks that send source text. */
+  eligibleSegmentIds?(): Promise<Set<string>>;
 }
 
 /**
@@ -67,13 +70,26 @@ export async function runTaskPipeline<I, O>(args: {
   const input = parsedInput.data;
 
   const evidenceIds = task.evidenceIds(input);
-  const eligible = await guards.eligibleEvidenceIds();
-  const blocked = evidenceIds.filter((id) => !eligible.has(id));
-  if (blocked.length > 0) {
-    throw new AIRunError(
-      'ineligible_evidence',
-      `${blocked.length} piece(s) of evidence can't be sent to AI (consent or sensitivity).`,
-    );
+  if (evidenceIds.length > 0) {
+    const eligible = await guards.eligibleEvidenceIds();
+    const blocked = evidenceIds.filter((id) => !eligible.has(id));
+    if (blocked.length > 0) {
+      throw new AIRunError(
+        'ineligible_evidence',
+        `${blocked.length} piece(s) of evidence can't be sent to AI (consent or sensitivity).`,
+      );
+    }
+  }
+  const segmentIds = task.segmentIds?.(input) ?? [];
+  if (segmentIds.length > 0) {
+    const eligible = guards.eligibleSegmentIds ? await guards.eligibleSegmentIds() : new Set();
+    const blocked = segmentIds.filter((id) => !eligible.has(id));
+    if (blocked.length > 0) {
+      throw new AIRunError(
+        'ineligible_evidence',
+        `${blocked.length} part(s) of the source can't be sent to AI (consent or sensitivity).`,
+      );
+    }
   }
 
   const prompt = task.buildPrompt(input);
@@ -82,6 +98,7 @@ export async function runTaskPipeline<I, O>(args: {
     taskVersion: task.version,
     provider: provider.id,
     evidenceIds,
+    segmentIds,
     prompt,
   });
 
@@ -90,7 +107,14 @@ export async function runTaskPipeline<I, O>(args: {
     result = await provider.runTask(task, input);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    await recorder.finish(runId, { status: 'failed', error: message });
+    // A provider error can still have cost money (e.g. a reply cut off at the limit).
+    const spent = error as { usage?: AIUsage; model?: string };
+    await recorder.finish(runId, {
+      status: 'failed',
+      error: message,
+      ...(spent.usage ? { usage: spent.usage } : {}),
+      ...(spent.model ? { model: spent.model } : {}),
+    });
     throw new AIRunError('provider_failed', message, runId);
   }
 
@@ -106,7 +130,13 @@ export async function runTaskPipeline<I, O>(args: {
   }
 
   const sent = new Set(evidenceIds);
-  const uncited = task.citedEvidenceIds(parsedOutput.data).filter((id) => !sent.has(id));
+  const sentSegments = new Set(segmentIds);
+  const citedEvidence = task.citedEvidenceIds(parsedOutput.data, input);
+  const citedSegments = task.citedSegmentIds?.(parsedOutput.data, input) ?? [];
+  const uncited = [
+    ...citedEvidence.filter((id) => !sent.has(id)),
+    ...citedSegments.filter((id) => !sentSegments.has(id)),
+  ];
   if (uncited.length > 0) {
     await recorder.finish(runId, {
       status: 'failed',
@@ -121,7 +151,7 @@ export async function runTaskPipeline<I, O>(args: {
     status: 'succeeded',
     model: result.model,
     usage: result.usage,
-    summary: { citedEvidence: task.citedEvidenceIds(parsedOutput.data).length },
+    summary: { citedEvidence: citedEvidence.length, citedSegments: citedSegments.length },
   });
   return { runId, output: parsedOutput.data, usage: result.usage };
 }

@@ -1,5 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { DEFAULT_AI_SETTINGS, type EligibleEvidence, type WorkspaceAISettings } from '../types';
+import {
+  DEFAULT_AI_SETTINGS,
+  type EligibleEvidence,
+  type EligibleSegment,
+  type WorkspaceAISettings,
+} from '../types';
 
 type Row = Record<string, unknown>;
 
@@ -31,6 +36,37 @@ export async function loadEligibleEvidence(
     endOffset: (r['end_offset'] as number | null) ?? null,
     speaker: (r['speaker'] as string | null) ?? null,
   }));
+}
+
+/** A source's segments AI may read, through ai_eligible_segments() (migration 0013). */
+export async function loadEligibleSegments(
+  supabase: SupabaseClient,
+  sourceId: string,
+): Promise<EligibleSegment[]> {
+  const all: EligibleSegment[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .rpc('ai_eligible_segments', { p_source_id: sourceId })
+      .range(from, from + 999);
+    if (error) throw new Error(`could not load eligible segments: ${error.message}`);
+    const rows = (data ?? []) as Row[];
+    all.push(
+      ...rows.map((r) => ({
+        segmentId: r['segment_id'] as string,
+        ordinal: r['ordinal'] as number,
+        kind: r['kind'] as string,
+        startOffset: r['start_offset'] as number,
+        endOffset: r['end_offset'] as number,
+        startMs: (r['start_ms'] as number | null) ?? null,
+        speaker: (r['speaker'] as string | null) ?? null,
+        isResearcher: Boolean(r['is_researcher']),
+        participantId: (r['participant_id'] as string | null) ?? null,
+        participantLabel: (r['participant_label'] as string | null) ?? null,
+        content: r['content'] as string,
+      })),
+    );
+    if (rows.length < 1000) return all;
+  }
 }
 
 export function mapAISettings(workspaceId: string, row: Row | null): WorkspaceAISettings {

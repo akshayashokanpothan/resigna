@@ -32,12 +32,12 @@ select ('e0000000-0000-0000-0000-00000000000' || n)::uuid, :P1, ('50000000-0000-
        'I called again.', 22, 37
 from generate_series(1, 5) n;
 
--- Default: granted + pending only (P01, P04); limited, withdrawn and sensitive left out.
+-- Default: granted only (P01); limited, pending (0013), withdrawn and sensitive left out.
 do $$ begin
   if (select array_agg(participant_label order by participant_label) from ai_eligible_evidence('11111111-0000-0000-0000-000000000001'))
-     is distinct from array['P01','P04'] then raise exception 'default eligibility wrong'; end if;
+     is distinct from array['P01'] then raise exception 'default eligibility wrong'; end if;
 end $$;
-select 'ok: default excludes limited, withdrawn, sensitive';
+select 'ok: default excludes limited, pending, withdrawn, sensitive';
 
 update studies set ai_include_limited_consent = true, ai_include_sensitive_sources = true where id = :S1;
 do $$ begin

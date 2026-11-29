@@ -122,14 +122,15 @@ function AISettingsForm({
         </div>
       </div>
 
-      <Notification tone="info" title="No AI features use this yet">
-        AI suggestions arrive in the next release. Setting this now decides whether they can run in
-        your workspace.
+      <Notification tone="info" title="What AI does in Resigna">
+        On a source’s AI suggestions tab, AI suggests evidence, observations, tags and possible
+        personal data. Each suggestion points to the exact words and says why. Nothing is saved as
+        research until someone accepts it, and every run’s cost counts toward the limit below.
       </Notification>
 
       <Switch
         label="Allow AI in this workspace"
-        description="AI only reads evidence that passes your consent rules: never participants who withdrew, and limited consent or sensitive sources only where a study allows it. It sees participant codes, never names."
+        description="AI only reads evidence that passes your consent rules: never participants who withdrew, and participants with limited or pending consent, or sensitive sources, only where a study allows it. It sees participant codes, never names."
         checked={enabled}
         onCheckedChange={setEnabled}
       />

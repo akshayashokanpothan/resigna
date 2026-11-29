@@ -1,6 +1,6 @@
 # modules/ai
 
-**Status:** Phase 3 hooks, built 29 Nov 2026. No AI calls yet: the first real provider (Claude) arrives in Phase 4 (decision AI3).
+**Status:** Phase 3 hooks (29 Nov 2026) plus Phase 4a, the first AI features: suggested evidence, personal-data flags, observations and tags on a source, on Anthropic Claude (decision AI3).
 
 Follows the [AI Implementation Plan v1.0](https://claude.ai/artifact/LTT3TumQ5Sx6xay5Qxh4Hj).
 
@@ -21,3 +21,13 @@ Follows the [AI Implementation Plan v1.0](https://claude.ai/artifact/LTT3TumQ5Sx
 
 - No SDK calls outside a provider in this module. Components never call AI.
 - AI output is saved as `origin = 'ai'`, `validation_status = 'suggested'` with `ai_rationale` and `ai_run_id`; a person accepts it.
+
+## Phase 4a: suggestions on a source
+
+- **Provider.** `providers/anthropic.provider.ts`: one Claude model per tier (fast `claude-haiku-5-5`, balanced `claude-sonnet-5-5`, deep `claude-opus-5-5`; override with `AI_MODEL_FAST` / `_BALANCED` / `_DEEP`), structured outputs from the task's Zod schema, cached system prompt, cost from the reply's usage at list prices. Needs `ANTHROPIC_API_KEY`. `AI_DEMO_PROVIDER=1` uses `providers/demo.provider.ts` instead (rule-based, no cost) for local work and e2e tests.
+- **Tasks.** `analyze-source@1` (quotes + personal data from a source's segments), `extract-observations@2` and `suggest-tags@1` (from accepted evidence). Prompts show short refs (`S3`, `E5`), never UUIDs; a ref resolves only to something the input sent.
+- **Source text.** Read through `ai_eligible_segments()` (migration 0013): consent per speaker, sensitive sources, researcher turns marked. Confirmed personal data is masked as `[personal data]` before sending.
+- **Saving.** `server/suggestions.server.ts` finds each quote's exact position (`text/locate.ts`, tolerant of whitespace and quote marks), saves it as `origin = 'ai'`, `validation_status = 'suggested'` with the reason and run id. The database checks the text matches the source. Emails and phone numbers are also found by pattern (`text/pii-patterns.ts`), with no AI.
+- **Route.** `POST /api/ai/sources/[sourceId]/suggestions` with `{ kind: 'evidence' | 'observations' | 'tags' }`. Runs in the request for now (up to 300 s); moves to Inngest with the other jobs.
+- **Review.** The source page's AI suggestions tab (`modules/knowledge/components/AISuggestionsPanel.tsx`): accept, edit (observations) or dismiss. Dismissed suggestions stay as `rejected` so they aren't suggested again; lists of research show accepted items only.
+- **Consent (pending).** Since 0013, participants whose consent is still pending are treated like limited consent: left out unless the study allows it.

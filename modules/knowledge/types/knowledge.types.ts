@@ -58,6 +58,8 @@ export interface Evidence {
   speaker: string | null;
   origin: Origin;
   validationStatus: ValidationStatus;
+  /** Why the AI suggested it (AI evidence only). */
+  aiRationale: string | null;
   createdAt: string;
   tags: Tag[];
   observationIds: string[];
@@ -90,6 +92,7 @@ export interface Observation {
   content: string;
   origin: Origin;
   validationStatus: ValidationStatus;
+  aiRationale: string | null;
   createdAt: string;
   tags: Tag[];
   evidence: ObservationEvidence[];
@@ -119,4 +122,38 @@ export interface EvidenceUsage {
   label: string;
   stance: string | null;
   via: 'direct' | 'observation' | 'citation';
+}
+
+// AI suggestions (Phase 4a) ----------------------------------------------------
+
+export type PiiCategory =
+  'name' | 'email' | 'phone' | 'address' | 'organisation' | 'id_number' | 'health' | 'other';
+
+export interface PiiFlag {
+  id: string;
+  sourceId: string;
+  category: PiiCategory;
+  content: string;
+  startOffset: number;
+  endOffset: number;
+  detector: 'pattern' | 'ai' | 'person';
+  validationStatus: 'suggested' | 'accepted' | 'rejected';
+  rationale: string | null;
+}
+
+export interface TagSuggestion {
+  id: string;
+  evidenceId: string;
+  evidenceContent: string;
+  tag: Tag;
+  tagIsNew: boolean;
+  rationale: string;
+}
+
+/** Everything AI suggested for one source that still waits for a person. */
+export interface SourceSuggestions {
+  evidence: Evidence[];
+  observations: Observation[];
+  tags: TagSuggestion[];
+  personalData: PiiFlag[];
 }

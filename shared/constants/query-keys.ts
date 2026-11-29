@@ -41,5 +41,9 @@ export const queryKeys = {
       ['research', projectId, 'evidence-usage', evidenceId] as const,
     observations: (projectId: string) => ['research', projectId, 'observations'] as const,
     tags: (projectId: string) => ['research', projectId, 'tags'] as const,
+    suggestions: (projectId: string, sourceId: string) =>
+      ['research', projectId, 'suggestions', sourceId] as const,
+    piiFlags: (projectId: string, sourceId: string) =>
+      ['research', projectId, 'pii', sourceId] as const,
   },
 } as const;
