@@ -67,7 +67,7 @@ export function ObservationList({ projectId, participantLabels, readOnly }: Obse
                   <p className="type-body text-fg">{o.content}</p>
                   <span className="flex flex-wrap items-center gap-2 type-caption text-fg-secondary">
                     {o.kind && <Badge tone="neutral">{OBSERVATION_KIND_LABELS[o.kind]}</Badge>}
-                    {o.origin === 'ai' && <Badge tone="accent">AI suggested</Badge>}
+                    {o.origin === 'ai' && <Badge tone="accent">From AI</Badge>}
                     <span>
                       {o.evidence.length} {o.evidence.length === 1 ? 'piece' : 'pieces'} of evidence
                       {participants.size > 0 &&

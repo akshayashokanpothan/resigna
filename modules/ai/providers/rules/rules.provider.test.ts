@@ -1,0 +1,175 @@
+import { describe, expect, it } from 'vitest';
+import { analyzeSourceV1, extractObservationsV2, suggestTagsV1 } from '../../tasks';
+import {
+  RulesProvider,
+  analyzeSource,
+  extractObservations,
+  sentences,
+  suggestTags,
+} from './rules.provider';
+import { findSignals, keywords } from './signals';
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+const transcript = [
+  {
+    speaker: 'Mod',
+    isResearcher: true,
+    text: 'Mod: How do you book an appointment? What gets in the way?',
+  },
+  {
+    speaker: 'A',
+    isResearcher: false,
+    text: 'A: Honestly the booking page is so confusing. I never know if my booking went through, so I call the clinic to check again.',
+  },
+  { speaker: 'A', isResearcher: false, text: 'A: Yes. Okay. Sure.' },
+  {
+    speaker: 'B',
+    isResearcher: false,
+    text: 'B: My name is Priya Shah and I work at Apollo Clinics. I wish the booking confirmation came by text, it would help a lot.',
+  },
+  {
+    speaker: 'B',
+    isResearcher: false,
+    text: 'B: I was worried my booking was lost, the reminder email never arrived and that is frustrating.',
+  },
+];
+
+const input = {
+  studyGoal: 'Understand how patients book clinic appointments',
+  researchQuestions: ['What makes booking hard?'],
+  sourceType: 'interview_transcript',
+  segments: transcript.map((s, n) => ({
+    id: id(n),
+    participant: s.isResearcher ? null : `P0${n}`,
+    ...s,
+  })),
+};
+
+describe('signals', () => {
+  it('finds whole words and phrase endings, one hit per kind', () => {
+    const hits = findSignals('It was so frustrating, I ended up calling instead.');
+    expect(hits.map((h) => h.kind)).toEqual(['pain_point', 'workaround']);
+    expect(hits[0]!.phrase).toBe('frustrating');
+    expect(findSignals('The issuer was fine')).toEqual([]);
+  });
+
+  it('treats curly apostrophes like straight ones', () => {
+    expect(findSignals('It doesn’t work for me')[0]?.phrase).toBe('doesn’t work');
+  });
+
+  it('keeps content words only', () => {
+    expect(keywords("I really don't like the clinic's booking page")).toEqual([
+      'clinic',
+      'booking',
+      'page',
+    ]);
+  });
+});
+
+describe('Resigna Basic', () => {
+  it('splits sentences as exact substrings', () => {
+    const text = 'One here. Two there! Three?';
+    for (const s of sentences(text)) expect(text).toContain(s);
+    expect(sentences(text)).toHaveLength(3);
+  });
+
+  it('suggests quotes from participants only, each exact and explained', () => {
+    const out = analyzeSourceV1.output.parse(analyzeSource(input));
+    expect(out.quotes.length).toBeGreaterThan(0);
+    for (const q of out.quotes) {
+      const seg = input.segments[Number(q.segment.slice(1)) - 1]!;
+      expect(seg.isResearcher).toBe(false);
+      expect(seg.text).toContain(q.quote);
+      expect(q.why).toMatch(/^Describes /);
+    }
+    expect(out.quotes.some((q) => q.quote.includes('so confusing'))).toBe(true);
+    expect(out.quotes.some((q) => q.quote === 'Yes. Okay. Sure.')).toBe(false);
+  });
+
+  it('leaves timestamps and speaker labels out of quotes', () => {
+    const out = analyzeSource({
+      ...input,
+      segments: [
+        {
+          id: id(9),
+          speaker: 'P01',
+          isResearcher: false,
+          participant: 'P01',
+          text: '[00:00:48] P01: Honestly the booking page is so confusing and I gave up twice.',
+        },
+      ],
+    });
+    expect(out.quotes[0]?.quote).toBe(
+      'Honestly the booking page is so confusing and I gave up twice.',
+    );
+  });
+
+  it('flags names and workplaces as possible personal data', () => {
+    const { personalData } = analyzeSource(input);
+    expect(personalData).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ segment: 'S4', text: 'Priya Shah', category: 'name' }),
+        expect.objectContaining({
+          segment: 'S4',
+          text: 'Apollo Clinics',
+          category: 'organisation',
+        }),
+      ]),
+    );
+  });
+
+  it('groups evidence into observations that cite it', () => {
+    const evidence = [
+      { id: id(1), participant: 'P01', text: 'The booking page is so confusing.' },
+      { id: id(2), participant: 'P02', text: 'I was frustrated that my booking was lost.' },
+      { id: id(3), participant: 'P02', text: 'I wish the booking confirmation came by text.' },
+    ];
+    const out = extractObservationsV2.output.parse(
+      extractObservations({ studyGoal: null, researchQuestions: [], existing: [], evidence }),
+    );
+    const pain = out.observations.find((o) => o.kind === 'pain_point')!;
+    expect(pain.content).toBe('People run into trouble with “booking”.');
+    expect(pain.evidence).toEqual(['E1', 'E2']);
+    expect(pain.why).toContain('P01, P02');
+    // Already there: not suggested again.
+    const again = extractObservations({
+      studyGoal: null,
+      researchQuestions: [],
+      existing: [pain.content],
+      evidence,
+    });
+    expect(again.observations.some((o) => o.content === pain.content)).toBe(false);
+  });
+
+  it('prefers the project’s own tags and skips tags already on the quote', () => {
+    const out = suggestTagsV1.output.parse(
+      suggestTags({
+        studyGoal: null,
+        existingTags: [
+          { name: 'Booking', category: 'theme' },
+          { name: 'pain point', category: 'pain_point' },
+        ],
+        evidence: [
+          { id: id(1), text: 'The booking page is so confusing.', tags: [] },
+          { id: id(2), text: 'I usually book by phone.', tags: ['Habit'] },
+        ],
+      }),
+    );
+    expect(out.tags.filter((t) => t.evidence === 'E1').map((t) => t.tag)).toEqual([
+      'Booking',
+      'pain point',
+    ]);
+    expect(out.tags.some((t) => t.evidence === 'E2' && t.tag === 'Habit')).toBe(false);
+  });
+
+  it('costs nothing and refuses tasks it does not know', async () => {
+    const provider = new RulesProvider();
+    const result = await provider.runTask(analyzeSourceV1, input);
+    expect(result.usage.costUsd).toBe(0);
+    expect(result.model).toBe('basic-1');
+    await expect(
+      provider.runTask({ ...analyzeSourceV1, id: 'draft-insight' } as never, input),
+    ).rejects.toThrow(/can't do/);
+  });
+});

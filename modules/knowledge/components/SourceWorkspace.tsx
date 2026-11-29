@@ -13,12 +13,17 @@ import {
   useCreateObservation,
   useDeleteEvidence,
   useObservations,
+  usePiiFlags,
+  useReviewSuggestions,
   useSegments,
   useSourceEvidence,
+  useSourceSuggestions,
   useSpeakers,
 } from '../hooks/use-knowledge';
 import { stripSpeakerLabel } from '../domain/knowledge.domain';
-import type { Evidence } from '../types/knowledge.types';
+import type { Evidence, Observation } from '../types/knowledge.types';
+import { AIActionBar } from './AIActionBar';
+import { AISuggestionsPanel } from './AISuggestionsPanel';
 import { createOffsetMap } from '@/shared/utils/text-offsets';
 import { EvidencePanel } from './EvidencePanel';
 import { ObservationDialog } from './ObservationDialog';
@@ -36,8 +41,8 @@ interface SourceWorkspaceProps {
   };
   participants: { id: string; label: string }[];
   readOnly?: boolean;
-  /** Source details, shown at the top of the side panel. */
-  details: React.ReactNode;
+  /** Extra source details, shown under the side panel's tabs. */
+  details?: React.ReactNode;
   /** Shown above the text, e.g. the word count. */
   headerMeta?: React.ReactNode;
   /** Reads the source again to find speakers and sections (sources added before Phase 3). */
@@ -65,8 +70,12 @@ export function SourceWorkspace({
   const createEvidence = useCreateEvidence(projectId);
   const createObservation = useCreateObservation(projectId);
   const deleteEvidence = useDeleteEvidence(projectId);
+  const suggestions = useSourceSuggestions(projectId, source.id);
+  const piiFlags = usePiiFlags(projectId, source.id);
+  const review = useReviewSuggestions(projectId, user?.id);
+  const [editingSuggestion, setEditingSuggestion] = useState<Observation | null>(null);
 
-  const [tab, setTab] = useState('evidence');
+  const [pickedTab, setTab] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(searchParams.get('evidence'));
   const [observationFor, setObservationFor] = useState<
     | { kind: 'selection'; selection: TextSelection }
@@ -80,6 +89,39 @@ export function SourceWorkspace({
     [participants],
   );
   const text = source.contentText;
+
+  // Research is what a person accepted; AI suggestions wait in their own tab; dismissed ones are hidden.
+  const accepted = useMemo(
+    () => (evidence.data ?? []).filter((e) => e.validationStatus === 'accepted'),
+    [evidence.data],
+  );
+  const suggestedEvidence = useMemo(() => suggestions.data?.evidence ?? [], [suggestions.data]);
+  const suggestedIds = useMemo(
+    () => new Set(suggestedEvidence.map((e) => e.id)),
+    [suggestedEvidence],
+  );
+  const shown = useMemo(() => [...accepted, ...suggestedEvidence], [accepted, suggestedEvidence]);
+  const suggestionCount = suggestions.data
+    ? suggestions.data.evidence.length +
+      suggestions.data.observations.length +
+      suggestions.data.tags.length +
+      suggestions.data.personalData.length
+    : undefined;
+
+  // Until someone picks a tab, open on the review list when suggestions are waiting.
+  const tab = pickedTab ?? (suggestionCount && !searchParams.get('evidence') ? 'ai' : 'evidence');
+
+  const focusEvidence = (id: string | null) => {
+    setFocused(id);
+    if (!id) return;
+    const isSuggestion = suggestedIds.has(id);
+    setTab(isSuggestion ? 'ai' : 'evidence');
+    requestAnimationFrame(() =>
+      document
+        .getElementById(isSuggestion ? `suggestion-${id}` : `evidence-${id}`)
+        ?.scrollIntoView({ block: 'nearest' }),
+    );
+  };
 
   /** Who said it: the speaker's linked participant, else the source's participant. */
   const attribution = (selection: TextSelection) => {
@@ -112,10 +154,18 @@ export function SourceWorkspace({
     const selection = quoteOf(raw);
     const who = attribution(selection);
     const existing = evidence.data?.find(
-      (e) => e.startOffset === selection.startOffset && e.endOffset === selection.endOffset,
+      (e) =>
+        e.startOffset === selection.startOffset &&
+        e.endOffset === selection.endOffset &&
+        e.validationStatus !== 'rejected',
     );
     if (existing) {
+      // Selecting an AI suggestion's exact words accepts it.
+      if (existing.validationStatus === 'suggested') {
+        await review.evidence.mutateAsync({ ids: [existing.id], accept: true });
+      }
       setFocused(existing.id);
+      setTab('evidence');
       return existing;
     }
     const saved = await createEvidence.mutateAsync({
@@ -136,6 +186,7 @@ export function SourceWorkspace({
   };
 
   const isLoading = segments.isLoading || evidence.isLoading;
+  const totalEvidence = accepted.length;
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -158,6 +209,9 @@ export function SourceWorkspace({
           </div>
         ) : (
           <>
+            {!readOnly && (
+              <AIActionBar projectId={projectId} sourceId={source.id} onRan={() => setTab('ai')} />
+            )}
             {!readOnly &&
               onReprocess &&
               segments.data?.length === 0 &&
@@ -178,17 +232,29 @@ export function SourceWorkspace({
             <SourceReader
               text={text}
               segments={segments.data ?? []}
-              evidence={evidence.data ?? []}
+              evidence={shown}
+              piiFlags={piiFlags.data ?? []}
+              onFocusPii={(id) => {
+                setFocused(`pii:${id}`);
+                setTab('ai');
+                requestAnimationFrame(() =>
+                  document.getElementById(`pii-${id}`)?.scrollIntoView({ block: 'nearest' }),
+                );
+              }}
+              onFlagPii={(sel) =>
+                review.flag.mutate({
+                  sourceId: source.id,
+                  content: sel.content,
+                  startOffset: sel.startOffset,
+                  endOffset: sel.endOffset,
+                  category: 'other',
+                })
+              }
               speakers={speakers.data ?? []}
               participantLabels={participantLabels}
               readOnly={readOnly}
               focusedEvidenceId={focused}
-              onFocusEvidence={(id) => {
-                setFocused(id);
-                setTab('evidence');
-                if (id)
-                  document.getElementById(`evidence-${id}`)?.scrollIntoView({ block: 'nearest' });
-              }}
+              onFocusEvidence={focusEvidence}
               onSaveEvidence={(s) => void saveEvidence(s).catch(() => undefined)}
               onAddObservation={(s) => setObservationFor({ kind: 'selection', selection: s })}
             />
@@ -197,13 +263,13 @@ export function SourceWorkspace({
       </section>
 
       <aside aria-label="Organise this source" className="flex min-w-0 flex-col gap-4">
-        {details}
         <Tabs
           label="Source panels"
           value={tab}
           onValueChange={setTab}
           items={[
-            { id: 'evidence', label: 'Evidence', count: evidence.data?.length },
+            { id: 'evidence', label: 'Evidence', count: totalEvidence },
+            { id: 'ai', label: 'Suggestions', count: suggestionCount },
             { id: 'speakers', label: 'Speakers', count: speakers.data?.length },
           ]}
         >
@@ -213,13 +279,26 @@ export function SourceWorkspace({
                 <div className="max-h-[70vh] overflow-y-auto pr-1">
                   <EvidencePanel
                     projectId={projectId}
-                    evidence={evidence.data ?? []}
+                    evidence={accepted}
                     observations={observations.data ?? []}
                     participantLabels={participantLabels}
                     focusedId={focused}
                     onFocus={setFocused}
                     onAddObservation={(e) => setObservationFor({ kind: 'evidence', evidence: e })}
                     onDelete={setDeleting}
+                    readOnly={readOnly}
+                  />
+                </div>
+              )}
+              {selected === 'ai' && (
+                <div className="max-h-[70vh] overflow-y-auto pr-1">
+                  <AISuggestionsPanel
+                    projectId={projectId}
+                    sourceId={source.id}
+                    participantLabels={participantLabels}
+                    focusedId={focused}
+                    onFocusEvidence={focusEvidence}
+                    onEditObservation={setEditingSuggestion}
                     readOnly={readOnly}
                   />
                 </div>
@@ -236,6 +315,7 @@ export function SourceWorkspace({
             </div>
           )}
         </Tabs>
+        {details}
       </aside>
 
       <ObservationDialog
@@ -259,6 +339,22 @@ export function SourceWorkspace({
             createdBy: user.id,
             input,
             evidenceIds: [ev.id],
+          });
+        }}
+      />
+
+      <ObservationDialog
+        open={!!editingSuggestion}
+        onClose={() => setEditingSuggestion(null)}
+        observation={editingSuggestion ?? undefined}
+        quote={editingSuggestion?.evidence[0]?.content}
+        isPending={review.observation.isPending}
+        onSave={async (input) => {
+          if (!editingSuggestion) return;
+          await review.observation.mutateAsync({
+            id: editingSuggestion.id,
+            accept: true,
+            edits: input,
           });
         }}
       />

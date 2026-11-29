@@ -1,8 +1,14 @@
+import { analyzeSourceV1 } from './analyze-source.v1';
 import { extractObservationsV1 } from './extract-observations.v1';
+import { extractObservationsV2 } from './extract-observations.v2';
+import { suggestTagsV1 } from './suggest-tags.v1';
 
-/** Every AI task by id. A new version is a new file; old versions stay for replays. */
+/** Every AI task by id@version. A new version is a new file; old versions stay for replays. */
 export const AI_TASKS = {
-  [extractObservationsV1.id]: extractObservationsV1,
+  [`${analyzeSourceV1.id}@${analyzeSourceV1.version}`]: analyzeSourceV1,
+  [`${extractObservationsV1.id}@${extractObservationsV1.version}`]: extractObservationsV1,
+  [`${extractObservationsV2.id}@${extractObservationsV2.version}`]: extractObservationsV2,
+  [`${suggestTagsV1.id}@${suggestTagsV1.version}`]: suggestTagsV1,
 };
 
-export { extractObservationsV1 };
+export { analyzeSourceV1, extractObservationsV1, extractObservationsV2, suggestTagsV1 };

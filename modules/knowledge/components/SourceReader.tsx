@@ -1,12 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MessageSquarePlus, Quote } from 'lucide-react';
+import { EyeOff, MessageSquarePlus, Quote } from 'lucide-react';
 import { Button } from '@/shared/components/Button';
 import { cn } from '@/shared/utils/cn';
 import { createOffsetMap } from '@/shared/utils/text-offsets';
 import { formatMs, pieces, trimRange } from '../domain/knowledge.domain';
-import type { Evidence, SourceSegment, SourceSpeaker } from '../types/knowledge.types';
+import type { Evidence, PiiFlag, SourceSegment, SourceSpeaker } from '../types/knowledge.types';
 
 /** A selection in the source text, in code points (what the database stores). */
 export interface TextSelection {
@@ -27,6 +27,10 @@ interface SourceReaderProps {
   onFocusEvidence: (id: string | null) => void;
   onSaveEvidence: (selection: TextSelection) => void;
   onAddObservation: (selection: TextSelection) => void;
+  /** Personal-data flags to mark in the text (suggested or confirmed). */
+  piiFlags?: PiiFlag[];
+  onFocusPii?: (id: string) => void;
+  onFlagPii?: (selection: TextSelection) => void;
 }
 
 interface Block {
@@ -76,6 +80,9 @@ export function SourceReader({
   onFocusEvidence,
   onSaveEvidence,
   onAddObservation,
+  piiFlags = [],
+  onFocusPii,
+  onFlagPii,
 }: SourceReaderProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [selection, setSelection] = useState<{
@@ -96,16 +103,29 @@ export function SourceReader({
     }));
   }, [segments, text.length, map]);
 
+  const suggested = useMemo(
+    () => new Set(evidence.filter((e) => e.validationStatus === 'suggested').map((e) => e.id)),
+    [evidence],
+  );
+  const piiById = useMemo(() => new Map(piiFlags.map((f) => [`pii:${f.id}`, f])), [piiFlags]);
+
+  // Evidence and personal-data flags share one highlight layer; flag ids carry a "pii:" prefix.
   const highlights = useMemo(
-    () =>
-      evidence
+    () => [
+      ...evidence
         .filter((e) => e.startOffset != null && e.endOffset != null)
         .map((e) => ({
           id: e.id,
           start: map.toUtf16(e.startOffset!),
           end: map.toUtf16(e.endOffset!),
         })),
-    [evidence, map],
+      ...piiFlags.map((f) => ({
+        id: `pii:${f.id}`,
+        start: map.toUtf16(f.startOffset),
+        end: map.toUtf16(f.endOffset),
+      })),
+    ],
+    [evidence, piiFlags, map],
   );
 
   const speakerWho = useMemo(() => {
@@ -225,17 +245,55 @@ export function SourceReader({
                       </span>
                     );
                   }
-                  const focused = focusedEvidenceId && p.evidenceIds.includes(focusedEvidenceId);
+                  const evidenceIds = p.evidenceIds.filter((id) => !id.startsWith('pii:'));
+                  const pii = p.evidenceIds.map((id) => piiById.get(id)).filter((f) => !!f);
+                  const flag = pii[0];
+                  if (evidenceIds.length === 0 && flag) {
+                    return (
+                      <mark
+                        key={p.start}
+                        data-start={p.start}
+                        data-pii={flag.id}
+                        title={
+                          flag.validationStatus === 'accepted'
+                            ? 'Personal data: hidden from AI'
+                            : 'Possible personal data: review it in AI suggestions'
+                        }
+                        onClick={() => onFocusPii?.(flag.id)}
+                        className={cn(
+                          'cursor-pointer rounded-xs bg-transparent text-fg underline decoration-2 underline-offset-4',
+                          flag.validationStatus === 'accepted'
+                            ? 'decoration-warning decoration-solid'
+                            : 'decoration-warning decoration-dotted',
+                        )}
+                      >
+                        {slice}
+                      </mark>
+                    );
+                  }
+                  const focused = focusedEvidenceId && evidenceIds.includes(focusedEvidenceId);
+                  const onlySuggested = evidenceIds.every((id) => suggested.has(id));
                   return (
                     <mark
                       key={p.start}
                       data-start={p.start}
-                      data-evidence={p.evidenceIds.join(' ')}
-                      onClick={() => onFocusEvidence(p.evidenceIds[0]!)}
+                      data-evidence={evidenceIds.join(' ')}
+                      data-suggested={onlySuggested || undefined}
+                      title={
+                        onlySuggested
+                          ? 'AI suggestion: accept or dismiss it in AI suggestions'
+                          : undefined
+                      }
+                      onClick={() => onFocusEvidence(evidenceIds[0]!)}
                       className={cn(
                         'cursor-pointer rounded-xs text-fg transition-colors duration-fast',
-                        p.evidenceIds.length > 1 ? 'bg-accent/35' : 'bg-accent-subtle',
-                        'underline decoration-accent-border decoration-2 underline-offset-4',
+                        onlySuggested
+                          ? 'bg-transparent underline decoration-accent decoration-dashed decoration-2 underline-offset-4'
+                          : [
+                              evidenceIds.length > 1 ? 'bg-accent/35' : 'bg-accent-subtle',
+                              'underline decoration-accent-border decoration-2 underline-offset-4',
+                            ],
+                        pii.length > 0 && 'outline-dotted outline-1 outline-warning',
                         focused && 'bg-accent/45 ring-1 ring-accent',
                       )}
                     >
@@ -268,6 +326,16 @@ export function SourceReader({
           >
             Add observation
           </Button>
+          {onFlagPii && (
+            <Button
+              size="sm"
+              variant="secondary"
+              leadingIcon={EyeOff}
+              onClick={() => act(onFlagPii)}
+            >
+              Personal data
+            </Button>
+          )}
         </div>
       )}
     </div>

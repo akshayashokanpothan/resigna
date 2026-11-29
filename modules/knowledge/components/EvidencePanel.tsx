@@ -74,7 +74,7 @@ export function EvidencePanel({
               {who && <Badge tone="neutral">{who}</Badge>}
               {!who && e.speaker && <span className="font-mono">{e.speaker}</span>}
               {e.startMs != null && <span className="font-mono">{formatMs(e.startMs)}</span>}
-              {e.origin === 'ai' && <Badge tone="accent">AI suggested</Badge>}
+              {e.origin === 'ai' && <Badge tone="accent">From AI</Badge>}
             </div>
             <TagPicker
               projectId={projectId}

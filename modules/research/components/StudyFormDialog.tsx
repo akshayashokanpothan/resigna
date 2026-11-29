@@ -199,10 +199,10 @@ export function StudyFormDialog({
           <legend className="px-1 type-label text-fg-secondary">AI access</legend>
           <p className="type-caption text-fg-secondary">
             AI never sees participants who withdrew consent. By default it also leaves out limited
-            consent and sensitive sources.
+            or pending consent and sensitive sources.
           </p>
           <Checkbox
-            label="Let AI use evidence from participants with limited consent"
+            label="Let AI use evidence from participants with limited or pending consent"
             {...register('aiIncludeLimitedConsent')}
           />
           <Checkbox

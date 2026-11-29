@@ -1,5 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { DEFAULT_AI_SETTINGS, type EligibleEvidence, type WorkspaceAISettings } from '../types';
+import {
+  DEFAULT_AI_SETTINGS,
+  type EligibleEvidence,
+  type EligibleSegment,
+  type WorkspaceAISettings,
+  type WorkspacePlan,
+} from '../types';
 
 type Row = Record<string, unknown>;
 
@@ -33,28 +39,81 @@ export async function loadEligibleEvidence(
   }));
 }
 
-export function mapAISettings(workspaceId: string, row: Row | null): WorkspaceAISettings {
-  if (!row) return { workspaceId, ...DEFAULT_AI_SETTINGS };
+/** A source's segments AI may read, through ai_eligible_segments() (migration 0013). */
+export async function loadEligibleSegments(
+  supabase: SupabaseClient,
+  sourceId: string,
+): Promise<EligibleSegment[]> {
+  const all: EligibleSegment[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .rpc('ai_eligible_segments', { p_source_id: sourceId })
+      .range(from, from + 999);
+    if (error) throw new Error(`could not load eligible segments: ${error.message}`);
+    const rows = (data ?? []) as Row[];
+    all.push(
+      ...rows.map((r) => ({
+        segmentId: r['segment_id'] as string,
+        ordinal: r['ordinal'] as number,
+        kind: r['kind'] as string,
+        startOffset: r['start_offset'] as number,
+        endOffset: r['end_offset'] as number,
+        startMs: (r['start_ms'] as number | null) ?? null,
+        speaker: (r['speaker'] as string | null) ?? null,
+        isResearcher: Boolean(r['is_researcher']),
+        participantId: (r['participant_id'] as string | null) ?? null,
+        participantLabel: (r['participant_label'] as string | null) ?? null,
+        content: r['content'] as string,
+      })),
+    );
+    if (rows.length < 1000) return all;
+  }
+}
+
+export function mapAISettings(
+  workspaceId: string,
+  row: Row | null,
+  plan: WorkspacePlan = 'free',
+): WorkspaceAISettings {
+  if (!row) return { workspaceId, ...DEFAULT_AI_SETTINGS, plan };
   return {
     workspaceId,
     aiEnabled: Boolean(row['ai_enabled']),
     monthlyCapUsd: Number(row['monthly_cap_usd']),
     inferenceRegion: row['inference_region'] as WorkspaceAISettings['inferenceRegion'],
     enabledAt: (row['enabled_at'] as string | null) ?? null,
+    plan,
   };
+}
+
+/** The workspace's plan; free when no row exists. Members can read it but never change it. */
+export async function loadPlan(
+  supabase: SupabaseClient,
+  workspaceId: string,
+): Promise<WorkspacePlan> {
+  const { data, error } = await supabase
+    .from('workspace_plans')
+    .select('plan')
+    .eq('workspace_id', workspaceId)
+    .maybeSingle();
+  if (error) throw new Error(`could not load the plan: ${error.message}`);
+  return (data as Row | null)?.['plan'] === 'paid' ? 'paid' : 'free';
 }
 
 export async function loadAISettings(
   supabase: SupabaseClient,
   workspaceId: string,
 ): Promise<WorkspaceAISettings> {
-  const { data, error } = await supabase
-    .from('workspace_ai_settings')
-    .select('*')
-    .eq('workspace_id', workspaceId)
-    .maybeSingle();
+  const [{ data, error }, plan] = await Promise.all([
+    supabase
+      .from('workspace_ai_settings')
+      .select('*')
+      .eq('workspace_id', workspaceId)
+      .maybeSingle(),
+    loadPlan(supabase, workspaceId),
+  ]);
   if (error) throw new Error(`could not load AI settings: ${error.message}`);
-  return mapAISettings(workspaceId, data as Row | null);
+  return mapAISettings(workspaceId, data as Row | null, plan);
 }
 
 export async function saveAISettings(
@@ -74,7 +133,11 @@ export async function saveAISettings(
     .select('*')
     .single();
   if (error) throw new Error(`could not save AI settings: ${error.message}`);
-  return mapAISettings(settings.workspaceId, data as Row);
+  return mapAISettings(
+    settings.workspaceId,
+    data as Row,
+    await loadPlan(supabase, settings.workspaceId),
+  );
 }
 
 export async function spendThisMonth(
