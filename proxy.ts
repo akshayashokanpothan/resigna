@@ -113,7 +113,8 @@ export const config = {
      * - brand assets and metadata files (logos, illustrations, icons, manifest, social images),
      *   so the sign-in page and link previews can load them without a session
      * - api/auth/ (OAuth callback and email link routes must be public)
+     * - api/inngest (background jobs; Inngest signs every request, see modules/jobs)
      */
-    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|brand/|icon\\.png|apple-icon\\.png|manifest\\.webmanifest|opengraph-image|twitter-image|api/auth/).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|brand/|icon\\.png|apple-icon\\.png|manifest\\.webmanifest|opengraph-image|twitter-image|api/auth/|api/inngest).*)',
   ],
 };

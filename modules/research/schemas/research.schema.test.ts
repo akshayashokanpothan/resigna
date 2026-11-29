@@ -9,6 +9,8 @@ const study = {
   status: 'planned' as const,
   startsOn: '',
   endsOn: '',
+  aiIncludeLimitedConsent: false,
+  aiIncludeSensitiveSources: false,
 };
 
 describe('studyFormSchema', () => {

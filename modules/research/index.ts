@@ -26,4 +26,5 @@ export {
 export { ProjectResearch } from './components/ProjectResearch';
 export { StudyDetail } from './components/StudyDetail';
 export { SourceDetail } from './components/SourceDetail';
+export { ParticipantProfile } from './components/ParticipantProfile';
 export { ResearchSearch } from './components/ResearchSearch';

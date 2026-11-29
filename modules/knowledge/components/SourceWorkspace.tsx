@@ -1,0 +1,285 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useCurrentUser } from '@/modules/auth';
+import { Button } from '@/shared/components/Button';
+import { Tabs } from '@/shared/components/Tabs';
+import { Skeleton } from '@/shared/components/Skeleton';
+import { toast } from '@/shared/utils/toast';
+import { ConfirmDeleteDialog as ConfirmDialog } from '@/shared/components/ConfirmDeleteDialog';
+import {
+  useCreateEvidence,
+  useCreateObservation,
+  useDeleteEvidence,
+  useObservations,
+  useSegments,
+  useSourceEvidence,
+  useSpeakers,
+} from '../hooks/use-knowledge';
+import { stripSpeakerLabel } from '../domain/knowledge.domain';
+import type { Evidence } from '../types/knowledge.types';
+import { createOffsetMap } from '@/shared/utils/text-offsets';
+import { EvidencePanel } from './EvidencePanel';
+import { ObservationDialog } from './ObservationDialog';
+import { SourceReader, type TextSelection } from './SourceReader';
+import { SpeakerPanel } from './SpeakerPanel';
+
+interface SourceWorkspaceProps {
+  source: {
+    id: string;
+    projectId: string;
+    studyId: string;
+    participantId: string | null;
+    contentText: string;
+    sourceType: string;
+  };
+  participants: { id: string; label: string }[];
+  readOnly?: boolean;
+  /** Source details, shown at the top of the side panel. */
+  details: React.ReactNode;
+  /** Shown above the text, e.g. the word count. */
+  headerMeta?: React.ReactNode;
+  /** Reads the source again to find speakers and sections (sources added before Phase 3). */
+  onReprocess?: () => void;
+  isReprocessing?: boolean;
+}
+
+/** Reading a source and organising it: evidence, observations, tags and speakers. */
+export function SourceWorkspace({
+  source,
+  participants,
+  readOnly = false,
+  details,
+  headerMeta,
+  onReprocess,
+  isReprocessing = false,
+}: SourceWorkspaceProps) {
+  const { user } = useCurrentUser();
+  const searchParams = useSearchParams();
+  const projectId = source.projectId;
+  const segments = useSegments(projectId, source.id);
+  const speakers = useSpeakers(projectId, source.id);
+  const evidence = useSourceEvidence(projectId, source.id);
+  const observations = useObservations(projectId);
+  const createEvidence = useCreateEvidence(projectId);
+  const createObservation = useCreateObservation(projectId);
+  const deleteEvidence = useDeleteEvidence(projectId);
+
+  const [tab, setTab] = useState('evidence');
+  const [focused, setFocused] = useState<string | null>(searchParams.get('evidence'));
+  const [observationFor, setObservationFor] = useState<
+    | { kind: 'selection'; selection: TextSelection }
+    | { kind: 'evidence'; evidence: Evidence }
+    | null
+  >(null);
+  const [deleting, setDeleting] = useState<Evidence | null>(null);
+
+  const participantLabels = useMemo(
+    () => new Map(participants.map((p) => [p.id, p.label])),
+    [participants],
+  );
+  const text = source.contentText;
+
+  /** Who said it: the speaker's linked participant, else the source's participant. */
+  const attribution = (selection: TextSelection) => {
+    const speaker = selection.segment?.speaker ?? null;
+    const mapped = speakers.data?.find((s) => s.speaker === speaker);
+    if (mapped?.isResearcher) return { speaker, participantId: null };
+    return { speaker, participantId: mapped?.participantId ?? source.participantId };
+  };
+
+  /** A selection that starts at a turn's "P04: " label quotes the words, not the label. */
+  const quoteOf = (selection: TextSelection): TextSelection => {
+    const map = createOffsetMap(text);
+    const start16 = map.toUtf16(selection.startOffset);
+    const trimmed16 = stripSpeakerLabel(text, start16, selection.segment?.speaker ?? null);
+    if (trimmed16 === start16) return selection;
+    const end16 = map.toUtf16(selection.endOffset);
+    if (trimmed16 >= end16) return selection;
+    return {
+      ...selection,
+      startOffset: map.toCodePoint(trimmed16),
+      content: text.slice(trimmed16, end16),
+    };
+  };
+
+  const saveEvidence = async (raw: TextSelection): Promise<Evidence | null> => {
+    if (!user) {
+      toast.error('Your session is still loading. Please try again in a moment.');
+      return null;
+    }
+    const selection = quoteOf(raw);
+    const who = attribution(selection);
+    const existing = evidence.data?.find(
+      (e) => e.startOffset === selection.startOffset && e.endOffset === selection.endOffset,
+    );
+    if (existing) {
+      setFocused(existing.id);
+      return existing;
+    }
+    const saved = await createEvidence.mutateAsync({
+      projectId,
+      sourceId: source.id,
+      createdBy: user.id,
+      content: selection.content,
+      startOffset: selection.startOffset,
+      endOffset: selection.endOffset,
+      startMs: selection.segment?.startMs ?? null,
+      speaker: who.speaker,
+      participantId: who.participantId,
+      evidenceType: source.sourceType === 'survey_response' ? 'response' : 'quote',
+    });
+    setFocused(saved.id);
+    setTab('evidence');
+    return saved;
+  };
+
+  const isLoading = segments.isLoading || evidence.isLoading;
+
+  return (
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <section
+        aria-labelledby="source-text-heading"
+        className="min-w-0 overflow-hidden rounded-card border border-border bg-surface"
+      >
+        <div className="flex items-center justify-between border-b border-border px-5 py-3">
+          <h2 id="source-text-heading" className="type-label text-fg-secondary">
+            Source text
+          </h2>
+          {headerMeta}
+        </div>
+        {isLoading ? (
+          <div className="flex flex-col gap-3 p-5" role="status">
+            <span className="sr-only">Loading source text</span>
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-5/6" />
+            <Skeleton className="h-4 w-2/3" />
+          </div>
+        ) : (
+          <>
+            {!readOnly &&
+              onReprocess &&
+              segments.data?.length === 0 &&
+              evidence.data?.length === 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface-raised px-5 py-2.5 type-caption text-fg-secondary">
+                  <span>This source was added before Resigna found speakers and sections.</span>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={onReprocess}
+                    isLoading={isReprocessing}
+                    loadingText="Reading…"
+                  >
+                    Find speakers and sections
+                  </Button>
+                </div>
+              )}
+            <SourceReader
+              text={text}
+              segments={segments.data ?? []}
+              evidence={evidence.data ?? []}
+              speakers={speakers.data ?? []}
+              participantLabels={participantLabels}
+              readOnly={readOnly}
+              focusedEvidenceId={focused}
+              onFocusEvidence={(id) => {
+                setFocused(id);
+                setTab('evidence');
+                if (id)
+                  document.getElementById(`evidence-${id}`)?.scrollIntoView({ block: 'nearest' });
+              }}
+              onSaveEvidence={(s) => void saveEvidence(s).catch(() => undefined)}
+              onAddObservation={(s) => setObservationFor({ kind: 'selection', selection: s })}
+            />
+          </>
+        )}
+      </section>
+
+      <aside aria-label="Organise this source" className="flex min-w-0 flex-col gap-4">
+        {details}
+        <Tabs
+          label="Source panels"
+          value={tab}
+          onValueChange={setTab}
+          items={[
+            { id: 'evidence', label: 'Evidence', count: evidence.data?.length },
+            { id: 'speakers', label: 'Speakers', count: speakers.data?.length },
+          ]}
+        >
+          {(selected) => (
+            <div className="pt-3">
+              {selected === 'evidence' && (
+                <div className="max-h-[70vh] overflow-y-auto pr-1">
+                  <EvidencePanel
+                    projectId={projectId}
+                    evidence={evidence.data ?? []}
+                    observations={observations.data ?? []}
+                    participantLabels={participantLabels}
+                    focusedId={focused}
+                    onFocus={setFocused}
+                    onAddObservation={(e) => setObservationFor({ kind: 'evidence', evidence: e })}
+                    onDelete={setDeleting}
+                    readOnly={readOnly}
+                  />
+                </div>
+              )}
+              {selected === 'speakers' && (
+                <SpeakerPanel
+                  projectId={projectId}
+                  sourceId={source.id}
+                  speakers={speakers.data ?? []}
+                  participants={participants}
+                  readOnly={readOnly}
+                />
+              )}
+            </div>
+          )}
+        </Tabs>
+      </aside>
+
+      <ObservationDialog
+        open={!!observationFor}
+        onClose={() => setObservationFor(null)}
+        quote={
+          observationFor?.kind === 'selection'
+            ? quoteOf(observationFor.selection).content
+            : observationFor?.evidence.content
+        }
+        isPending={createEvidence.isPending || createObservation.isPending}
+        onSave={async (input) => {
+          if (!user || !observationFor) return;
+          const ev =
+            observationFor.kind === 'evidence'
+              ? observationFor.evidence
+              : await saveEvidence(observationFor.selection);
+          if (!ev) return;
+          await createObservation.mutateAsync({
+            studyId: source.studyId,
+            createdBy: user.id,
+            input,
+            evidenceIds: [ev.id],
+          });
+        }}
+      />
+
+      <ConfirmDialog
+        open={!!deleting}
+        title="Remove this evidence?"
+        description={
+          deleting && deleting.observationIds.length > 0
+            ? `It supports ${deleting.observationIds.length} observation(s); they stay but lose this evidence. The source text doesn't change.`
+            : "The source text doesn't change. You can select it again later."
+        }
+        confirmLabel="Remove evidence"
+        isPending={deleteEvidence.isPending}
+        onClose={() => setDeleting(null)}
+        onConfirm={async () => {
+          if (!deleting) return;
+          await deleteEvidence.mutateAsync(deleting.id).catch(() => undefined);
+          setDeleting(null);
+        }}
+      />
+    </div>
+  );
+}

@@ -44,6 +44,8 @@ function mapStudy(row: Row): Study {
     status: row['status'] as StudyStatus,
     startsOn: (row['starts_on'] as string | null) ?? null,
     endsOn: (row['ends_on'] as string | null) ?? null,
+    aiIncludeLimitedConsent: Boolean(row['ai_include_limited_consent']),
+    aiIncludeSensitiveSources: Boolean(row['ai_include_sensitive_sources']),
     createdBy: (row['created_by'] as string | null) ?? null,
     createdAt: row['created_at'] as string,
     updatedAt: row['updated_at'] as string,
@@ -59,6 +61,8 @@ function studyRow(input: StudyInput) {
     status: input.status,
     starts_on: input.startsOn,
     ends_on: input.endsOn,
+    ai_include_limited_consent: input.aiIncludeLimitedConsent,
+    ai_include_sensitive_sources: input.aiIncludeSensitiveSources,
   };
 }
 
@@ -102,6 +106,8 @@ function mapSource(row: Row): ResearchSource {
     ...mapSourceSummary(row),
     contentText: (row['content_text'] as string | null) ?? null,
     storagePath: (row['storage_path'] as string | null) ?? null,
+    errorMessage: (row['error_message'] as string | null) ?? null,
+    normalizedAt: (row['normalized_at'] as string | null) ?? null,
   };
 }
 
@@ -321,8 +327,8 @@ export class SupabaseResearchRepository implements ResearchRepository {
       input_method: input.inputMethod,
       content_text: text,
       content_sha256: text ? await sha256Hex(text) : null,
-      // Text we already have is ready to read; other files wait for extraction (Phase 3).
-      status: text ? 'ready' : 'pending',
+      // Every source goes through extraction (text, segments, speakers) right after it's saved.
+      status: 'pending',
     };
 
     let row: Record<string, unknown> = base;
@@ -355,6 +361,21 @@ export class SupabaseResearchRepository implements ResearchRepository {
       fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
     }
     return mapSourceSummary(data as Row);
+  }
+
+  async extractSource(id: string): Promise<{ status: string; errorMessage: string | null }> {
+    let response: Response;
+    try {
+      response = await fetch(`/api/research/sources/${id}/extract`, { method: 'POST' });
+    } catch (error) {
+      fail(ErrorCode.NETWORK_FAILURE, error as Error);
+    }
+    const body = (await response.json().catch(() => ({}))) as {
+      job?: { status: string; errorMessage: string | null };
+      error?: string;
+    };
+    if (body.job) return body.job;
+    fail(ErrorCode.RESEARCH_SAVE_FAILED, { message: body.error ?? 'Could not read the source.' });
   }
 
   async updateSourceMetadata(
