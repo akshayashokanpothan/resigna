@@ -15,6 +15,7 @@ import type {
   SourceSpeaker,
   Tag,
   TagCategory,
+  Theme,
 } from '../types/knowledge.types';
 
 type Row = Record<string, unknown>;
@@ -117,6 +118,31 @@ function mapObservation(row: Row): Observation {
     }),
   };
 }
+
+function mapTheme(row: Row): Theme {
+  return {
+    id: row['id'] as string,
+    projectId: row['project_id'] as string,
+    name: row['name'] as string,
+    description: (row['description'] as string | null) ?? null,
+    origin: row['origin'] as Theme['origin'],
+    validationStatus: row['validation_status'] as Theme['validationStatus'],
+    aiRationale: (row['ai_rationale'] as string | null) ?? null,
+    createdAt: row['created_at'] as string,
+    members: ((row['theme_observations'] as Row[] | null) ?? [])
+      .filter((m) => m['validation_status'] !== 'rejected')
+      .map((m) => ({
+        observationId: m['observation_id'] as string,
+        position: (m['position'] as number | null) ?? 0,
+        origin: m['origin'] as Theme['origin'],
+        validationStatus: m['validation_status'] as Theme['validationStatus'],
+      }))
+      .sort((a, b) => a.position - b.position),
+  };
+}
+
+const THEME_COLUMNS =
+  'id, project_id, name, description, origin, validation_status, ai_rationale, created_at, theme_observations(observation_id, position, origin, validation_status)';
 
 const OBSERVATION_COLUMNS =
   'id, project_id, study_id, kind, content, origin, validation_status, ai_rationale, created_at, tag_assignments(validation_status, tags(id, name, category, color)), evidence_links(id, stance, validation_status, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
@@ -623,5 +649,125 @@ export class SupabaseKnowledgeRepository {
       { onConflict: 'source_id,start_offset,end_offset' },
     );
     if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  // Themes (Phase 4b) ----------------------------------------------------------
+
+  /** Accepted themes and AI suggestions still waiting for review, oldest first. */
+  async listThemes(projectId: string): Promise<Theme[]> {
+    const { data, error } = await this.supabase
+      .from('themes')
+      .select(THEME_COLUMNS)
+      .eq('project_id', projectId)
+      .in('validation_status', ['accepted', 'suggested'])
+      .order('created_at');
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    return (data ?? []).map((r) => mapTheme(r as Row));
+  }
+
+  async createTheme(args: {
+    projectId: string;
+    createdBy: string;
+    name: string;
+    observationIds?: string[];
+  }): Promise<Theme> {
+    const { data, error } = await this.supabase
+      .from('themes')
+      .insert({ project_id: args.projectId, name: args.name, created_by: args.createdBy })
+      .select('id')
+      .single();
+    if (error || !data) fail(ErrorCode.RESEARCH_SAVE_FAILED, error ?? new Error('no theme'));
+    const id = (data as Row)['id'] as string;
+    for (const observationId of args.observationIds ?? []) {
+      await this.addToTheme({ ...args, themeId: id, observationId });
+    }
+    const { data: row, error: loadError } = await this.supabase
+      .from('themes')
+      .select(THEME_COLUMNS)
+      .eq('id', id)
+      .single();
+    if (loadError) fail(ErrorCode.RESEARCH_LOAD_FAILED, loadError);
+    return mapTheme(row as Row);
+  }
+
+  async renameTheme(id: string, name: string): Promise<void> {
+    const { error } = await this.supabase.from('themes').update({ name }).eq('id', id);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  /** Deletes the theme; its observations stay, unsorted. */
+  async deleteTheme(id: string): Promise<void> {
+    const { error } = await this.supabase.from('themes').delete().eq('id', id);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  /** Puts an observation in a theme (a person's choice, so accepted at once). */
+  async addToTheme(args: {
+    projectId: string;
+    createdBy: string;
+    themeId: string;
+    observationId: string;
+    position?: number;
+  }): Promise<void> {
+    const { error } = await this.supabase.from('theme_observations').upsert(
+      {
+        theme_id: args.themeId,
+        observation_id: args.observationId,
+        project_id: args.projectId,
+        position: args.position ?? 0,
+        origin: 'human',
+        validation_status: 'accepted',
+        ai_rationale: null,
+        ai_run_id: null,
+        reviewed_by: null,
+        reviewed_at: null,
+        created_by: args.createdBy,
+      },
+      { onConflict: 'theme_id,observation_id' },
+    );
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  async removeFromTheme(themeId: string, observationId: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('theme_observations')
+      .delete()
+      .eq('theme_id', themeId)
+      .eq('observation_id', observationId);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  /** Moves an observation from one theme to another (or out of themes when `to` is null). */
+  async moveObservation(args: {
+    projectId: string;
+    createdBy: string;
+    observationId: string;
+    from: string | null;
+    to: string | null;
+    position?: number;
+  }): Promise<void> {
+    if (args.from === args.to) return;
+    if (args.to) await this.addToTheme({ ...args, themeId: args.to });
+    if (args.from) await this.removeFromTheme(args.from, args.observationId);
+  }
+
+  /**
+   * Accepts an AI theme (with an optional new name) and the grouping it
+   * suggested, or dismisses it: the theme is kept as rejected so the same
+   * suggestion isn't made again, and its observations go back to unsorted.
+   */
+  async reviewTheme(id: string, userId: string, accept: boolean, name?: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('themes')
+      .update({ ...this.reviewFields(userId, accept), ...(accept && name ? { name } : {}) })
+      .eq('id', id)
+      .eq('validation_status', 'suggested');
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+    const { error: linkError } = await this.supabase
+      .from('theme_observations')
+      .update(this.reviewFields(userId, accept))
+      .eq('theme_id', id)
+      .eq('validation_status', 'suggested');
+    if (linkError) fail(ErrorCode.RESEARCH_SAVE_FAILED, linkError);
   }
 }
