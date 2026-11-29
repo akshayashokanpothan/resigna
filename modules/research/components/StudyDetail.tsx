@@ -21,7 +21,7 @@ import {
   useStudy,
 } from '../hooks/use-research';
 import { AddSourceDialog } from './AddSourceDialog';
-import { ConfirmDeleteDialog } from './ConfirmDeleteDialog';
+import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog';
 import { SourceList } from './SourceList';
 import { StudyFormDialog } from './StudyFormDialog';
 import { studyDateRange } from './StudyList';

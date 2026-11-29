@@ -9,6 +9,7 @@ import { NetworkError } from '@/shared/components/ErrorPage';
 import { Skeleton } from '@/shared/components/Skeleton';
 import { Tabs } from '@/shared/components/Tabs';
 import { ROUTES } from '@/shared/constants/routes';
+import { ObservationList, useObservations } from '@/modules/knowledge';
 import { nextParticipantLabel } from '../domain/research.domain';
 import { useParticipants, useSources, useStudies } from '../hooks/use-research';
 import type { Participant } from '../types/research.types';
@@ -20,7 +21,7 @@ import { SourceList } from './SourceList';
 import { StudyFormDialog } from './StudyFormDialog';
 import { StudyList } from './StudyList';
 
-const TAB_IDS = ['studies', 'sources', 'participants'] as const;
+const TAB_IDS = ['studies', 'sources', 'participants', 'observations'] as const;
 type TabId = (typeof TAB_IDS)[number];
 
 interface ProjectResearchProps {
@@ -80,6 +81,7 @@ export function ProjectResearch({ projectId, readOnly = false }: ProjectResearch
   const studies = useStudies(projectId);
   const sources = useSources(projectId);
   const participants = useParticipants(projectId);
+  const observations = useObservations(projectId);
 
   const [isStudyOpen, setStudyOpen] = useState(false);
   const [isSourceOpen, setSourceOpen] = useState(false);
@@ -138,6 +140,7 @@ export function ProjectResearch({ projectId, readOnly = false }: ProjectResearch
           { id: 'studies', label: 'Studies', count: studies.data?.length },
           { id: 'sources', label: 'Sources', count: sources.data?.length },
           { id: 'participants', label: 'Participants', count: participants.data?.length },
+          { id: 'observations', label: 'Observations', count: observations.data?.length },
         ]}
       >
         {(selected) => (
@@ -235,12 +238,27 @@ export function ProjectResearch({ projectId, readOnly = false }: ProjectResearch
                   />
                 ) : (
                   <ParticipantList
+                    projectId={projectId}
                     participants={participantList}
                     sources={sourceList}
                     onEdit={(participant) => setParticipantDialog({ mode: 'edit', participant })}
                     onPurge={setPurging}
                   />
                 )}
+              </>
+            )}
+
+            {selected === 'observations' && (
+              <>
+                <SectionHeader
+                  title="Observations"
+                  description="What you noticed in the data, each linked to the evidence it rests on. Not insights yet."
+                />
+                <ObservationList
+                  projectId={projectId}
+                  participantLabels={new Map(participantList.map((p) => [p.id, p.label]))}
+                  readOnly={readOnly}
+                />
               </>
             )}
           </div>

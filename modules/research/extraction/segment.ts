@@ -1,4 +1,4 @@
-import { createOffsetMap } from './offsets';
+import { createOffsetMap } from '@/shared/utils/text-offsets';
 
 /**
  * Rule-based segmentation (roadmap Phase 3): split a source's text into speaker

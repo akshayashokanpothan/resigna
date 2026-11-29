@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Download, Lock, Pencil, Trash2 } from 'lucide-react';
@@ -22,9 +22,17 @@ import {
   SOURCE_STATUS_META,
   SOURCE_TYPE_LABELS,
 } from '../domain/research.domain';
-import { useDeleteSource, useParticipants, useSource, useStudy } from '../hooks/use-research';
+import { SourceWorkspace } from '@/modules/knowledge';
+import {
+  useDeleteSource,
+  useExtractSource,
+  useParticipants,
+  useSource,
+  useStudy,
+} from '../hooks/use-research';
+import { ExtractionStatus } from './ExtractionStatus';
 import { researchService } from '../services/research.service';
-import { ConfirmDeleteDialog } from './ConfirmDeleteDialog';
+import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog';
 import { EditSourceDialog } from './EditSourceDialog';
 
 interface SourceDetailProps {
@@ -48,6 +56,7 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
   const study = useStudy(projectId, source.data?.studyId);
   const participants = useParticipants(projectId);
   const deleteSource = useDeleteSource(projectId);
+  const extract = useExtractSource(projectId);
   const [isEditing, setEditing] = useState(false);
   const [isDeleting, setDeleting] = useState(false);
   const [isDownloading, setDownloading] = useState(false);
@@ -153,86 +162,132 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
         </Notification>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-        <section
-          aria-labelledby="source-text-heading"
-          className="min-w-0 overflow-hidden rounded-card border border-border bg-surface"
-        >
-          <div className="flex items-center justify-between border-b border-border px-5 py-3">
-            <h2 id="source-text-heading" className="type-label text-fg-secondary">
-              Source text
-            </h2>
-            {src.contentText && (
+      {src.contentText && src.status === 'ready' ? (
+        <Suspense>
+          <SourceWorkspace
+            source={{ ...src, contentText: src.contentText }}
+            participants={participants.data ?? []}
+            readOnly={readOnly}
+            headerMeta={
               <span className="type-caption text-fg-secondary">
                 {words.toLocaleString('en-US')} words
               </span>
-            )}
-          </div>
-          {src.contentText ? (
-            <div className="max-h-[70vh] overflow-y-auto px-5 py-4">
-              <p className="max-w-[72ch] whitespace-pre-wrap break-words type-body leading-relaxed text-fg">
-                {src.contentText}
-              </p>
-            </div>
-          ) : (
-            <div className="p-5">
-              <Notification tone="info" title="Text extraction comes next">
-                The original file is stored safely. Resigna reads the text of PDF and Word files in
-                the next release; until then you can download the original.
-              </Notification>
-            </div>
-          )}
-        </section>
-
-        <aside aria-label="Source details" className="flex flex-col gap-4">
-          <dl className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
-            <Detail label="Study">
-              {study.data ? (
-                <Link
-                  href={ROUTES.study(projectId, study.data.id)}
-                  className="text-accent-text hover:underline focus-ring rounded-xs"
-                >
-                  {study.data.title}
-                </Link>
-              ) : (
-                '…'
-              )}
-            </Detail>
-            <Detail label="Participant">
-              {participant ? (
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono">{participant.label}</span>
-                  <Badge tone={CONSENT_META[participant.consentStatus].tone} dot>
-                    {CONSENT_META[participant.consentStatus].label}
-                  </Badge>
-                </span>
-              ) : (
-                <span className="text-fg-secondary">None</span>
-              )}
-            </Detail>
-            <Detail label="Date conducted">
-              {src.conductedAt ? (
-                formatDay(src.conductedAt)
-              ) : (
-                <span className="text-fg-secondary">Not set</span>
-              )}
-            </Detail>
-            <Detail label="Added">
-              {formatDate(src.createdAt)} · {src.inputMethod === 'paste' ? 'Pasted' : 'Uploaded'}
-            </Detail>
-            {src.originalFilename && (
-              <Detail label="File">
-                <span className="break-all">{src.originalFilename}</span>
-                <span className="text-fg-secondary"> · {formatBytes(src.sizeBytes)}</span>
+            }
+            details={
+              <div className="flex flex-col gap-4">
+                <dl className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
+                  <Detail label="Study">
+                    {study.data ? (
+                      <Link
+                        href={ROUTES.study(projectId, study.data.id)}
+                        className="text-accent-text hover:underline focus-ring rounded-xs"
+                      >
+                        {study.data.title}
+                      </Link>
+                    ) : (
+                      '…'
+                    )}
+                  </Detail>
+                  <Detail label="Participant">
+                    {participant ? (
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono">{participant.label}</span>
+                        <Badge tone={CONSENT_META[participant.consentStatus].tone} dot>
+                          {CONSENT_META[participant.consentStatus].label}
+                        </Badge>
+                      </span>
+                    ) : (
+                      <span className="text-fg-secondary">None</span>
+                    )}
+                  </Detail>
+                  <Detail label="Date conducted">
+                    {src.conductedAt ? (
+                      formatDay(src.conductedAt)
+                    ) : (
+                      <span className="text-fg-secondary">Not set</span>
+                    )}
+                  </Detail>
+                  <Detail label="Added">
+                    {formatDate(src.createdAt)} ·{' '}
+                    {src.inputMethod === 'paste' ? 'Pasted' : 'Uploaded'}
+                  </Detail>
+                  {src.originalFilename && (
+                    <Detail label="File">
+                      <span className="break-all">{src.originalFilename}</span>
+                      <span className="text-fg-secondary"> · {formatBytes(src.sizeBytes)}</span>
+                    </Detail>
+                  )}
+                </dl>
+                <p className="px-1 type-caption text-fg-secondary">
+                  Source text is original research and can’t be edited, so evidence taken from it
+                  always matches what was said.
+                </p>
+              </div>
+            }
+          />
+        </Suspense>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+          <section className="rounded-card border border-border bg-surface p-5">
+            <ExtractionStatus
+              status={src.status}
+              errorMessage={src.errorMessage}
+              isDocument={!src.contentText}
+              readOnly={readOnly}
+              isPending={extract.isPending}
+              onExtract={() => extract.mutate(src.id)}
+            />
+          </section>
+          <aside aria-label="Source details" className="flex flex-col gap-4">
+            <dl className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
+              <Detail label="Study">
+                {study.data ? (
+                  <Link
+                    href={ROUTES.study(projectId, study.data.id)}
+                    className="text-accent-text hover:underline focus-ring rounded-xs"
+                  >
+                    {study.data.title}
+                  </Link>
+                ) : (
+                  '…'
+                )}
               </Detail>
-            )}
-          </dl>
-          <p className="px-1 type-caption text-fg-secondary">
-            Source text is original research and can’t be edited, so evidence taken from it always
-            matches what was said.
-          </p>
-        </aside>
-      </div>
+              <Detail label="Participant">
+                {participant ? (
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono">{participant.label}</span>
+                    <Badge tone={CONSENT_META[participant.consentStatus].tone} dot>
+                      {CONSENT_META[participant.consentStatus].label}
+                    </Badge>
+                  </span>
+                ) : (
+                  <span className="text-fg-secondary">None</span>
+                )}
+              </Detail>
+              <Detail label="Date conducted">
+                {src.conductedAt ? (
+                  formatDay(src.conductedAt)
+                ) : (
+                  <span className="text-fg-secondary">Not set</span>
+                )}
+              </Detail>
+              <Detail label="Added">
+                {formatDate(src.createdAt)} · {src.inputMethod === 'paste' ? 'Pasted' : 'Uploaded'}
+              </Detail>
+              {src.originalFilename && (
+                <Detail label="File">
+                  <span className="break-all">{src.originalFilename}</span>
+                  <span className="text-fg-secondary"> · {formatBytes(src.sizeBytes)}</span>
+                </Detail>
+              )}
+            </dl>
+            <p className="px-1 type-caption text-fg-secondary">
+              Source text is original research and can’t be edited, so evidence taken from it always
+              matches what was said.
+            </p>
+          </aside>
+        </div>
+      )}
 
       {!readOnly && (
         <EditSourceDialog

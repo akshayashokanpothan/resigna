@@ -44,6 +44,8 @@ function defaults(study?: Study): StudyFormValues {
     status: study?.status ?? 'planned',
     startsOn: study?.startsOn ?? '',
     endsOn: study?.endsOn ?? '',
+    aiIncludeLimitedConsent: study?.aiIncludeLimitedConsent ?? false,
+    aiIncludeSensitiveSources: study?.aiIncludeSensitiveSources ?? false,
   };
 }
 
@@ -88,6 +90,8 @@ export function StudyFormDialog({
           status: values.status,
           startsOn: emptyToNull(values.startsOn),
           endsOn: emptyToNull(values.endsOn),
+          aiIncludeLimitedConsent: values.aiIncludeLimitedConsent,
+          aiIncludeSensitiveSources: values.aiIncludeSensitiveSources,
         },
       });
       onClose();
@@ -190,6 +194,22 @@ export function StudyFormDialog({
             <Input type="date" {...register('endsOn')} />
           </Field>
         </div>
+
+        <fieldset className="flex flex-col gap-2 rounded-control border border-border p-3">
+          <legend className="px-1 type-label text-fg-secondary">AI access</legend>
+          <p className="type-caption text-fg-secondary">
+            AI never sees participants who withdrew consent. By default it also leaves out limited
+            consent and sensitive sources.
+          </p>
+          <Checkbox
+            label="Let AI use evidence from participants with limited consent"
+            {...register('aiIncludeLimitedConsent')}
+          />
+          <Checkbox
+            label="Let AI use sources marked sensitive"
+            {...register('aiIncludeSensitiveSources')}
+          />
+        </fieldset>
 
         <div className="mt-2 flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose} disabled={save.isPending}>

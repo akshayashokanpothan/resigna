@@ -63,11 +63,17 @@ export function useSources(projectId: string, studyId?: string) {
   });
 }
 
+/** Statuses that mean the text is still being read on the server. */
+const IN_PROGRESS = new Set(['pending', 'extracting', 'normalizing']);
+
 export function useSource(projectId: string, sourceId: string | undefined) {
   return useQuery({
     queryKey: keys.source(projectId, sourceId ?? ''),
     queryFn: () => researchService().getSource(sourceId!),
     enabled: !!sourceId,
+    // While the server reads the text, check back every few seconds.
+    refetchInterval: (query) =>
+      query.state.data && IN_PROGRESS.has(query.state.data.status) ? 3000 : false,
   });
 }
 
@@ -217,9 +223,14 @@ export function useCreateSource(projectId: string) {
   const invalidate = useInvalidateProject(projectId);
   return useMutation({
     mutationFn: (input: CreateSourceInput) => researchService().createSource(input),
-    onSuccess: () => {
+    onSuccess: (source) => {
       void invalidate();
       toast.success('Source added');
+      // Read the text and find its structure; the source page shows progress.
+      void researchService()
+        .extractSource(source.id)
+        .catch(() => undefined)
+        .finally(() => void invalidate());
     },
     onError: (error) => {
       const upload = error instanceof AppError && error.code === ErrorCode.SOURCE_UPLOAD_FAILED;
@@ -243,6 +254,20 @@ export function useUpdateSourceMetadata(projectId: string) {
       toast.success('Source updated');
     },
     onError: (error) => toast.error('Could not save the source. Please try again.', error),
+  });
+}
+
+export function useExtractSource(projectId: string) {
+  const invalidate = useInvalidateProject(projectId);
+  return useMutation({
+    mutationFn: (id: string) => researchService().extractSource(id),
+    onSuccess: (job) => {
+      void invalidate();
+      if (job.status === 'failed') toast.error(job.errorMessage ?? 'Could not read this source.');
+      else if (job.status === 'succeeded') toast.success('Source text is ready');
+    },
+    onError: (error) =>
+      toast.error('Could not start reading this source. Please try again.', error),
   });
 }
 

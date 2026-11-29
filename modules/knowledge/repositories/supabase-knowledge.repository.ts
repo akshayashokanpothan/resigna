@@ -1,0 +1,413 @@
+import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
+import { AppError } from '@/shared/errors/AppError';
+import { ErrorCode } from '@/shared/errors/error-codes';
+import type {
+  CreateEvidenceInput,
+  Evidence,
+  EvidenceUsage,
+  EvidenceWithSource,
+  Observation,
+  ObservationInput,
+  SourceSegment,
+  SourceSpeaker,
+  Tag,
+  TagCategory,
+} from '../types/knowledge.types';
+
+type Row = Record<string, unknown>;
+
+function fail(code: ErrorCode, error: PostgrestError | Error | { message: string }): never {
+  throw new AppError({ code, message: error.message, cause: error });
+}
+
+const EVIDENCE_COLUMNS =
+  'id, project_id, source_id, participant_id, evidence_type, content, start_offset, end_offset, start_ms, speaker, origin, validation_status, created_at, tag_assignments(tags(id, name, category, color)), evidence_links(observation_id)';
+
+function mapTag(row: Row): Tag {
+  return {
+    id: row['id'] as string,
+    name: row['name'] as string,
+    category: row['category'] as TagCategory,
+    color: (row['color'] as string | null) ?? null,
+  };
+}
+
+function tagsOf(row: Row): Tag[] {
+  return ((row['tag_assignments'] as Row[] | null) ?? [])
+    .map((a) => a['tags'] as Row | null)
+    .filter((t): t is Row => !!t)
+    .map(mapTag)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function mapEvidence(row: Row): Evidence {
+  return {
+    id: row['id'] as string,
+    projectId: row['project_id'] as string,
+    sourceId: row['source_id'] as string,
+    participantId: (row['participant_id'] as string | null) ?? null,
+    evidenceType: row['evidence_type'] as Evidence['evidenceType'],
+    content: row['content'] as string,
+    startOffset: (row['start_offset'] as number | null) ?? null,
+    endOffset: (row['end_offset'] as number | null) ?? null,
+    startMs: (row['start_ms'] as number | null) ?? null,
+    speaker: (row['speaker'] as string | null) ?? null,
+    origin: row['origin'] as Evidence['origin'],
+    validationStatus: row['validation_status'] as Evidence['validationStatus'],
+    createdAt: row['created_at'] as string,
+    tags: tagsOf(row),
+    observationIds: ((row['evidence_links'] as Row[] | null) ?? [])
+      .map((l) => l['observation_id'] as string | null)
+      .filter((id): id is string => !!id),
+  };
+}
+
+function mapSegment(row: Row): SourceSegment {
+  return {
+    id: row['id'] as string,
+    ordinal: row['ordinal'] as number,
+    kind: row['kind'] as SourceSegment['kind'],
+    startOffset: row['start_offset'] as number,
+    endOffset: row['end_offset'] as number,
+    speaker: (row['speaker'] as string | null) ?? null,
+    startMs: (row['start_ms'] as number | null) ?? null,
+    endMs: (row['end_ms'] as number | null) ?? null,
+    pageNumber: (row['page_number'] as number | null) ?? null,
+    fields: (row['fields'] as Record<string, string> | null) ?? null,
+  };
+}
+
+function mapObservation(row: Row): Observation {
+  return {
+    id: row['id'] as string,
+    projectId: row['project_id'] as string,
+    studyId: (row['study_id'] as string | null) ?? null,
+    kind: (row['kind'] as Observation['kind']) ?? null,
+    content: row['content'] as string,
+    origin: row['origin'] as Observation['origin'],
+    validationStatus: row['validation_status'] as Observation['validationStatus'],
+    createdAt: row['created_at'] as string,
+    tags: tagsOf(row),
+    evidence: ((row['evidence_links'] as Row[] | null) ?? []).flatMap((l) => {
+      const e = l['evidence'] as Row | null;
+      if (!e) return [];
+      const source = e['research_sources'] as Row | null;
+      return [
+        {
+          linkId: l['id'] as string,
+          evidenceId: e['id'] as string,
+          content: e['content'] as string,
+          sourceId: e['source_id'] as string,
+          sourceTitle: (source?.['title'] as string | undefined) ?? 'Source',
+          participantId:
+            (e['participant_id'] as string | null) ??
+            (source?.['participant_id'] as string | null) ??
+            null,
+          stance: l['stance'] as Observation['evidence'][number]['stance'],
+        },
+      ];
+    }),
+  };
+}
+
+const OBSERVATION_COLUMNS =
+  'id, project_id, study_id, kind, content, origin, validation_status, created_at, tag_assignments(tags(id, name, category, color)), evidence_links(id, stance, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
+
+/** Evidence, observations, tags and source structure. RLS scopes every call. */
+export class SupabaseKnowledgeRepository {
+  constructor(private readonly supabase: SupabaseClient) {}
+
+  // Source structure ---------------------------------------------------------
+
+  async listSegments(sourceId: string): Promise<SourceSegment[]> {
+    const all: SourceSegment[] = [];
+    // PostgREST returns at most 1000 rows per request; long transcripts have more segments.
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await this.supabase
+        .from('source_segments')
+        .select(
+          'id, ordinal, kind, start_offset, end_offset, speaker, start_ms, end_ms, page_number, fields',
+        )
+        .eq('source_id', sourceId)
+        .order('ordinal')
+        .range(from, from + 999);
+      if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+      all.push(...(data ?? []).map((r) => mapSegment(r as Row)));
+      if (!data || data.length < 1000) return all;
+    }
+  }
+
+  async listSpeakers(sourceId: string): Promise<SourceSpeaker[]> {
+    const { data, error } = await this.supabase
+      .from('source_speakers')
+      .select('source_id, speaker, participant_id, is_researcher, segment_count')
+      .eq('source_id', sourceId)
+      .order('segment_count', { ascending: false });
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    return (data ?? []).map((r) => ({
+      sourceId: r.source_id as string,
+      speaker: r.speaker as string,
+      participantId: (r.participant_id as string | null) ?? null,
+      isResearcher: Boolean(r.is_researcher),
+      segmentCount: r.segment_count as number,
+    }));
+  }
+
+  /**
+   * Says who a speaker is. Evidence already taken from that speaker's turns is
+   * re-attributed too (attribution is the one thing evidence allows to change).
+   */
+  async updateSpeaker(
+    projectId: string,
+    sourceId: string,
+    speaker: string,
+    who: { participantId: string | null; isResearcher: boolean },
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .from('source_speakers')
+      .update({ participant_id: who.participantId, is_researcher: who.isResearcher })
+      .eq('source_id', sourceId)
+      .eq('speaker', speaker);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+    const { error: evidenceError } = await this.supabase
+      .from('evidence')
+      .update({ participant_id: who.participantId })
+      .eq('project_id', projectId)
+      .eq('source_id', sourceId)
+      .eq('speaker', speaker);
+    if (evidenceError) fail(ErrorCode.RESEARCH_SAVE_FAILED, evidenceError);
+  }
+
+  // Evidence -----------------------------------------------------------------
+
+  async listEvidenceForSource(sourceId: string): Promise<Evidence[]> {
+    const { data, error } = await this.supabase
+      .from('evidence')
+      .select(EVIDENCE_COLUMNS)
+      .eq('source_id', sourceId)
+      .order('start_offset', { ascending: true, nullsFirst: false });
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    return (data ?? []).map((r) => mapEvidence(r as Row));
+  }
+
+  /** Evidence attributed to a participant: directly, or through a source that is theirs. */
+  async listEvidenceForParticipant(
+    projectId: string,
+    participantId: string,
+  ): Promise<EvidenceWithSource[]> {
+    const columns = `${EVIDENCE_COLUMNS}, research_sources!inner(title, study_id, participant_id)`;
+    const [direct, viaSource] = await Promise.all([
+      this.supabase
+        .from('evidence')
+        .select(columns)
+        .eq('project_id', projectId)
+        .eq('participant_id', participantId),
+      this.supabase
+        .from('evidence')
+        .select(columns)
+        .eq('project_id', projectId)
+        .is('participant_id', null)
+        .eq('research_sources.participant_id', participantId),
+    ]);
+    if (direct.error) fail(ErrorCode.RESEARCH_LOAD_FAILED, direct.error);
+    if (viaSource.error) fail(ErrorCode.RESEARCH_LOAD_FAILED, viaSource.error);
+    return [...(direct.data ?? []), ...(viaSource.data ?? [])]
+      .map((r) => {
+        const row = r as Row;
+        const source = row['research_sources'] as Row;
+        return {
+          ...mapEvidence(row),
+          sourceTitle: source['title'] as string,
+          studyId: source['study_id'] as string,
+        };
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async createEvidence(input: CreateEvidenceInput): Promise<Evidence> {
+    const { data, error } = await this.supabase
+      .from('evidence')
+      .insert({
+        project_id: input.projectId,
+        source_id: input.sourceId,
+        participant_id: input.participantId,
+        evidence_type: input.evidenceType,
+        content: input.content,
+        start_offset: input.startOffset,
+        end_offset: input.endOffset,
+        start_ms: input.startMs,
+        speaker: input.speaker,
+        created_by: input.createdBy,
+      })
+      .select(EVIDENCE_COLUMNS)
+      .single();
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+    return mapEvidence(data as Row);
+  }
+
+  async deleteEvidence(id: string): Promise<void> {
+    const { error } = await this.supabase.from('evidence').delete().eq('id', id);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  async evidenceUsage(evidenceId: string): Promise<EvidenceUsage[]> {
+    const { data, error } = await this.supabase.rpc('evidence_usage', {
+      p_evidence_id: evidenceId,
+    });
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    return ((data ?? []) as Row[]).map((r) => ({
+      targetType: r['target_type'] as EvidenceUsage['targetType'],
+      targetId: r['target_id'] as string,
+      label: r['label'] as string,
+      stance: (r['stance'] as string | null) ?? null,
+      via: r['via'] as EvidenceUsage['via'],
+    }));
+  }
+
+  // Observations -------------------------------------------------------------
+
+  async listObservations(projectId: string): Promise<Observation[]> {
+    const { data, error } = await this.supabase
+      .from('observations')
+      .select(OBSERVATION_COLUMNS)
+      .eq('project_id', projectId)
+      .order('created_at', { ascending: false });
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    return (data ?? []).map((r) => mapObservation(r as Row));
+  }
+
+  /** A new observation grounded in the given evidence (supporting links). */
+  async createObservation(args: {
+    projectId: string;
+    studyId: string | null;
+    createdBy: string;
+    input: ObservationInput;
+    evidenceIds: string[];
+  }): Promise<Observation> {
+    const id = crypto.randomUUID();
+    const { error } = await this.supabase.from('observations').insert({
+      id,
+      project_id: args.projectId,
+      study_id: args.studyId,
+      kind: args.input.kind,
+      content: args.input.content,
+      created_by: args.createdBy,
+    });
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+    if (args.evidenceIds.length > 0) {
+      await this.linkEvidence(args.projectId, id, args.evidenceIds, args.createdBy);
+    }
+    const { data, error: loadError } = await this.supabase
+      .from('observations')
+      .select(OBSERVATION_COLUMNS)
+      .eq('id', id)
+      .single();
+    if (loadError) fail(ErrorCode.RESEARCH_LOAD_FAILED, loadError);
+    return mapObservation(data as Row);
+  }
+
+  async updateObservation(id: string, input: ObservationInput): Promise<void> {
+    const { error } = await this.supabase
+      .from('observations')
+      .update({ kind: input.kind, content: input.content })
+      .eq('id', id);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  async deleteObservation(id: string): Promise<void> {
+    const { error } = await this.supabase.from('observations').delete().eq('id', id);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  async linkEvidence(
+    projectId: string,
+    observationId: string,
+    evidenceIds: string[],
+    createdBy: string,
+    stance: 'supports' | 'contradicts' | 'context' = 'supports',
+  ): Promise<void> {
+    const { error } = await this.supabase.from('evidence_links').upsert(
+      evidenceIds.map((evidenceId) => ({
+        project_id: projectId,
+        evidence_id: evidenceId,
+        observation_id: observationId,
+        stance,
+        created_by: createdBy,
+      })),
+      {
+        onConflict: 'evidence_id,observation_id,theme_id,insight_id,opportunity_id,decision_id',
+        ignoreDuplicates: true,
+      },
+    );
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  async unlinkEvidence(linkId: string): Promise<void> {
+    const { error } = await this.supabase.from('evidence_links').delete().eq('id', linkId);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  // Tags ---------------------------------------------------------------------
+
+  async listTags(projectId: string): Promise<Tag[]> {
+    const { data, error } = await this.supabase
+      .from('tags')
+      .select('id, name, category, color')
+      .eq('project_id', projectId)
+      .order('name');
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    return (data ?? []).map((r) => mapTag(r as Row));
+  }
+
+  async createTag(
+    projectId: string,
+    createdBy: string,
+    input: { name: string; category: TagCategory },
+  ): Promise<Tag> {
+    const { data, error } = await this.supabase
+      .from('tags')
+      .insert({
+        project_id: projectId,
+        name: input.name,
+        category: input.category,
+        created_by: createdBy,
+      })
+      .select('id, name, category, color')
+      .single();
+    if (error) {
+      if (error.code === '23505') fail(ErrorCode.TAG_NAME_TAKEN, error);
+      fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+    }
+    return mapTag(data as Row);
+  }
+
+  async assignTag(args: {
+    projectId: string;
+    tagId: string;
+    createdBy: string;
+    target: { evidenceId: string } | { observationId: string };
+  }): Promise<void> {
+    const { error } = await this.supabase.from('tag_assignments').insert({
+      project_id: args.projectId,
+      tag_id: args.tagId,
+      created_by: args.createdBy,
+      ...('evidenceId' in args.target
+        ? { evidence_id: args.target.evidenceId }
+        : { observation_id: args.target.observationId }),
+    });
+    if (error && error.code !== '23505') fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  async unassignTag(args: {
+    tagId: string;
+    target: { evidenceId: string } | { observationId: string };
+  }): Promise<void> {
+    let query = this.supabase.from('tag_assignments').delete().eq('tag_id', args.tagId);
+    query =
+      'evidenceId' in args.target
+        ? query.eq('evidence_id', args.target.evidenceId)
+        : query.eq('observation_id', args.target.observationId);
+    const { error } = await query;
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+}
