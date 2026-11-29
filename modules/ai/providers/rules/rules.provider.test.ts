@@ -64,6 +64,7 @@ describe('signals', () => {
       'booking',
       'page',
     ]);
+    expect(keywords('Honestly it usually gets confusing')).toEqual(['confusing']);
   });
 });
 
@@ -140,6 +141,18 @@ describe('Resigna Basic', () => {
       evidence,
     });
     expect(again.observations.some((o) => o.content === pain.content)).toBe(false);
+  });
+
+  it('never makes a person or company name the topic of an observation', () => {
+    const out = extractObservations({
+      studyGoal: null,
+      researchQuestions: [],
+      existing: [],
+      evidence: [
+        { id: id(1), participant: 'P01', text: 'I ended up calling Brightleaf about the invoice.' },
+      ],
+    });
+    expect(out.observations[0]?.content).toBe('People work around “invoice” on their own.');
   });
 
   it('prefers the project’s own tags and skips tags already on the quote', () => {

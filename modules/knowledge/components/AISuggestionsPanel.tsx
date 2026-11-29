@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { Check, EyeOff, MessageSquarePlus, Pencil, Quote, Tag as TagIcon, X } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { Badge } from '@/shared/components/Badge';
@@ -21,6 +22,16 @@ export const PII_LABELS: Record<PiiCategory, string> = {
   health: 'Health detail',
   other: 'Personal detail',
 };
+
+type SuggestionFilter = 'all' | 'evidence' | 'personalData' | 'observations' | 'tags';
+
+const FILTERS: { id: SuggestionFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'evidence', label: 'Evidence' },
+  { id: 'personalData', label: 'Personal data' },
+  { id: 'observations', label: 'Observations' },
+  { id: 'tags', label: 'Tags' },
+];
 
 interface AISuggestionsPanelProps {
   projectId: string;
@@ -82,6 +93,8 @@ export function AISuggestionsPanel({
   const suggestions = useSourceSuggestions(projectId, sourceId);
   const review = useReviewSuggestions(projectId, user?.id);
 
+  const [picked, setPicked] = useState<SuggestionFilter>('all');
+
   if (suggestions.isLoading) {
     return (
       <div className="flex flex-col gap-2" role="status">
@@ -94,9 +107,46 @@ export function AISuggestionsPanel({
 
   const s = suggestions.data ?? { evidence: [], observations: [], tags: [], personalData: [] };
   const total = s.evidence.length + s.observations.length + s.tags.length + s.personalData.length;
+  const counts: Record<SuggestionFilter, number> = {
+    all: total,
+    evidence: s.evidence.length,
+    personalData: s.personalData.length,
+    observations: s.observations.length,
+    tags: s.tags.length,
+  };
+  // A kind with nothing left to review falls back to All.
+  const filter: SuggestionFilter = counts[picked] > 0 ? picked : 'all';
+  const show = (kind: Exclude<SuggestionFilter, 'all'>) =>
+    counts[kind] > 0 && (filter === 'all' || filter === kind);
 
   return (
     <div className="flex flex-col gap-4" data-testid="ai-suggestions">
+      {total > 0 && (
+        <div
+          role="group"
+          aria-label="Show suggestions"
+          className="sticky top-0 z-10 -mx-1 flex flex-wrap gap-1.5 bg-canvas px-1 py-1"
+        >
+          {FILTERS.filter((f) => f.id === 'all' || counts[f.id] > 0).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={filter === f.id}
+              onClick={() => setPicked(f.id)}
+              className={cn(
+                'inline-flex h-7 items-center gap-1.5 rounded-pill border px-2.5 type-label transition-colors duration-fast focus-ring',
+                filter === f.id
+                  ? 'border-accent bg-accent-subtle text-fg'
+                  : 'border-border text-fg-secondary hover:border-border-strong hover:text-fg',
+              )}
+            >
+              {f.label}
+              <span className="font-mono text-2xs text-fg-secondary">{counts[f.id]}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {total === 0 ? (
         <p className="type-body-sm text-fg-secondary">
           No suggestions waiting. Use Find evidence above the text; observations and tags are
@@ -108,7 +158,7 @@ export function AISuggestionsPanel({
         </p>
       )}
 
-      {s.evidence.length > 0 && (
+      {show('evidence') && (
         <section className="flex flex-col gap-2" aria-label="Suggested evidence">
           <SectionHeader
             icon={Quote}
@@ -175,7 +225,7 @@ export function AISuggestionsPanel({
         </section>
       )}
 
-      {s.personalData.length > 0 && (
+      {show('personalData') && (
         <section className="flex flex-col gap-2" aria-label="Possible personal data">
           <SectionHeader
             icon={EyeOff}
@@ -230,7 +280,7 @@ export function AISuggestionsPanel({
         </section>
       )}
 
-      {s.observations.length > 0 && (
+      {show('observations') && (
         <section className="flex flex-col gap-2" aria-label="Suggested observations">
           <SectionHeader
             icon={MessageSquarePlus}
@@ -280,7 +330,7 @@ export function AISuggestionsPanel({
         </section>
       )}
 
-      {s.tags.length > 0 && (
+      {show('tags') && (
         <section className="flex flex-col gap-2" aria-label="Suggested tags">
           <SectionHeader icon={TagIcon} title="Tags" count={s.tags.length} />
           <ul className="flex flex-col gap-2">
