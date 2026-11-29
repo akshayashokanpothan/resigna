@@ -16,6 +16,8 @@ export interface AIRunStep {
 }
 
 export interface AIRun {
+  /** Unique per run, so a new run restarts anything tied to the last one. */
+  id: string;
   title: string;
   status: 'running' | 'done' | 'failed';
   steps: AIRunStep[];
@@ -63,7 +65,7 @@ export async function runAIStream<T>(args: {
   body?: unknown;
 }): Promise<T> {
   const store = useAIRunStore.getState();
-  let run: AIRun = { title: args.title, status: 'running', steps: [] };
+  let run: AIRun = { id: crypto.randomUUID(), title: args.title, status: 'running', steps: [] };
   const update = (next: AIRun) => {
     run = next;
     useAIRunStore.getState().set(args.key, run);

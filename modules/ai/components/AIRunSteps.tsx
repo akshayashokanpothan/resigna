@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { Check, Circle, Loader2, Sparkles, X } from 'lucide-react';
 import { IconButton } from '@/shared/components/IconButton';
 import { cn } from '@/shared/utils/cn';
@@ -8,19 +9,30 @@ import { useAIRun, useAIRunStore } from '../hooks/use-ai-run';
 /**
  * What the AI is doing, step by step, while a run streams in: what it may
  * read, what it reads, how it checks its work, and what waits for review.
- * Stays after the run as a short record until it's closed or a new run starts.
+ * A finished run closes itself after 10 seconds (paused while the pointer or
+ * focus is on the card) or with the close button; a failed run stays until closed.
  */
+
+const AUTO_CLOSE_SECONDS = 10;
 export function AIRunSteps({ runKey, className }: { runKey: string; className?: string }) {
   const run = useAIRun(runKey);
   const clear = useAIRunStore((s) => s.set);
+  const [paused, setPaused] = useState(false);
   if (!run) return null;
   const running = run.status === 'running';
+  const close = () => clear(runKey, undefined);
 
   return (
     <section
       aria-label="AI progress"
       aria-live="polite"
       aria-busy={running}
+      onPointerEnter={() => setPaused(true)}
+      onPointerLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false);
+      }}
       className={cn(
         'flex flex-col gap-3 rounded-card border bg-surface-raised p-3',
         run.status === 'failed' ? 'border-danger-text' : 'border-accent-border',
@@ -35,13 +47,14 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
             {running ? '· working…' : run.status === 'done' ? '· done' : '· stopped'}
           </span>
         </h3>
+        {run.status === 'done' && <AutoClose key={run.id} paused={paused} onClose={close} />}
         {!running && (
           <IconButton
             icon={X}
             size="sm"
             label="Close AI progress"
             tooltipSide="left"
-            onClick={() => clear(runKey, undefined)}
+            onClick={close}
           />
         )}
       </header>
@@ -90,5 +103,23 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
       </ol>
       {run.error && <p className="type-body-sm text-danger-text">{run.error}</p>}
     </section>
+  );
+}
+
+/** "Closes in 10s", counting down; calls onClose at zero. */
+function AutoClose({ paused, onClose }: { paused: boolean; onClose: () => void }) {
+  const [left, setLeft] = useState(AUTO_CLOSE_SECONDS);
+  useEffect(() => {
+    if (paused) return;
+    const timer = setInterval(() => setLeft((n) => Math.max(0, n - 1)), 1000);
+    return () => clearInterval(timer);
+  }, [paused]);
+  useEffect(() => {
+    if (left === 0) onClose();
+  }, [left, onClose]);
+  return (
+    <span className="shrink-0 type-caption text-fg-muted" aria-hidden="true">
+      {paused ? 'Paused' : `Closes in ${left}s`}
+    </span>
   );
 }

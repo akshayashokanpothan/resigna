@@ -21,6 +21,7 @@ test.describe('Themes', () => {
   });
 
   test('suggest, accept and reshape themes on the board', async ({ page }) => {
+    test.setTimeout(90_000);
     await page.goto('/settings?tab=ai');
     await page.getByLabel('Allow AI in this workspace').check();
     await page.getByRole('button', { name: 'Save AI settings' }).click();
@@ -80,6 +81,10 @@ test.describe('Themes', () => {
     const progress = page.getByRole('region', { name: 'AI progress' });
     await expect(progress).toContainText('Checking each theme groups real observations');
     await expect(progress).toContainText('done', { timeout: 15_000 });
+    // It closes itself after 10 seconds, counting down (paused while the pointer is on it).
+    await page.mouse.move(0, 0);
+    await expect(progress).toContainText(/Closes in \d+s/);
+    await expect(progress).toBeHidden({ timeout: 15_000 });
     await expect(theme.getByText('AI suggestion')).toBeVisible();
     await expect(theme).toContainText('3 observations from P01 mention “reminder”.');
     await expect(theme).toContainText('3 observations · 3 quotes · 1 of 1 participants');
