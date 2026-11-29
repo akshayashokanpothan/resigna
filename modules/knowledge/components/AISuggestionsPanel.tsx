@@ -11,6 +11,7 @@ import {
   Tag as TagIcon,
   X,
 } from 'lucide-react';
+import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
 import { useCurrentUser } from '@/modules/auth';
 import { Badge } from '@/shared/components/Badge';
@@ -113,7 +114,9 @@ export function AISuggestionsPanel({
   }
 
   const enabled = status.data?.aiEnabled ?? false;
-  const atCap = !!status.data && status.data.spend >= status.data.monthlyCapUsd;
+  const plan = status.data?.plan ?? 'free';
+  const engine = AI_ENGINES[plan];
+  const atCap = plan === 'paid' && !!status.data && status.data.spend >= status.data.monthlyCapUsd;
   const s = suggestions.data ?? { evidence: [], observations: [], tags: [], personalData: [] };
   const total = s.evidence.length + s.observations.length + s.tags.length + s.personalData.length;
   const busy = run.isPending ? run.variables : null;
@@ -153,8 +156,9 @@ export function AISuggestionsPanel({
         </Notification>
       ) : (
         <p className="type-caption text-fg-secondary">
-          AI reads this source and suggests what to keep. Every suggestion points to the exact words
-          and says why. Nothing is saved as research until you accept it.
+          {engine.name} reads this source and suggests what to keep. Every suggestion points to the
+          exact words and says why. Nothing is saved as research until you accept it.
+          {plan === 'free' && ' Resigna Basic is the free, rule-based engine: it costs nothing.'}
         </p>
       )}
 

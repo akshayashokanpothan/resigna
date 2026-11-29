@@ -3,9 +3,9 @@ import { signIn } from './support/auth';
 import { createConfirmedUser } from './support/users';
 
 /**
- * Phase 4a, AI suggestions. Runs on the demo provider (AI_DEMO_PROVIDER=1 in
- * playwright.config.ts): no model and no cost, but the same pipeline, consent
- * filter, run record and review flow as Claude.
+ * Phase 4a, AI suggestions. New workspaces are on the free plan, so this runs
+ * on Resigna Basic (the rule-based engine): no model and no cost, but the same
+ * pipeline, consent filter, run record and review flow as Claude.
  */
 
 const TRANSCRIPT = `Interviewer: How did booking go?
@@ -52,6 +52,7 @@ test.describe('AI suggestions', () => {
 
     await page.getByRole('tab', { name: /AI suggestions/ }).click();
     const panel = page.getByTestId('ai-suggestions');
+    await expect(panel.getByText(/Resigna Basic/).first()).toBeVisible();
     await panel.getByRole('button', { name: 'Find evidence' }).click();
 
     // Evidence suggestions cite the exact words, without the speaker label.
@@ -84,7 +85,7 @@ test.describe('AI suggestions', () => {
     await page.getByRole('tab', { name: /AI suggestions/ }).click();
     await panel.getByRole('button', { name: 'Suggest observations' }).click();
     const observations = panel.getByRole('region', { name: 'Suggested observations' });
-    await expect(observations.getByText(/Demo observation/)).toBeVisible();
+    await expect(observations.getByText(/People run into trouble with/)).toBeVisible();
     await observations.getByRole('button', { name: 'Edit' }).first().click();
     const dialog = page.getByRole('dialog', { name: 'Edit observation' });
     await dialog.getByLabel('Observation').fill('Patients call to check their booking');

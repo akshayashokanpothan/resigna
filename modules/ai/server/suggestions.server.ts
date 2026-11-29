@@ -86,11 +86,7 @@ async function loadSource(supabase: SupabaseClient, sourceId: string): Promise<S
 
 async function providerFor(supabase: SupabaseClient, workspaceId: string) {
   const settings = await loadAISettings(supabase, workspaceId);
-  const provider = getAIProvider(settings);
-  if (!provider) {
-    throw new AIRunError('provider_failed', 'AI isn’t set up on this server yet.');
-  }
-  return provider;
+  return getAIProvider(settings);
 }
 
 export async function runSuggestions(
@@ -116,7 +112,7 @@ export async function runSuggestions(
 interface RunContext {
   supabase: SupabaseClient;
   source: SourceContext;
-  provider: NonNullable<ReturnType<typeof getAIProvider>>;
+  provider: ReturnType<typeof getAIProvider>;
   userId: string;
   result: SuggestionResult;
 }

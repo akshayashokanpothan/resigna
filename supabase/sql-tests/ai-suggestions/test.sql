@@ -107,10 +107,24 @@ do $$ begin
 end $$;
 select 'ok: suggestion counts and AI tags';
 
+-- Plans: members read theirs, nobody upgrades themselves.
+reset role;
+insert into workspace_plans (workspace_id, plan) select id, 'free' from workspaces where owner_id = 'aaaaaaaa-0000-0000-0000-000000000001';
+set role authenticated;
+do $$ begin
+  if (select plan from workspace_plans) <> 'free' then raise exception 'member cannot read plan'; end if;
+  begin
+    update workspace_plans set plan = 'paid';
+    raise exception 'member upgraded their own plan';
+  exception when insufficient_privilege then null; end;
+end $$;
+select 'ok: plans are read-only for members';
+
 -- Outsider sees nothing.
 select set_config('request.jwt.claim.sub','bbbbbbbb-0000-0000-0000-000000000002',false);
 do $$ begin
   if exists (select 1 from pii_flags) then raise exception 'outsider reads flags'; end if;
+  if exists (select 1 from workspace_plans) then raise exception 'outsider reads plans'; end if;
   if exists (select 1 from ai_eligible_segments('50000000-0000-0000-0000-000000000001')) then raise exception 'outsider reads segments'; end if;
 end $$;
 select 'ok: outsider sees no flags or segments';

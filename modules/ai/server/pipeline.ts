@@ -61,7 +61,7 @@ export async function runTaskPipeline<I, O>(args: {
   const settings = await guards.settings();
   if (!settings.aiEnabled)
     throw new AIRunError('ai_disabled', 'AI is turned off for this workspace.');
-  if ((await guards.spend()) >= settings.monthlyCapUsd) {
+  if (!provider.free && (await guards.spend()) >= settings.monthlyCapUsd) {
     throw new AIRunError('cap_reached', 'This workspace has reached its AI limit for the month.');
   }
 

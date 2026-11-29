@@ -54,6 +54,8 @@ export interface AIProviderResult {
 export interface AIProvider {
   /** Stored in ai_runs.provider. */
   readonly id: string;
+  /** True for engines that call no paid model (Resigna Basic): the monthly cap doesn't apply. */
+  readonly free?: boolean;
   runTask<I, O>(task: AITask<I, O>, input: I): Promise<AIProviderResult>;
 }
 
@@ -93,11 +95,16 @@ export interface WorkspaceAISettings {
   monthlyCapUsd: number;
   inferenceRegion: 'global' | 'us';
   enabledAt: string | null;
+  /** Free gets Resigna Basic (rule-based, no cost); paid gets Claude when the server has a key. */
+  plan: WorkspacePlan;
 }
+
+export type WorkspacePlan = 'free' | 'paid';
 
 export const DEFAULT_AI_SETTINGS: Omit<WorkspaceAISettings, 'workspaceId'> = {
   aiEnabled: false,
   monthlyCapUsd: 5,
   inferenceRegion: 'global',
   enabledAt: null,
+  plan: 'free',
 };

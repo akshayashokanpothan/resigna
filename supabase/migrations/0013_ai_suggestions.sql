@@ -13,6 +13,10 @@
 --      person to confirm or dismiss. Confirmed spans are masked before any
 --      later AI run.
 --   5. tags.origin: tags the AI proposed, so unused ones can be cleaned up.
+--   6. workspace_plans: free or paid. Free workspaces get Resigna Basic (the
+--      rule-based engine, no model, no cost); paid ones get Claude once a key
+--      is set on the server. Members can read their plan; only the service
+--      role or the SQL editor can change it (billing comes later).
 
 -- 1 + 2. Consent filters -------------------------------------------------------
 
@@ -224,3 +228,23 @@ $$;
 
 revoke all on function source_ai_suggestion_counts(uuid) from public, anon;
 grant execute on function source_ai_suggestion_counts(uuid) to authenticated;
+
+-- 6. Plans ------------------------------------------------------------------
+
+create table if not exists workspace_plans (
+  workspace_id  uuid primary key references workspaces(id) on delete cascade,
+  plan          text not null default 'free' check (plan in ('free', 'paid')),
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+
+alter table workspace_plans enable row level security;
+
+-- Read only: no insert, update or delete policy, so a member can't upgrade themselves.
+create policy "workspace_plans_select" on workspace_plans
+  for select to authenticated
+  using (public.is_workspace_member(workspace_id));
+
+revoke insert, update, delete on workspace_plans from anon, authenticated;
+
+select km_add_updated_at_trigger('workspace_plans'::regclass);

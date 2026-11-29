@@ -90,6 +90,12 @@ describe('AI run pipeline', () => {
     expect(capped.runs).toHaveLength(0);
   });
 
+  it('lets a free engine run past the cap, since it costs nothing', async () => {
+    const capped = setup({ spend: 5 });
+    Object.assign(capped.provider, { free: true });
+    expect(await codeOf(capped.run())).toBe('ok');
+  });
+
   it('refuses evidence the consent filter excludes, before calling the provider', async () => {
     const { run, provider, runs } = setup({ eligible: [E1] });
     expect(await codeOf(run())).toBe('ineligible_evidence');

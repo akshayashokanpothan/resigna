@@ -60,8 +60,7 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '',
       NEXT_PUBLIC_APP_URL: baseURL,
-      // AI features run on the demo provider in tests: no model, no key, no cost.
-      AI_DEMO_PROVIDER: '1',
+      // No ANTHROPIC_API_KEY: AI features run on Resigna Basic (rule-based, no cost).
     },
   },
 });
