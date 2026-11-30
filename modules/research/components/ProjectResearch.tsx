@@ -30,6 +30,7 @@ import { StudyFormDialog } from './StudyFormDialog';
 import { StudyList } from './StudyList';
 
 const TAB_IDS = [
+  'overview',
   'studies',
   'sources',
   'participants',
@@ -43,6 +44,11 @@ interface ProjectResearchProps {
   projectId: string;
   /** Archived projects are read-only. */
   readOnly?: boolean;
+  /**
+   * The project's Overview tab. When given, it is the first and default tab. Gets the
+   * "New study" action so its empty state can start the first study.
+   */
+  overview?: (actions: { newStudy?: () => void }) => React.ReactNode;
 }
 
 function ListSkeleton() {
@@ -50,15 +56,10 @@ function ListSkeleton() {
     <div role="status" aria-live="polite" className="flex flex-col">
       <span className="sr-only">Loading</span>
       {[0, 1, 2].map((i) => (
-        <div
-          key={i}
-          className="flex items-center gap-4 border-b border-border px-4 py-3.5 last:border-b-0"
-        >
-          <Skeleton className="size-9 rounded-control" />
-          <div className="flex flex-1 flex-col gap-2">
-            <Skeleton className="h-4 w-1/3" />
-            <Skeleton className="h-3 w-1/2" />
-          </div>
+        <div key={i} className="flex h-11 items-center gap-3 border-b border-border px-4">
+          <Skeleton className="size-4 rounded-xs" />
+          <Skeleton className="h-3.5 w-1/3" />
+          <Skeleton className="ml-auto h-3 w-16" />
         </div>
       ))}
     </div>
@@ -66,32 +67,28 @@ function ListSkeleton() {
 }
 
 function SectionHeader({
-  title,
   description,
-  action,
 }: {
   title: string;
   description: string;
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border px-4 py-3">
-      <div>
-        <h2 className="type-heading-sm text-fg">{title}</h2>
-        <p className="type-body-sm text-fg-secondary">{description}</p>
-      </div>
-      {action}
-    </div>
+    <p className="border-b border-border px-4 py-2 text-xs text-fg-secondary">{description}</p>
   );
 }
 
 /** The research inside a project: studies, sources and participants. */
-export function ProjectResearch({ projectId, readOnly = false }: ProjectResearchProps) {
+export function ProjectResearch({ projectId, readOnly = false, overview }: ProjectResearchProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const requested = searchParams.get('tab');
-  const tab: TabId = TAB_IDS.includes(requested as TabId) ? (requested as TabId) : 'studies';
+  const fallback: TabId = overview ? 'overview' : 'studies';
+  const tab: TabId =
+    TAB_IDS.includes(requested as TabId) && (requested !== 'overview' || overview)
+      ? (requested as TabId)
+      : fallback;
 
   const studies = useStudies(projectId);
   const sources = useSources(projectId);
@@ -139,12 +136,14 @@ export function ProjectResearch({ projectId, readOnly = false }: ProjectResearch
   };
 
   const newStudyButton = !readOnly && (
-    <Button leadingIcon={Plus} onClick={() => setStudyOpen(true)}>
+    <Button size="sm" variant="ghost" leadingIcon={Plus} onClick={() => setStudyOpen(true)}>
       New study
     </Button>
   );
   const addSourceButton = !readOnly && (
     <Button
+      size="sm"
+      variant="ghost"
       leadingIcon={FilePlus2}
       onClick={() => setSourceOpen(true)}
       disabled={studyList.length === 0}
@@ -154,7 +153,12 @@ export function ProjectResearch({ projectId, readOnly = false }: ProjectResearch
     </Button>
   );
   const addParticipantButton = !readOnly && (
-    <Button leadingIcon={UserPlus} onClick={() => setParticipantDialog({ mode: 'create' })}>
+    <Button
+      size="sm"
+      variant="ghost"
+      leadingIcon={UserPlus}
+      onClick={() => setParticipantDialog({ mode: 'create' })}
+    >
       Add participant
     </Button>
   );
@@ -162,10 +166,24 @@ export function ProjectResearch({ projectId, readOnly = false }: ProjectResearch
   return (
     <>
       <Tabs
-        label="Project research"
+        label="Project views"
+        variant="pill"
+        className="flex flex-1 flex-col"
+        listClassName="px-4"
+        panelClassName="flex flex-1 flex-col"
         value={tab}
         onValueChange={setTab}
+        toolbar={
+          tab === 'studies' && studyList.length > 0
+            ? newStudyButton
+            : tab === 'sources' && sourceList.length > 0
+              ? addSourceButton
+              : tab === 'participants' && participantList.length > 0
+                ? addParticipantButton
+                : undefined
+        }
         items={[
+          ...(overview ? [{ id: 'overview', label: 'Overview' }] : []),
           { id: 'studies', label: 'Studies', count: studies.data?.length },
           { id: 'sources', label: 'Sources', count: sources.data?.length },
           { id: 'participants', label: 'Participants', count: participants.data?.length },
@@ -183,13 +201,14 @@ export function ProjectResearch({ projectId, readOnly = false }: ProjectResearch
         ]}
       >
         {(selected) => (
-          <div className="mt-6 overflow-hidden rounded-card border border-border bg-surface">
+          <div className="flex flex-1 flex-col">
+            {selected === 'overview' &&
+              overview?.({ newStudy: readOnly ? undefined : () => setStudyOpen(true) })}
             {selected === 'studies' && (
               <>
                 <SectionHeader
                   title="Studies"
                   description="Each study is one round of research, with its goal, questions and methods."
-                  action={studyList.length > 0 ? newStudyButton : undefined}
                 />
                 {isLoading ? (
                   <ListSkeleton />
@@ -213,7 +232,6 @@ export function ProjectResearch({ projectId, readOnly = false }: ProjectResearch
                 <SectionHeader
                   title="Sources"
                   description="Original research: transcripts, notes and documents. Kept exactly as added."
-                  action={sourceList.length > 0 ? addSourceButton : undefined}
                 />
                 {isLoading ? (
                   <ListSkeleton />
@@ -251,7 +269,6 @@ export function ProjectResearch({ projectId, readOnly = false }: ProjectResearch
                 <SectionHeader
                   title="Participants"
                   description="Pseudonymous people in your research, with their consent."
-                  action={participantList.length > 0 ? addParticipantButton : undefined}
                 />
                 <div className="flex items-start gap-2 border-b border-border bg-surface-raised px-4 py-2.5 type-caption text-fg-secondary">
                   <ShieldCheck

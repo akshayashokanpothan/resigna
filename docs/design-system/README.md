@@ -110,7 +110,8 @@ marketing-only and never appears in the product.
 | Checkbox, Radio, Switch                         | `Choice.tsx`                        | checked, unchecked, mixed, disabled, hover, focus                                                        | Native inputs; RadioGroup is a fieldset; Switch is `role="switch"`                                                           |
 | Badge, Tag                                      | `Badge.tsx`                         | 6 tones, dot; tag toggle, selected, removable, disabled                                                  | Filter tags are `aria-pressed` toggles; remove buttons are named                                                             |
 | Card                                            | `Card.tsx`                          | surface, raised, interactive, selected                                                                   | Put a real link/button inside; no clickable divs                                                                             |
-| Tabs                                            | `Tabs.tsx`                          | selected, hover, focus, disabled, count                                                                  | ←/→, Home/End; roving tabindex; labelled panel                                                                               |
+| Tabs                                            | `Tabs.tsx`                          | underline and pill; toolbar; selected, hover, focus, disabled, count                                     | ←/→, Home/End; roving tabindex; labelled panel                                                                               |
+| PropertyPanel                                   | `PropertyPanel.tsx`                 | group, row, stat                                                                                         | `aside` with a label; values in a `dl`                                                                                       |
 | Menu                                            | `Menu.tsx`                          | items with icons, shortcut, disabled, destructive, header                                                | Enter/Space/↓/↑ open, ↑/↓ move, Home/End, Escape returns focus                                                               |
 | Tooltip                                         | `Tooltip.tsx`                       | hover (400 ms), focus (instant)                                                                          | Escape dismisses; portal, so it is never clipped                                                                             |
 | Dialog                                          | `Dialog.tsx`                        | sm/md/lg                                                                                                 | Focus trap, Escape, returns focus, `aria-modal`, labelled and described                                                      |
@@ -171,12 +172,41 @@ threads of light between them; RE drops, Design's SIGN rises into Signal's and t
 a glint runs across RESIGNA, which blooms into the lockup as a ring pulses out and the mark
 plays the short signal loader. Reduced motion shows only the lockup.
 
+## Layout (Linear-style, since 30 Nov 2026)
+
+Pages use the full width of the content panel. There are no centred `max-w-*` page wrappers and
+no big page headers.
+
+- **Shell:** the sidebar sits on the canvas with no border. The page floats beside it in one
+  rounded panel (`bg-surface`, 8 px from the window edge).
+- **Header bar:** an `h-11` bar at the top of the panel holds the breadcrumbs, which come from
+  the route, on the left. A page puts its actions on the right with `<PageActions>` from
+  `@/modules/shell`. Use small ghost buttons, or icon buttons for edit and delete.
+- **View tabs:** use `<Tabs variant="pill">` directly under the header bar, with
+  `listClassName="px-4"`. Put a tab's primary action in its `toolbar`.
+- **Lists:** rows are 44 px (`h-11`) and edge to edge, with a bottom border. The icon is 15 px
+  with no box, the title is 13 px medium, and meta sits right-aligned in fixed-width columns.
+  Column headings are an `h-8` row.
+- **Detail pages:** the main column centres its content at `max-w-3xl` with `px-6 lg:px-12`.
+  `PropertyPanel`, `PropertyGroup`, `PropertyRow` and `PropertyStat` (`PropertyPanel.tsx`) form
+  a 320 px right column from `xl` up. Below `xl`, show the key properties inline under the title.
+- **Type scale in dense UI:** use 13 px (`text-[13px]`) for rows, nav and properties, and 12 px
+  (`text-xs`) for meta.
+
 ## Navigation
 
-The sidebar follows the vision's information architecture (§12): Overview, Projects, Research,
-Participants, Insights, Knowledge, Artifacts, with Settings at the bottom. Items not built yet are
-visible but disabled, show a "Soon" tag and explain what will live there in a tooltip. The sidebar
-collapses to icons (with tooltips) and starts collapsed below 768 px.
+The sidebar follows the vision's information architecture (§12).
+
+- **Top:** a workspace menu (account, Settings, Design system, Sign out), with search (⌘K) and
+  New project beside it.
+- **Nav:** Overview and Research come first, then a "Workspace" section with Projects.
+- **"Your projects":** recent projects, each expanding to Studies, Sources, Participants and
+  Insights.
+- **"Coming soon":** a collapsed section with the items not built yet. Their tooltips say what
+  will live there.
+- **Bottom:** Settings, and the collapse button.
+
+The sidebar collapses to icons (with tooltips) and starts collapsed below 768 px.
 
 ## Not in v1.0
 

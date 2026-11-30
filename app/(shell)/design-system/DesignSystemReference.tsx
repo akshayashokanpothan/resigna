@@ -248,7 +248,7 @@ export function DesignSystemReference() {
     setFilters((cur) => (cur.includes(f) ? cur.filter((x) => x !== f) : [...cur, f]));
 
   return (
-    <div className="mx-auto max-w-6xl px-8 py-8">
+    <div className="px-6 py-6 lg:px-10">
       <PageHeader
         eyebrow="Internal"
         title="Design system"
@@ -744,6 +744,27 @@ export function DesignSystemReference() {
               ]}
             >
               {(id) => <p className="type-body text-fg-secondary">Panel for “{id}”.</p>}
+            </Tabs>
+            <Tabs
+              label="Project views (pill)"
+              variant="pill"
+              className="mt-6 overflow-hidden rounded-control border border-border"
+              listClassName="px-3"
+              panelClassName="p-3"
+              value={tab}
+              onValueChange={setTab}
+              items={[
+                { id: 'sources', label: 'Sources', count: 12 },
+                { id: 'evidence', label: 'Evidence', count: 48 },
+                { id: 'insights', label: 'Insights', count: 6 },
+                { id: 'artifacts', label: 'Artifacts', disabled: true },
+              ]}
+            >
+              {(id) => (
+                <p className="type-body-sm text-fg-secondary">
+                  Pill variant, used for view switchers under the page header. Panel for “{id}”.
+                </p>
+              )}
             </Tabs>
           </Specimen>
         </Section>

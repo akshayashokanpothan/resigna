@@ -1,25 +1,63 @@
 'use client';
 
+import { useLayoutEffect } from 'react';
 import { Sidebar, Topbar, CommandPalette } from '@/modules/shell';
+import { CreateProjectDialog } from '@/modules/projects';
+import { useFirstWorkspace } from '@/modules/workspace';
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary';
 import { AppSplash } from '@/shared/components/AppSplash';
+import { useAppearanceStore } from '@/stores/appearance.store';
+import { cn } from '@/shared/utils/cn';
 
 export default function ShellLayout({ children }: { children: React.ReactNode }) {
+  const { workspace } = useFirstWorkspace();
+  const layout = useAppearanceStore((s) => s.layout);
+  const compact = layout === 'compact';
+
+  // Restore the saved layout before the first paint after hydration.
+  useLayoutEffect(() => {
+    void useAppearanceStore.persist.rehydrate();
+  }, []);
+
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-canvas">
-      {/* Sidebar */}
+    <div className="flex h-screen w-screen overflow-hidden bg-canvas" data-layout={layout}>
       <Sidebar />
 
-      {/* Main content area */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <Topbar />
-
-        <main id="main-content" className="flex-1 overflow-y-auto" tabIndex={-1}>
-          <ErrorBoundary>{children}</ErrorBoundary>
-        </main>
+      {/*
+       * Full: the content floats beside the sidebar in one panel, edge to edge inside
+       * (Linear pattern). Compact: the earlier layout, a flush content area with each page
+       * in a centred, narrower column.
+       */}
+      <div className={cn('flex min-w-0 flex-1', !compact && 'py-2 pr-2 max-md:pl-2')}>
+        <div
+          className={cn(
+            'flex min-w-0 flex-1 flex-col overflow-hidden',
+            compact
+              ? 'border-l border-border bg-canvas'
+              : 'rounded-card border border-border bg-surface',
+          )}
+        >
+          <Topbar />
+          <main
+            id="main-content"
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+            tabIndex={-1}
+          >
+            {compact ? (
+              <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-8 py-6 max-sm:px-4">
+                <div className="flex flex-col overflow-hidden rounded-card border border-border bg-surface">
+                  <ErrorBoundary>{children}</ErrorBoundary>
+                </div>
+              </div>
+            ) : (
+              <ErrorBoundary>{children}</ErrorBoundary>
+            )}
+          </main>
+        </div>
       </div>
 
-      {/* Global command palette — renders above everything */}
+      {/* Global: new-project dialog (sidebar, ⌘K and pages open it) and the command palette */}
+      <CreateProjectDialog workspaceId={workspace?.id} />
       <CommandPalette />
 
       {/* Full-page splash on a hard load or reload (not on in-app navigation) */}

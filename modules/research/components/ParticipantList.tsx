@@ -33,42 +33,36 @@ export function ParticipantList({
         return (
           <li
             key={participant.id}
-            className="flex items-start gap-4 border-b border-border px-4 py-3 last:border-b-0"
+            className="flex min-h-11 items-center gap-3 border-b border-border px-4 py-1.5"
           >
-            <div
+            <span
               aria-hidden="true"
-              className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface-raised font-mono text-xs font-medium text-fg-secondary"
+              className="flex size-6 shrink-0 items-center justify-center rounded-full bg-layer-selected font-mono text-[10px] font-medium text-fg-secondary"
             >
               {participant.label.slice(0, 3)}
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="flex flex-wrap items-center gap-2">
-                <Link
-                  href={ROUTES.participant(projectId, participant.id)}
-                  className="rounded-xs font-mono text-sm font-medium text-fg hover:text-accent-text hover:underline focus-ring"
-                >
-                  {participant.label}
-                </Link>
-                <Badge tone={consent.tone} dot>
-                  {consent.label}
-                </Badge>
-              </span>
-              <span className="flex flex-wrap items-center gap-x-3 gap-y-1 type-caption text-fg-secondary">
-                <span>
-                  {count} {count === 1 ? 'source' : 'sources'}
+            </span>
+            <Link
+              href={ROUTES.participant(projectId, participant.id)}
+              className="shrink-0 rounded-xs font-mono text-[13px] font-medium text-fg hover:text-accent-text focus-ring"
+            >
+              {participant.label}
+            </Link>
+            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-fg-secondary">
+              {attributes.map(([key, value]) => (
+                <span key={key}>
+                  {key}: <span className="text-fg">{value}</span>
                 </span>
-                {attributes.map(([key, value]) => (
-                  <span key={key}>
-                    {key}: <span className="text-fg">{value}</span>
-                  </span>
-                ))}
-              </span>
+              ))}
               {participant.consentNotes && (
-                <span className="line-clamp-2 type-caption text-fg-secondary">
-                  {participant.consentNotes}
-                </span>
+                <span className="truncate">{participant.consentNotes}</span>
               )}
-            </div>
+            </span>
+            <span className="w-16 shrink-0 text-right text-xs text-fg-secondary tabular-nums max-sm:hidden">
+              {count} {count === 1 ? 'source' : 'sources'}
+            </span>
+            <Badge tone={consent.tone} dot className="shrink-0">
+              {consent.label}
+            </Badge>
             <Menu
               label={`Actions for ${participant.label}`}
               align="end"
@@ -93,6 +87,7 @@ export function ParticipantList({
                   icon={MoreHorizontal}
                   label={`Actions for ${participant.label}`}
                   tooltipSide="left"
+                  size="sm"
                 />
               )}
             />

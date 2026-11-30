@@ -53,6 +53,7 @@ export function useParticipants(projectId: string) {
   return useQuery({
     queryKey: keys.participants(projectId),
     queryFn: () => researchService().listParticipants(projectId),
+    enabled: Boolean(projectId),
   });
 }
 

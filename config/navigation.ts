@@ -22,11 +22,12 @@ export interface NavItem {
 }
 
 /**
- * Primary navigation — the product vision's information architecture (§12):
+ * Navigation — the product vision's information architecture (§12):
  * Overview, Projects, Research, Participants, Insights, Knowledge, Artifacts.
- * Items not built yet stay visible (so the shape of the product is clear) but disabled.
+ * Grouped Linear-style: personal items on top, the workspace's items in a section, and
+ * items not built yet in a collapsed "Coming soon" section (visible, but disabled).
  */
-export const primaryNavItems: NavItem[] = [
+const allNavItems: NavItem[] = [
   {
     id: 'overview',
     label: 'Overview',
@@ -80,6 +81,12 @@ export const primaryNavItems: NavItem[] = [
     disabled: true,
   },
 ];
+
+const byId = (ids: string[]) => allNavItems.filter((item) => ids.includes(item.id));
+
+export const primaryNavItems = byId(['overview', 'research']);
+export const workspaceNavItems = byId(['projects']);
+export const comingSoonNavItems = allNavItems.filter((item) => item.disabled);
 
 export const bottomNavItems: NavItem[] = [
   {

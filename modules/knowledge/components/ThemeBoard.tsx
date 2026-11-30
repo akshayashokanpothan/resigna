@@ -330,7 +330,7 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
           participantLabels={participantLabels}
         />
       ) : (
-        <div className="flex gap-3 overflow-x-auto bg-canvas p-3" data-testid="theme-board">
+        <div className="flex gap-3 overflow-x-auto p-3" data-testid="theme-board">
           <section
             aria-label="Unsorted observations"
             className={cn(
@@ -792,7 +792,7 @@ function ThemeListView({
     </section>
   );
   return (
-    <div className="flex flex-col gap-3 bg-canvas p-3" data-testid="theme-list">
+    <div className="flex flex-col gap-3 p-3" data-testid="theme-list">
       {themes.map((t) =>
         block(
           t.id,

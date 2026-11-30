@@ -1,16 +1,18 @@
 'use client';
 
+import { useState } from 'react';
+import { Plus } from 'lucide-react';
 import { useFirstWorkspace } from '@/modules/workspace';
-import {
-  CreateProjectDialog,
-  NewProjectButton,
-  ProjectList,
-  ProjectListSkeleton,
-} from '@/modules/projects';
+import { ProjectList, ProjectListSkeleton, useProjects } from '@/modules/projects';
+import type { ProjectFilter } from '@/modules/projects';
+import { partitionProjectsByStatus } from '@/modules/projects';
 import { usePrefetchProjectResearch } from '@/modules/research';
+import { PageActions } from '@/modules/shell';
+import { Button } from '@/shared/components/Button';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { NetworkError } from '@/shared/components/ErrorPage';
-import { PageHeader } from '@/shared/components/PageHeader';
+import { Tabs } from '@/shared/components/Tabs';
+import { useProjectDialogStore } from '@/stores/project-dialog.store';
 
 export default function ProjectsPage() {
   const {
@@ -19,35 +21,62 @@ export default function ProjectsPage() {
     isError: isWorkspaceError,
     refetch: refetchWorkspace,
   } = useFirstWorkspace();
+  const { data: projects } = useProjects(workspace?.id);
   const prefetchResearch = usePrefetchProjectResearch();
+  const openCreate = useProjectDialogStore((s) => s.openCreate);
+  const [filter, setFilter] = useState<ProjectFilter>('all');
+  const { active, archived } = partitionProjectsByStatus(projects ?? []);
 
   return (
-    <div className="mx-auto max-w-5xl px-8 py-8">
-      <PageHeader
-        title="Projects"
-        description="Each project holds the research for one study: its sources, evidence and insights."
-        action={<NewProjectButton disabled={!workspace} />}
-      />
+    <>
+      <h1 className="sr-only">Projects</h1>
+      <PageActions>
+        <Button
+          size="sm"
+          variant="ghost"
+          leadingIcon={Plus}
+          onClick={openCreate}
+          disabled={!workspace}
+        >
+          New project
+        </Button>
+      </PageActions>
 
-      <div className="overflow-hidden rounded-card border border-border bg-surface">
-        {isWorkspaceLoading ? (
-          <ProjectListSkeleton count={5} />
-        ) : isWorkspaceError ? (
-          <NetworkError onRetry={() => refetchWorkspace()} />
-        ) : workspace ? (
-          <ProjectList
-            workspaceId={workspace.id}
-            onProjectIntent={(project) => prefetchResearch(project.id)}
-          />
-        ) : (
-          <EmptyState
-            title="No workspace found"
-            description="Your account doesn't have a workspace yet. Try signing out and back in."
-          />
-        )}
-      </div>
-
-      <CreateProjectDialog workspaceId={workspace?.id} />
-    </div>
+      <Tabs
+        label="Filter projects"
+        variant="pill"
+        listClassName="px-4"
+        value={filter}
+        onValueChange={(id) => setFilter(id as ProjectFilter)}
+        items={[
+          {
+            id: 'all',
+            label: 'All projects',
+            count: projects ? active.length + archived.length : undefined,
+          },
+          { id: 'active', label: 'Active', count: projects ? active.length : undefined },
+          { id: 'archived', label: 'Archived', count: projects ? archived.length : undefined },
+        ]}
+      >
+        {() =>
+          isWorkspaceLoading ? (
+            <ProjectListSkeleton count={5} />
+          ) : isWorkspaceError ? (
+            <NetworkError onRetry={() => refetchWorkspace()} />
+          ) : workspace ? (
+            <ProjectList
+              workspaceId={workspace.id}
+              filter={filter}
+              onProjectIntent={(project) => prefetchResearch(project.id)}
+            />
+          ) : (
+            <EmptyState
+              title="No workspace found"
+              description="Your account doesn't have a workspace yet. Try signing out and back in."
+            />
+          )
+        }
+      </Tabs>
+    </>
   );
 }
