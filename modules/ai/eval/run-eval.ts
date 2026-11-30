@@ -12,6 +12,12 @@ import { evidenceIdOfTag } from '../tasks/suggest-tags.v1';
 import { themeObservationIds } from '../tasks/suggest-themes.v1';
 import { insightSupportIds, insightThemeIds } from '../tasks/draft-insights.v1';
 import { patternContradictIds, patternSupportIds } from '../tasks/detect-patterns.v1';
+import {
+  contradictionSides,
+  contradictionThemeId,
+  findGapsV1,
+  gapThemeId,
+} from '../tasks/find-gaps.v1';
 import type { AIProvider, AITask } from '../types';
 import type { EvalReport, EvalStudy, GroundingError } from './types';
 
@@ -129,6 +135,8 @@ export async function runEval(provider: AIProvider, study: EvalStudy): Promise<E
     themes: 0,
     insights: 0,
     patterns: 0,
+    gaps: 0,
+    contradictions: 0,
   };
   const base = { studyGoal: study.studyGoal, researchQuestions: study.researchQuestions };
   const patternTopics: string[] = [];
@@ -241,7 +249,51 @@ export async function runEval(provider: AIProvider, study: EvalStudy): Promise<E
       }
     }
 
-    // 6. Pattern cards, each resting on quotes from two or more interviews.
+    // 6. Gaps and contradictions, each naming a real theme where it names one.
+    if (themes.length) {
+      const gaps = await step(findGapsV1, {
+        researchQuestions: study.researchQuestions,
+        totalParticipants: study.sources.length,
+        existingTopics: [],
+        themes: themes.map((t) => ({
+          id: t.id,
+          name: t.name,
+          evidenceIds: [
+            ...new Set(
+              observations
+                .filter((o) => t.observationIds.includes(o.id))
+                .flatMap((o) => o.evidenceIds),
+            ),
+          ],
+        })),
+        evidence: quotes.map((q) => ({
+          id: q.id,
+          sourceId: q.sourceId,
+          participant: q.participant,
+          text: q.text,
+        })),
+      });
+      for (const g of gaps?.output.gaps ?? []) {
+        if (g.theme && !gapThemeId(g, gaps!.input))
+          errors.push({ task: findGapsV1.id, message: `Gap “${g.topic}” names an unknown theme` });
+        counts.gaps++;
+      }
+      for (const c of gaps?.output.contradictions ?? []) {
+        const sides = contradictionSides(c, gaps!.input);
+        if (
+          !contradictionThemeId(c, gaps!.input) ||
+          !sides.supports.length ||
+          !sides.contradicts.length
+        )
+          errors.push({
+            task: findGapsV1.id,
+            message: `Contradiction on ${c.theme} lacks a theme or a side`,
+          });
+        counts.contradictions++;
+      }
+    }
+
+    // 7. Pattern cards, each resting on quotes from two or more interviews.
     if (quotes.length >= 2) {
       const pat = await step(detectPatternsV1, {
         ...base,

@@ -52,7 +52,7 @@ test.describe('Pattern cards', () => {
     await page.goto(page.url().replace(/\/sources\/.*/, '?tab=themes'));
 
     const patterns = page.getByRole('region', { name: 'Patterns' });
-    await expect(patterns).toContainText('looks for topics that come up in two or more sources.');
+    await expect(patterns).toContainText('looks for topics that come up in two or more sources');
     await patterns.getByRole('button', { name: 'Find patterns' }).click();
     const progress = page.getByRole('region', { name: 'AI progress' });
     await expect(progress).toContainText(

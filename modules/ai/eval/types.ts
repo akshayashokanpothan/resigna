@@ -37,6 +37,8 @@ export interface EvalReport {
     themes: number;
     insights: number;
     patterns: number;
+    gaps: number;
+    contradictions: number;
   };
   /** Share of expected items found, 0 to 1. */
   recall: { quotes: number; personalData: number; patterns: number };
