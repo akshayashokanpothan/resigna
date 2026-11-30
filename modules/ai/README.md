@@ -33,3 +33,22 @@ Follows the [AI Implementation Plan v1.0](https://claude.ai/artifact/LTT3TumQ5Sx
 - **Route.** `POST /api/ai/sources/[sourceId]/suggestions` with `{ kind: 'evidence' | 'observations' | 'tags' }`. Runs in the request for now (up to 300 s); moves to Inngest with the other jobs.
 - **Review.** The source page's AI suggestions tab (`modules/knowledge/components/AISuggestionsPanel.tsx`): accept, edit (observations) or dismiss. Dismissed suggestions stay as `rejected` so they aren't suggested again; lists of research show accepted items only.
 - **Consent (pending).** Since 0013, participants whose consent is still pending are treated like limited consent: left out unless the study allows it.
+
+## Evaluation set
+
+`modules/ai/eval/` runs made-up studies through the whole chain the way the app
+does (quotes and personal data, tags, observations, themes, insights, pattern
+cards) and reports two things:
+
+- **Grounding errors**, which must be zero for every engine: output that doesn't
+  match the task's schema, a quote that isn't word for word, a quote from the
+  researcher, a citation of something the step wasn't given, an observation or
+  insight with no quote, a theme with fewer than two observations, or a pattern
+  resting on fewer than two interviews.
+- **Recall** against what a researcher would pick out by hand (`expect` in each
+  fixture): quotes, personal data and cross-interview patterns.
+
+`npm run eval` prints the report. `eval.test.ts` runs in `npm test` with
+Resigna Basic and fails if grounding breaks or recall drops below today's
+floors. To evaluate another engine (Claude for the paid plan), pass its
+`AIProvider` to `runEval`; add a fixture per new kind of study.

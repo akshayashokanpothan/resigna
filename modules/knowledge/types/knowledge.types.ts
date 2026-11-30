@@ -220,3 +220,34 @@ export interface InsightInput {
   confidence: InsightConfidence | null;
   confidenceBasis: string | null;
 }
+
+// Pattern cards (Phase 4) ---------------------------------------------------------
+
+/** A quote a pattern card rests on, or one that pushes back. */
+export interface PatternQuote {
+  evidenceId: string;
+  content: string;
+  sourceId: string;
+  sourceTitle: string;
+  participantId: string | null;
+}
+
+/**
+ * "Potential pattern detected": a topic that comes up across several sources.
+ * The counts were worked out from its quotes on the server, not by a model.
+ */
+export interface ResearchSignal {
+  id: string;
+  projectId: string;
+  topic: string;
+  rationale: string;
+  status: 'open' | 'dismissed' | 'themed';
+  sourceCount: number;
+  totalSources: number;
+  participantCount: number;
+  totalParticipants: number;
+  themeId: string | null;
+  createdAt: string;
+  supports: PatternQuote[];
+  contradicts: PatternQuote[];
+}

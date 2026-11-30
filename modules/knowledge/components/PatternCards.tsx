@@ -1,0 +1,250 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { ChevronDown, ChevronRight, Layers, Search, Sparkles, X } from 'lucide-react';
+import { useCurrentUser } from '@/modules/auth';
+import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
+import { AI_ENGINES } from '@/modules/ai/engine';
+import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
+import { Badge } from '@/shared/components/Badge';
+import { Button } from '@/shared/components/Button';
+import { ROUTES } from '@/shared/constants/routes';
+import {
+  patternsRunKey,
+  useFindPatterns,
+  useSignalActions,
+  useSignals,
+} from '../hooks/use-signals';
+import type { PatternQuote, ResearchSignal } from '../types/knowledge.types';
+
+interface PatternCardsProps {
+  projectId: string;
+  participantLabels: Map<string, string>;
+  readOnly?: boolean;
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** "Found in 3 of 4 sources · 3 of 4 participants", from counts the server worked out. */
+export function patternCountLine(s: ResearchSignal): string {
+  const sources = `Found in ${s.sourceCount} of ${plural(s.totalSources, 'source')}`;
+  const people =
+    s.totalParticipants > 0
+      ? `${s.participantCount} of ${plural(s.totalParticipants, 'participant')}`
+      : s.participantCount > 0
+        ? plural(s.participantCount, 'participant')
+        : null;
+  return [sources, people].filter(Boolean).join(' · ');
+}
+
+/**
+ * Pattern cards (Phase 4): topics that come up across two or more sources,
+ * before anyone has made a theme of them. Each card says where it was found
+ * and why, opens its quotes (and any that push back), and offers Create theme,
+ * Investigate (search) or Dismiss. Nothing becomes a finding without a person.
+ */
+export function PatternCards({ projectId, participantLabels, readOnly }: PatternCardsProps) {
+  const { user } = useCurrentUser();
+  const signals = useSignals(projectId);
+  const find = useFindPatterns(projectId);
+  const actions = useSignalActions(projectId, user?.id);
+  const status = useAIStatus();
+
+  const aiOn = status.data?.aiEnabled ?? false;
+  const engine = AI_ENGINES[status.data?.plan ?? 'free'];
+  const atCap =
+    status.data?.plan === 'paid' && !!status.data && status.data.spend >= status.data.monthlyCapUsd;
+  const list = signals.data ?? [];
+
+  return (
+    <section aria-label="Patterns" className="border-b border-border">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-accent-subtle px-4 py-2.5">
+        <span className="flex min-w-0 items-center gap-2 type-caption text-fg-secondary">
+          <Sparkles size={16} className="shrink-0 text-accent-text" aria-hidden="true" />
+          {status.isLoading
+            ? 'AI suggestions'
+            : !aiOn
+              ? 'AI is off. Turn it on in Settings to look for patterns.'
+              : `${engine.name}${status.data?.plan === 'free' ? ' (free)' : ''} looks for topics that come up in two or more sources.`}
+        </span>
+        {!readOnly && (
+          <Button
+            size="sm"
+            variant="secondary"
+            leadingIcon={Sparkles}
+            disabled={!aiOn || atCap || find.isPending}
+            isLoading={find.isPending}
+            loadingText="Looking…"
+            onClick={() => find.mutate()}
+          >
+            Find patterns
+          </Button>
+        )}
+      </div>
+      <AIRunSteps runKey={patternsRunKey(projectId)} className="mx-3 mt-3 max-w-2xl" />
+      {list.length > 0 && (
+        <ul
+          role="list"
+          aria-label="Pattern cards"
+          className="grid gap-3 p-3 md:grid-cols-2 xl:grid-cols-3"
+        >
+          {list.map((s) => (
+            <PatternCard
+              key={s.id}
+              projectId={projectId}
+              signal={s}
+              participantLabels={participantLabels}
+              readOnly={readOnly}
+              busy={actions.makeTheme.isPending || actions.dismiss.isPending}
+              onTheme={() => actions.makeTheme.mutate(s)}
+              onDismiss={() => actions.dismiss.mutate(s)}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function PatternCard({
+  projectId,
+  signal: s,
+  participantLabels,
+  readOnly,
+  busy,
+  onTheme,
+  onDismiss,
+}: {
+  projectId: string;
+  signal: ResearchSignal;
+  participantLabels: Map<string, string>;
+  readOnly?: boolean;
+  busy: boolean;
+  onTheme: () => void;
+  onDismiss: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const total = s.supports.length + s.contradicts.length;
+  return (
+    <li
+      aria-label={`Pattern: ${s.topic}`}
+      className="flex flex-col gap-2 rounded-card border border-dashed border-accent-border bg-surface p-3"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone="accent">AI suggestion</Badge>
+        <span className="type-caption text-fg-secondary">Potential pattern detected</span>
+      </div>
+      <p className="type-heading-sm text-fg">“{s.topic}”</p>
+      <p className="type-body-sm text-fg" data-testid="pattern-counts">
+        {patternCountLine(s)}
+      </p>
+      <p className="type-caption text-fg-secondary">{s.rationale}</p>
+      {s.contradicts.length > 0 && (
+        <p className="type-caption text-warning-text">
+          {plural(s.contradicts.length, 'quote pushes', 'quotes push')} back.
+        </p>
+      )}
+
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-1 self-start rounded-xs type-caption text-accent-text hover:underline focus-ring"
+      >
+        {open ? (
+          <ChevronDown size={12} aria-hidden="true" />
+        ) : (
+          <ChevronRight size={12} aria-hidden="true" />
+        )}
+        Review evidence ({total})
+      </button>
+      {open && (
+        <div className="flex flex-col gap-2">
+          <QuoteList
+            label="Quotes that show it"
+            quotes={s.supports}
+            projectId={projectId}
+            participantLabels={participantLabels}
+          />
+          {s.contradicts.length > 0 && (
+            <QuoteList
+              label="Quotes that push back"
+              quotes={s.contradicts}
+              projectId={projectId}
+              participantLabels={participantLabels}
+              warning
+            />
+          )}
+        </div>
+      )}
+
+      <div className="mt-auto flex flex-wrap gap-2 pt-1">
+        {!readOnly && (
+          <Button size="sm" leadingIcon={Layers} disabled={busy} onClick={onTheme}>
+            Create theme
+          </Button>
+        )}
+        <Link
+          href={ROUTES.research(s.topic)}
+          className="inline-flex h-8 items-center gap-1.5 rounded-control border border-border px-3 type-label text-fg hover:bg-layer-hover focus-ring"
+        >
+          <Search size={14} aria-hidden="true" />
+          Investigate
+        </Link>
+        {!readOnly && (
+          <Button size="sm" variant="ghost" leadingIcon={X} disabled={busy} onClick={onDismiss}>
+            Dismiss
+          </Button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function QuoteList({
+  label,
+  quotes,
+  projectId,
+  participantLabels,
+  warning,
+}: {
+  label: string;
+  quotes: PatternQuote[];
+  projectId: string;
+  participantLabels: Map<string, string>;
+  warning?: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <p className={warning ? 'type-label text-warning-text' : 'type-label text-fg-secondary'}>
+        {label}
+      </p>
+      <ul
+        aria-label={label}
+        className={
+          warning
+            ? 'flex flex-col gap-1.5 border-l-2 border-warning-text pl-2'
+            : 'flex flex-col gap-1.5 border-l-2 border-border pl-2'
+        }
+      >
+        {quotes.map((q) => (
+          <li key={q.evidenceId}>
+            <Link
+              href={ROUTES.source(projectId, q.sourceId, q.evidenceId)}
+              className="block rounded-xs type-caption text-fg-secondary hover:text-fg focus-ring"
+            >
+              <span className="line-clamp-3">“{q.content}”</span>
+              <span className="text-fg-muted">
+                {q.participantId && participantLabels.get(q.participantId)
+                  ? `${participantLabels.get(q.participantId)} · `
+                  : ''}
+                {q.sourceTitle}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

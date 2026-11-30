@@ -5,6 +5,7 @@ import {
   extractObservationsV2,
   suggestTagsV1,
   suggestThemesV1,
+  detectPatternsV1,
 } from '../../tasks';
 import {
   RulesProvider,
@@ -14,6 +15,7 @@ import {
   sentences,
   suggestTags,
   suggestThemes,
+  detectPatterns,
 } from './rules.provider';
 import { findSignals, keywords } from './signals';
 import type { SuggestThemesInput } from '../../tasks/suggest-themes.v1';
@@ -127,6 +129,33 @@ describe('Resigna Basic', () => {
         }),
       ]),
     );
+  });
+
+  it('flags self-introductions, emails and phone numbers', () => {
+    const seg = (text: string) => ({
+      id: id(1),
+      speaker: 'P01',
+      isResearcher: false,
+      participant: 'P01',
+      text,
+    });
+    const run = (text: string) =>
+      analyzeSource({ ...input, segments: [seg(text)] }).personalData.map((p) => [
+        p.category,
+        p.text,
+      ]);
+    expect(run('Hi, I am Meera Nair. Mail me at meera@northlight.example.')).toEqual([
+      ['name', 'Meera Nair'],
+      ['email', 'meera@northlight.example'],
+    ]);
+    expect(run('Call me on +91 98765 43210 after six.')).toEqual([['phone', '+91 98765 43210']]);
+    // Not names or numbers: one capitalised word, a year, a short count.
+    expect(run('I am Indian and in 2024 I sent 120 invoices.')).toEqual([]);
+  });
+
+  it('doesn’t count “a studio called X” as a workaround', () => {
+    expect(findSignals('I run a studio called Northlight Design.')).toEqual([]);
+    expect(findSignals('I called the clinic.')[0]?.kind).toBe('workaround');
   });
 
   it('groups evidence into observations that cite it', () => {
@@ -292,6 +321,40 @@ describe('Resigna Basic', () => {
     expect(out.themes.map((t) => [t.name, t.observations])).toEqual([['Taxes', ['O3', 'O4']]]);
     // An observation that fits nowhere stays unsorted.
     expect(JSON.stringify(out)).not.toContain('O5');
+  });
+
+  it('finds topics that come up across interviews, with push-back, skipping known topics', () => {
+    const q = (n: number, source: number, who: string, text: string, tags: string[] = []) => ({
+      id: id(n),
+      sourceId: id(900 + source),
+      participant: who,
+      text,
+      tags,
+    });
+    const input = {
+      studyGoal: null,
+      researchQuestions: [],
+      existingTopics: ['Reminder'],
+      evidence: [
+        q(1, 1, 'P01', 'Chasing every invoice is so frustrating.', ['Cash flow']),
+        q(2, 2, 'P02', 'I hate sending the invoice twice.', ['Cash flow']),
+        q(3, 3, 'P03', 'My invoice tool works well, it is easy.'),
+        q(4, 1, 'P01', 'The reminder email came late.'),
+        q(5, 2, 'P02', 'The reminder went to spam.'),
+        q(6, 1, 'P01', 'Parking near the office is impossible.'),
+      ],
+    };
+    const out = detectPatternsV1.output.parse(detectPatterns(input));
+    expect(out.patterns.map((p) => p.topic)).toEqual(['Cash flow']);
+    const [cash] = out.patterns;
+    expect(cash!.supports).toEqual(['E1', 'E2']);
+    expect(cash!.why).toBe('2 quotes from P01, P02 across 2 interviews are tagged “Cash flow”.');
+    // "invoice" is mostly the same quotes as "Cash flow", so it is not a second card;
+    // "reminder" already has a theme; "parking" comes up in one interview only.
+    const again = detectPatterns({ ...input, existingTopics: ['Reminder', 'Cash flow'] });
+    expect(again.patterns.map((p) => p.topic)).toEqual(['invoice']);
+    // The quote that says it works well pushes back.
+    expect(again.patterns[0]!.contradicts).toEqual(['E3']);
   });
 
   it('drafts an insight per theme with N of M, confidence and push-back', () => {

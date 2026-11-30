@@ -12,6 +12,7 @@ import { ROUTES } from '@/shared/constants/routes';
 import {
   InsightList,
   ObservationList,
+  PatternCards,
   ThemeBoard,
   useInsights,
   useObservations,
@@ -307,6 +308,11 @@ export function ProjectResearch({ projectId, readOnly = false }: ProjectResearch
                 <SectionHeader
                   title="Themes"
                   description="Patterns that several observations share. Each theme shows how many people it rests on."
+                />
+                <PatternCards
+                  projectId={projectId}
+                  participantLabels={new Map(participantList.map((p) => [p.id, p.label]))}
+                  readOnly={readOnly}
                 />
                 <ThemeBoard
                   projectId={projectId}
