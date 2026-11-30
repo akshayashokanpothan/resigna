@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { FilePlus2, Plus, ShieldCheck, UserPlus } from 'lucide-react';
 import { Button } from '@/shared/components/Button';
@@ -99,6 +99,18 @@ export function ProjectResearch({ projectId, readOnly = false }: ProjectResearch
   const observations = useObservations(projectId);
   const themes = useThemes(projectId);
   const insights = useInsights(projectId);
+
+  // A link to a theme or insight ("#theme-…", "#insight-…") scrolls to it once it has loaded.
+  const loaded = themes.isSuccess && insights.isSuccess;
+  useEffect(() => {
+    if (!loaded || !/^#(theme|insight)-/.test(window.location.hash)) return;
+    const el = document.getElementById(window.location.hash.slice(1));
+    if (!el) return;
+    el.scrollIntoView({ block: 'center', inline: 'center' });
+    el.classList.add('ring-2', 'ring-accent');
+    const t = window.setTimeout(() => el.classList.remove('ring-2', 'ring-accent'), 2400);
+    return () => window.clearTimeout(t);
+  }, [loaded, tab]);
 
   const [isStudyOpen, setStudyOpen] = useState(false);
   const [isSourceOpen, setSourceOpen] = useState(false);

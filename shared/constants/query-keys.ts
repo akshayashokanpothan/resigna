@@ -45,6 +45,7 @@ export const queryKeys = {
     themes: (projectId: string) => ['research', projectId, 'themes'] as const,
     insights: (projectId: string) => ['research', projectId, 'insights'] as const,
     signals: (projectId: string) => ['research', projectId, 'signals'] as const,
+    related: (kind: string, id: string) => ['research', 'related', kind, id] as const,
     tags: (projectId: string) => ['research', projectId, 'tags'] as const,
     suggestions: (projectId: string, sourceId: string) =>
       ['research', projectId, 'suggestions', sourceId] as const,

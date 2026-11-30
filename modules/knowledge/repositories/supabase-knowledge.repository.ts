@@ -17,6 +17,7 @@ import type {
   TagCategory,
   Theme,
   PatternQuote,
+  RelatedItem,
   ResearchSignal,
   Insight,
   InsightInput,
@@ -183,6 +184,16 @@ function mapInsight(row: Row): Insight {
     supports: links.filter((l) => l['stance'] === 'supports').map(quote),
     contradicts: links.filter((l) => l['stance'] === 'contradicts').map(quote),
   };
+}
+
+/** The words ts_headline marked [[like this]], once each, in the order they first appear. */
+export function markedWords(text: string): string[] {
+  const seen = new Set<string>();
+  for (const m of text.matchAll(/\[\[(.+?)\]\]/g)) {
+    const word = m[1]!.trim().toLowerCase();
+    if (word) seen.add(word);
+  }
+  return [...seen];
 }
 
 function mapSignal(row: Row): ResearchSignal {
@@ -956,6 +967,27 @@ export class SupabaseKnowledgeRepository {
   // Pattern cards (Phase 4) ------------------------------------------------------
 
   /** Open pattern cards, newest first. */
+  /** Themes and insights elsewhere in the workspace that share words with this one. */
+  async listRelated(kind: 'theme' | 'insight', id: string): Promise<RelatedItem[]> {
+    const { data, error } = await this.supabase.rpc('related_knowledge', {
+      p_kind: kind,
+      p_id: id,
+      p_limit: 10,
+    });
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    return ((data ?? []) as Row[]).map((r) => ({
+      kind: r.kind as RelatedItem['kind'],
+      id: r.id as string,
+      projectId: r.project_id as string,
+      projectName: r.project_name as string,
+      studyId: (r.study_id as string | null) ?? null,
+      studyTitle: (r.study_title as string | null) ?? null,
+      label: r.label as string,
+      sharedWords: markedWords((r.matched as string | null) ?? ''),
+      score: Number(r.score),
+    }));
+  }
+
   async listSignals(projectId: string): Promise<ResearchSignal[]> {
     const { data, error } = await this.supabase
       .from('research_signals')
