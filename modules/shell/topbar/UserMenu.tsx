@@ -1,52 +1,88 @@
 'use client';
 
-import { ChevronDown, LogOut, Settings } from 'lucide-react';
+import { ChevronDown, LogOut, Settings, UserPlus } from 'lucide-react';
 import { useCurrentUser, useSignOut } from '@/modules/auth';
+import { useFirstWorkspace } from '@/modules/workspace';
 import { ROUTES } from '@/shared/constants/routes';
+import { APP_NAME } from '@/shared/constants/app.constants';
 import { cn } from '@/shared/utils/cn';
-import { Avatar } from '@/shared/components/Avatar';
+import { LogoSymbol } from '@/shared/components/Logo';
 import { Menu } from '@/shared/components/Menu';
+import { useKeyboardShortcut } from '@/shared/hooks/use-keyboard-shortcut';
 
-export function UserMenu() {
+/**
+ * Workspace menu at the top of the sidebar (Linear pattern): who is signed in, settings,
+ * the team (a placeholder for now) and log out, with their keyboard shortcuts.
+ */
+export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
   const { user } = useCurrentUser();
+  const { workspace } = useFirstWorkspace();
   const signOut = useSignOut();
+  const workspaceName = workspace?.name ?? APP_NAME;
 
-  if (!user) return null;
-  const displayName = user.name ?? user.email;
+  // Alt+Shift+Q logs out (Linear's shortcut), shown in the menu.
+  useKeyboardShortcut({ key: 'q', alt: true, shift: true }, () => {
+    if (user && !signOut.isPending) signOut.mutate();
+  });
 
   return (
     <Menu
-      label="User menu"
+      label="Workspace and account"
+      align="start"
+      className="min-w-0"
+      menuClassName="min-w-64"
       header={
-        <>
-          <p className="truncate text-sm font-medium text-fg">{user.name ?? 'Account'}</p>
-          <p className="truncate type-caption text-fg-secondary">{user.email}</p>
-        </>
+        user && (
+          <>
+            <p className="truncate text-sm font-medium text-fg">{user.name ?? 'Account'}</p>
+            <p className="truncate type-caption text-fg-secondary">{user.email}</p>
+          </>
+        )
       }
       items={[
-        { id: 'settings', label: 'Settings', icon: Settings, href: ROUTES.settings },
+        {
+          id: 'settings',
+          label: 'Settings',
+          icon: Settings,
+          href: ROUTES.settings,
+          shortcut: 'G then S',
+        },
+        {
+          id: 'members',
+          label: 'Invite and manage team',
+          icon: UserPlus,
+          href: ROUTES.settingsSection('members'),
+        },
         {
           id: 'sign-out',
-          label: signOut.isPending ? 'Signing out…' : 'Sign out',
+          label: signOut.isPending ? 'Logging out…' : 'Log out',
           icon: LogOut,
-          disabled: signOut.isPending,
+          disabled: signOut.isPending || !user,
           onSelect: () => signOut.mutate(),
+          shortcut: 'Alt ⇧ Q',
+          separatorBefore: true,
         },
       ]}
       trigger={(props) => (
         <button
           {...props}
           type="button"
-          aria-label="User menu"
+          aria-label={`${workspaceName} workspace menu`}
           className={cn(
-            'flex h-8 items-center gap-2 rounded-control pl-1 pr-2 text-sm focus-ring',
-            'text-fg-secondary transition-colors duration-fast ease-standard hover:bg-layer-hover hover:text-fg',
-            'aria-expanded:bg-layer-selected aria-expanded:text-fg',
+            'flex h-8 min-w-0 max-w-full items-center gap-2 rounded-sm px-1.5 text-[13px] font-medium text-fg focus-ring',
+            'transition-colors duration-fast ease-standard hover:bg-layer-hover',
+            'aria-expanded:bg-layer-selected',
           )}
         >
-          <Avatar name={displayName} />
-          <span className="hidden max-w-[140px] truncate text-xs sm:block">{displayName}</span>
-          <ChevronDown size={14} aria-hidden="true" />
+          <span className="flex size-5 shrink-0 items-center justify-center rounded-xs bg-surface-raised">
+            <LogoSymbol size={14} title="" />
+          </span>
+          {!collapsed && (
+            <>
+              <span className="min-w-0 truncate">{workspaceName}</span>
+              <ChevronDown size={12} className="shrink-0 text-fg-secondary" aria-hidden="true" />
+            </>
+          )}
         </button>
       )}
     />

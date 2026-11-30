@@ -1,7 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { PageHeader } from '@/shared/components/PageHeader';
-import { SettingsTabs } from './SettingsTabs';
+import { SettingsView } from './SettingsView';
 
 export const metadata: Metadata = {
   title: 'Settings',
@@ -9,11 +8,8 @@ export const metadata: Metadata = {
 
 export default function SettingsPage() {
   return (
-    <div className="mx-auto max-w-5xl px-8 py-8">
-      <PageHeader title="Settings" description="Manage your account and workspace preferences." />
-      <Suspense>
-        <SettingsTabs />
-      </Suspense>
-    </div>
+    <Suspense>
+      <SettingsView />
+    </Suspense>
   );
 }

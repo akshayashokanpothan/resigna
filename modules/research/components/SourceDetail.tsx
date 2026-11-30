@@ -9,7 +9,8 @@ import { Badge } from '@/shared/components/Badge';
 import { Button, buttonVariants } from '@/shared/components/Button';
 import { NetworkError, NotFound } from '@/shared/components/ErrorPage';
 import { Notification } from '@/shared/components/Notification';
-import { PageHeader } from '@/shared/components/PageHeader';
+import { IconButton } from '@/shared/components/IconButton';
+import { PageActions } from '@/modules/shell';
 import { Skeleton } from '@/shared/components/Skeleton';
 import { ROUTES } from '@/shared/constants/routes';
 import { formatDate } from '@/shared/utils/format';
@@ -73,7 +74,7 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
 
   if (source.isLoading) {
     return (
-      <div className="mx-auto max-w-6xl px-8 py-8" role="status" aria-live="polite">
+      <div className="px-6 py-6" role="status" aria-live="polite">
         <span className="sr-only">Loading source</span>
         <Skeleton className="mb-3 h-7 w-64" />
         <Skeleton className="mb-8 h-4 w-96" />
@@ -117,100 +118,103 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-8 py-8">
-      <PageHeader
-        eyebrow={SOURCE_TYPE_LABELS[src.sourceType]}
-        title={src.title}
-        meta={
+    <div className="flex flex-1 flex-col">
+      <PageActions>
+        {src.storagePath && (
+          <Button
+            size="sm"
+            variant="ghost"
+            leadingIcon={Download}
+            onClick={download}
+            isLoading={isDownloading}
+            loadingText="Preparing…"
+          >
+            Original file
+          </Button>
+        )}
+        {!readOnly && (
           <>
-            <Badge tone={status.tone} dot>
-              {status.label}
-            </Badge>
-            {src.isSensitive && (
-              <Badge tone="warning">
-                <Lock size={10} aria-hidden="true" />
-                Sensitive
-              </Badge>
-            )}
+            <IconButton
+              icon={Pencil}
+              label="Edit source details"
+              size="sm"
+              onClick={() => setEditing(true)}
+            />
+            <IconButton
+              icon={Trash2}
+              label="Delete source"
+              size="sm"
+              onClick={() => setDeleting(true)}
+            />
           </>
-        }
-        action={
-          <>
-            {src.storagePath && (
-              <Button
-                variant="secondary"
-                leadingIcon={Download}
-                onClick={download}
-                isLoading={isDownloading}
-                loadingText="Preparing…"
-              >
-                Original file
-              </Button>
-            )}
-            {!readOnly && (
-              <>
-                <Button variant="secondary" leadingIcon={Pencil} onClick={() => setEditing(true)}>
-                  Edit details
-                </Button>
-                <Button variant="secondary" leadingIcon={Trash2} onClick={() => setDeleting(true)}>
-                  Delete
-                </Button>
-              </>
-            )}
-          </>
-        }
-      />
+        )}
+      </PageActions>
 
-      {src.contentText && src.status === 'ready' && (
-        <dl className="-mt-3 mb-5 flex flex-wrap gap-x-6 gap-y-1 type-body-sm">
-          <InlineDetail label="Study">
-            {study.data ? (
-              <Link
-                href={ROUTES.study(projectId, study.data.id)}
-                className="text-accent-text hover:underline focus-ring rounded-xs"
-              >
-                {study.data.title}
-              </Link>
-            ) : (
-              '…'
-            )}
-          </InlineDetail>
-          <InlineDetail label="Participant">
-            {participant ? (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="font-mono">{participant.label}</span>
-                <Badge tone={CONSENT_META[participant.consentStatus].tone} dot>
-                  {CONSENT_META[participant.consentStatus].label}
-                </Badge>
-              </span>
-            ) : (
-              <span className="text-fg-secondary">None</span>
-            )}
-          </InlineDetail>
-          <InlineDetail label="Conducted">
-            {src.conductedAt ? (
-              formatDay(src.conductedAt)
-            ) : (
-              <span className="text-fg-secondary">Not set</span>
-            )}
-          </InlineDetail>
-          <InlineDetail label="Added">
-            {formatDate(src.createdAt)} · {src.inputMethod === 'paste' ? 'Pasted' : 'Uploaded'}
-          </InlineDetail>
-          {src.originalFilename && (
-            <InlineDetail label="File">
-              <span className="break-all">{src.originalFilename}</span>
-              <span className="text-fg-secondary"> · {formatBytes(src.sizeBytes)}</span>
-            </InlineDetail>
+      <div className="flex flex-col gap-2 border-b border-border px-5 py-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-fg-secondary">{SOURCE_TYPE_LABELS[src.sourceType]}</span>
+          <Badge tone={status.tone} dot>
+            {status.label}
+          </Badge>
+          {src.isSensitive && (
+            <Badge tone="warning">
+              <Lock size={10} aria-hidden="true" />
+              Sensitive
+            </Badge>
           )}
-        </dl>
-      )}
+        </div>
+        <h1 className="type-heading-md text-fg">{src.title}</h1>
+        {src.contentText && src.status === 'ready' && (
+          <dl className="flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
+            <InlineDetail label="Study">
+              {study.data ? (
+                <Link
+                  href={ROUTES.study(projectId, study.data.id)}
+                  className="rounded-xs text-fg focus-ring hover:text-accent-text"
+                >
+                  {study.data.title}
+                </Link>
+              ) : (
+                '…'
+              )}
+            </InlineDetail>
+            <InlineDetail label="Participant">
+              {participant ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="font-mono">{participant.label}</span>
+                  <Badge tone={CONSENT_META[participant.consentStatus].tone} dot>
+                    {CONSENT_META[participant.consentStatus].label}
+                  </Badge>
+                </span>
+              ) : (
+                <span className="text-fg-secondary">None</span>
+              )}
+            </InlineDetail>
+            <InlineDetail label="Conducted">
+              {src.conductedAt ? (
+                formatDay(src.conductedAt)
+              ) : (
+                <span className="text-fg-secondary">Not set</span>
+              )}
+            </InlineDetail>
+            <InlineDetail label="Added">
+              {formatDate(src.createdAt)} · {src.inputMethod === 'paste' ? 'Pasted' : 'Uploaded'}
+            </InlineDetail>
+            {src.originalFilename && (
+              <InlineDetail label="File">
+                <span className="break-all">{src.originalFilename}</span>
+                <span className="text-fg-secondary"> · {formatBytes(src.sizeBytes)}</span>
+              </InlineDetail>
+            )}
+          </dl>
+        )}
+      </div>
 
       {participant?.consentStatus === 'withdrawn' && (
         <Notification
           tone="danger"
           title={`${participant.label} withdrew consent`}
-          className="mb-6"
+          className="m-4 mb-0"
         >
           Keep this source out of analysis. You can delete {participant.label} with all their data
           from the project’s Participants tab.
@@ -231,8 +235,8 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
           />
         </Suspense>
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-          <section className="rounded-card border border-border bg-surface p-5">
+        <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <section className="border-border p-6 lg:border-r">
             <ExtractionStatus
               status={src.status}
               errorMessage={src.errorMessage}
@@ -242,8 +246,8 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
               onExtract={() => extract.mutate(src.id)}
             />
           </section>
-          <aside aria-label="Source details" className="flex flex-col gap-4">
-            <dl className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
+          <aside aria-label="Source details" className="flex flex-col gap-4 p-3">
+            <dl className="flex flex-col gap-3 rounded-control border border-border bg-canvas/40 p-3">
               <Detail label="Study">
                 {study.data ? (
                   <Link

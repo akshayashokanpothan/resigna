@@ -12,7 +12,7 @@ interface SidebarNavItemProps {
 }
 
 const rowClass = cn(
-  'group relative flex h-8 w-full items-center gap-2.5 rounded-control px-2.5 text-sm',
+  'group relative flex h-7 w-full items-center gap-2 rounded-sm px-2 text-[13px]',
   'transition-colors duration-fast ease-standard',
 );
 
@@ -37,15 +37,12 @@ export function SidebarNavItem({ item }: SidebarNavItemProps) {
             isCollapsed && 'justify-center px-0',
           )}
         >
-          <item.icon size={16} className="shrink-0" aria-hidden="true" />
+          <item.icon size={15} className="shrink-0" aria-hidden="true" />
           {isCollapsed ? (
             <span className="sr-only">{item.label} (coming soon)</span>
           ) : (
             <>
               <span className="flex-1 truncate">{item.label}</span>
-              <span className="rounded-pill border border-border px-1.5 text-2xs leading-4 text-fg-secondary">
-                Soon
-              </span>
             </>
           )}
         </span>
@@ -74,15 +71,9 @@ export function SidebarNavItem({ item }: SidebarNavItemProps) {
             : 'text-fg-secondary hover:bg-layer-hover hover:text-fg',
         )}
       >
-        {isActive && (
-          <span
-            aria-hidden="true"
-            className="absolute -left-2 top-1.5 bottom-1.5 w-[3px] rounded-r-xs bg-accent"
-          />
-        )}
         <item.icon
-          size={16}
-          className={cn('shrink-0', isActive ? 'text-accent-text' : 'text-current')}
+          size={15}
+          className={cn('shrink-0', isActive ? 'text-fg' : 'text-current')}
           aria-hidden="true"
         />
         {!isCollapsed && <span className="truncate">{item.label}</span>}

@@ -2,14 +2,16 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Pencil } from 'lucide-react';
+import { Pencil, UserRound } from 'lucide-react';
 import { ParticipantEvidenceList, useParticipantEvidence } from '@/modules/knowledge';
 import { useProject } from '@/modules/projects';
 import { Badge } from '@/shared/components/Badge';
-import { Button, buttonVariants } from '@/shared/components/Button';
+import { buttonVariants } from '@/shared/components/Button';
 import { NetworkError, NotFound } from '@/shared/components/ErrorPage';
 import { Notification } from '@/shared/components/Notification';
-import { PageHeader } from '@/shared/components/PageHeader';
+import { IconButton } from '@/shared/components/IconButton';
+import { PropertyGroup, PropertyPanel, PropertyRow } from '@/shared/components/PropertyPanel';
+import { PageActions } from '@/modules/shell';
 import { Skeleton } from '@/shared/components/Skeleton';
 import { ROUTES } from '@/shared/constants/routes';
 import { CONSENT_META, formatDay, SOURCE_TYPE_LABELS } from '../domain/research.domain';
@@ -44,7 +46,7 @@ export function ParticipantProfile({ projectId, participantId }: ParticipantProf
 
   if (participants.isLoading) {
     return (
-      <div className="mx-auto max-w-6xl px-8 py-8" role="status">
+      <div className="px-6 py-8 lg:px-12" role="status">
         <span className="sr-only">Loading participant</span>
         <Skeleton className="mb-3 h-7 w-40" />
         <Skeleton className="h-64 w-full rounded-card" />
@@ -73,79 +75,83 @@ export function ParticipantProfile({ projectId, participantId }: ParticipantProf
   const attributes = Object.entries(participant.attributes);
 
   return (
-    <div className="mx-auto max-w-6xl px-8 py-8">
-      <PageHeader
-        eyebrow="Participant"
-        title={participant.label}
-        meta={
-          <Badge tone={consent.tone} dot>
-            {consent.label}
-          </Badge>
-        }
-        action={
-          !readOnly && (
-            <Button variant="secondary" leadingIcon={Pencil} onClick={() => setEditing(true)}>
-              Edit
-            </Button>
-          )
-        }
-      />
-
-      {participant.consentStatus === 'withdrawn' && (
-        <Notification
-          tone="danger"
-          title={`${participant.label} withdrew consent`}
-          className="mb-6"
-        >
-          Their evidence is kept out of analysis and never sent to AI. You can delete them with all
-          their data from the project’s Participants tab.
-        </Notification>
-      )}
-      {participant.consentStatus === 'limited' && (
-        <Notification tone="warning" title="Limited consent" className="mb-6">
-          AI leaves their evidence out unless a study allows it.
-          {participant.consentNotes ? ` Notes: ${participant.consentNotes}` : ''}
-        </Notification>
-      )}
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <section
-          aria-labelledby="participant-evidence"
-          className="min-w-0 overflow-hidden rounded-card border border-border bg-surface"
-        >
-          <h2
-            id="participant-evidence"
-            className="border-b border-border px-4 py-3 type-heading-sm text-fg"
-          >
-            Evidence
-          </h2>
-          <ParticipantEvidenceList
-            projectId={projectId}
-            participantId={participantId}
-            readOnly={readOnly}
+    <>
+      {!readOnly && (
+        <PageActions>
+          <IconButton
+            icon={Pencil}
+            label="Edit participant"
+            size="sm"
+            onClick={() => setEditing(true)}
           />
-        </section>
+        </PageActions>
+      )}
 
-        <aside className="flex flex-col gap-4" aria-label="Profile">
-          <section className="rounded-card border border-border bg-surface p-4">
-            <h2 className="mb-2 type-label text-fg-secondary">Profile</h2>
-            {attributes.length === 0 ? (
-              <p className="type-body-sm text-fg-secondary">No attributes yet.</p>
-            ) : (
-              <dl className="flex flex-col gap-2">
-                {attributes.map(([key, value]) => (
-                  <div key={key}>
-                    <dt className="type-caption text-fg-secondary">{key}</dt>
-                    <dd className="text-sm text-fg">{value}</dd>
-                  </div>
-                ))}
-              </dl>
+      <div className="flex min-h-0 flex-1">
+        <div className="min-w-0 flex-1 px-6 py-8 lg:px-12">
+          <div className="mx-auto flex max-w-3xl flex-col gap-6">
+            <div className="flex flex-col gap-2">
+              <p className="inline-flex items-center gap-1.5 text-xs text-fg-secondary">
+                <UserRound size={13} aria-hidden="true" />
+                Participant
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-mono type-heading-lg text-fg">{participant.label}</h1>
+                <Badge tone={consent.tone} dot>
+                  {consent.label}
+                </Badge>
+              </div>
+            </div>
+
+            {participant.consentStatus === 'withdrawn' && (
+              <Notification tone="danger" title={`${participant.label} withdrew consent`}>
+                Their evidence is kept out of analysis and never sent to AI. You can delete them
+                with all their data from the project’s Participants tab.
+              </Notification>
             )}
-          </section>
-          <section className="rounded-card border border-border bg-surface p-4">
-            <h2 className="mb-2 type-label text-fg-secondary">Participation</h2>
+            {participant.consentStatus === 'limited' && (
+              <Notification tone="warning" title="Limited consent">
+                AI leaves their evidence out unless a study allows it.
+                {participant.consentNotes ? ` Notes: ${participant.consentNotes}` : ''}
+              </Notification>
+            )}
+
+            <section aria-labelledby="participant-evidence" className="flex flex-col gap-2">
+              <h2 id="participant-evidence" className="text-[13px] font-medium text-fg">
+                Evidence
+              </h2>
+              <div className="overflow-hidden rounded-control border border-border bg-canvas/40">
+                <ParticipantEvidenceList
+                  projectId={projectId}
+                  participantId={participantId}
+                  readOnly={readOnly}
+                />
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <PropertyPanel label="Profile">
+          <PropertyGroup title="Profile">
+            <PropertyRow label="Consent">
+              <Badge tone={consent.tone} dot>
+                {consent.label}
+              </Badge>
+            </PropertyRow>
+            {attributes.length === 0 ? (
+              <p className="py-1 text-[13px] text-fg-secondary">No attributes yet.</p>
+            ) : (
+              attributes.map(([key, value]) => (
+                <PropertyRow key={key} label={key}>
+                  {value}
+                </PropertyRow>
+              ))
+            )}
+          </PropertyGroup>
+          <section className="rounded-control border border-border bg-canvas/40 p-3">
+            <h2 className="mb-1.5 text-xs font-medium text-fg-secondary">Participation</h2>
             {history.length === 0 ? (
-              <p className="type-body-sm text-fg-secondary">
+              <p className="text-[13px] text-fg-secondary">
                 No sources linked to {participant.label} yet.
               </p>
             ) : (
@@ -154,13 +160,13 @@ export function ParticipantProfile({ projectId, participantId }: ParticipantProf
                   <li key={study.id}>
                     <Link
                       href={ROUTES.study(projectId, study.id)}
-                      className="rounded-xs text-sm font-medium text-accent-text hover:underline focus-ring"
+                      className="rounded-xs text-[13px] font-medium text-fg hover:text-accent-text focus-ring"
                     >
                       {study.title}
                     </Link>
                     <ul className="mt-1 flex flex-col gap-1">
                       {list.map((s) => (
-                        <li key={s.id} className="type-caption text-fg-secondary">
+                        <li key={s.id} className="text-xs text-fg-secondary">
                           <Link
                             href={ROUTES.source(projectId, s.id)}
                             className="hover:text-fg hover:underline"
@@ -178,7 +184,7 @@ export function ParticipantProfile({ projectId, participantId }: ParticipantProf
               </ul>
             )}
           </section>
-        </aside>
+        </PropertyPanel>
       </div>
 
       {!readOnly && (
@@ -190,6 +196,6 @@ export function ParticipantProfile({ projectId, participantId }: ParticipantProf
           suggestedLabel={participant.label}
         />
       )}
-    </div>
+    </>
   );
 }

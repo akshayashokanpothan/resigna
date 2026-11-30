@@ -1,48 +1,34 @@
 'use client';
 
-import { Bell, Search } from 'lucide-react';
-import { useCommandPaletteStore } from '@/stores/command-palette.store';
-import { useKeyboardShortcut } from '@/shared/hooks/use-keyboard-shortcut';
-import { IconButton } from '@/shared/components/IconButton';
-import { Kbd } from '@/shared/components/Kbd';
-import { cn } from '@/shared/utils/cn';
+import { useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { Breadcrumbs } from './Breadcrumbs';
-import { UserMenu } from './UserMenu';
 
+const ACTIONS_SLOT_ID = 'page-header-actions';
+
+/**
+ * Page header bar inside the content panel (Linear pattern): breadcrumbs on the left, the
+ * page's own actions on the right. Pages put actions here with <PageActions>.
+ */
 export function Topbar() {
-  const { open } = useCommandPaletteStore();
-
-  useKeyboardShortcut({ key: 'k', meta: true }, open);
-
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border bg-canvas px-4">
-      {/* Left — breadcrumbs */}
+    <header className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-border px-4">
       <div className="flex min-w-0 items-center">
         <Breadcrumbs />
       </div>
-
-      {/* Right — actions */}
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={open}
-          aria-label="Search and commands"
-          aria-keyshortcuts="Meta+K"
-          className={cn(
-            'flex h-8 w-56 items-center gap-2 rounded-control border border-border bg-surface px-2.5 text-sm focus-ring',
-            'text-fg-secondary transition-colors duration-fast ease-standard',
-            'hover:border-border-strong hover:text-fg max-sm:w-auto',
-          )}
-        >
-          <Search size={14} aria-hidden="true" />
-          <span className="flex-1 text-left max-sm:hidden">Search</span>
-          <Kbd className="max-sm:hidden">⌘K</Kbd>
-        </button>
-
-        <IconButton icon={Bell} label="Notifications — coming soon" disabled />
-
-        <UserMenu />
-      </div>
+      <div id={ACTIONS_SLOT_ID} className="flex shrink-0 items-center gap-1" />
     </header>
   );
+}
+
+const noopSubscribe = () => () => {};
+
+/** Renders its children into the page header bar, right-aligned. */
+export function PageActions({ children }: { children: React.ReactNode }) {
+  const slot = useSyncExternalStore(
+    noopSubscribe,
+    () => document.getElementById(ACTIONS_SLOT_ID),
+    () => null,
+  );
+  return slot ? createPortal(children, slot) : null;
 }

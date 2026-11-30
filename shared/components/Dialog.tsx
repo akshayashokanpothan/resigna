@@ -95,21 +95,21 @@ export function Dialog({
               aria-describedby={description ? descriptionId : undefined}
               tabIndex={-1}
               className={cn(
-                'pointer-events-auto w-full rounded-dialog border border-border',
-                'bg-surface p-6 shadow-overlay outline-none',
+                'pointer-events-auto w-full rounded-card border border-border',
+                'bg-surface-raised p-5 shadow-overlay outline-none',
                 // Tall forms scroll inside the panel instead of running off the screen.
                 'max-h-[calc(90vh-2rem)] overflow-y-auto sm:max-h-[calc(85vh-2rem)]',
                 { sm: 'max-w-[400px]', md: 'max-w-[480px]', lg: 'max-w-[640px]' }[size],
                 className,
               )}
             >
-              <div className="mb-5 flex items-start justify-between gap-4">
+              <div className="mb-4 flex items-start justify-between gap-4">
                 <div>
                   <h2 id={titleId} className="type-heading-sm text-fg">
                     {title}
                   </h2>
                   {description && (
-                    <p id={descriptionId} className="mt-1 type-body text-fg-secondary">
+                    <p id={descriptionId} className="mt-1 type-body-sm text-fg-secondary">
                       {description}
                     </p>
                   )}
@@ -119,7 +119,7 @@ export function Dialog({
                   onClick={onClose}
                   aria-label="Close"
                   className={cn(
-                    '-mr-1.5 -mt-1 inline-flex size-8 shrink-0 items-center justify-center rounded-control',
+                    '-mr-1.5 -mt-1 inline-flex size-7 shrink-0 items-center justify-center rounded-control',
                     'text-fg-secondary transition-colors duration-fast hover:bg-layer-hover hover:text-fg',
                     'focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus',
                   )}

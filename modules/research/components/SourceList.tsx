@@ -35,44 +35,41 @@ export function SourceList({ sources, participants, studies }: SourceListProps) 
         const participant = participantLabel(source.participantId);
         const study = studyTitle(source.studyId);
         return (
-          <li key={source.id} className="border-b border-border last:border-b-0">
+          <li key={source.id} className="border-b border-border">
             <Link
               href={ROUTES.source(source.projectId, source.id)}
               onPointerEnter={() => prefetchSource(source.projectId, source.id)}
               onFocus={() => prefetchSource(source.projectId, source.id)}
               className={cn(
-                'flex items-start gap-4 px-4 py-3 transition-colors duration-fast ease-standard',
+                'flex h-11 items-center gap-3 px-4 transition-colors duration-fast ease-standard',
                 'hover:bg-layer-hover focus-ring-inset',
               )}
             >
-              <div
-                aria-hidden="true"
-                className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-control border border-border bg-surface-raised text-fg-secondary"
-              >
-                <Icon size={16} />
-              </div>
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="truncate text-sm font-medium text-fg">{source.title}</span>
-                  {source.isSensitive && (
-                    <Badge tone="warning">
-                      <Lock size={10} aria-hidden="true" />
-                      Sensitive
-                    </Badge>
-                  )}
-                </span>
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 type-caption text-fg-secondary">
-                  <span>{SOURCE_TYPE_LABELS[source.sourceType]}</span>
-                  {participant && <span className="font-mono">{participant}</span>}
-                  {study && <span className="truncate">{study}</span>}
-                  {source.conductedAt && <span>{formatDay(source.conductedAt)}</span>}
-                  {source.originalFilename && (
-                    <span className="truncate">
-                      {source.originalFilename} · {formatBytes(source.sizeBytes)}
-                    </span>
-                  )}
-                </span>
-              </div>
+              <Icon size={15} aria-hidden="true" className="shrink-0 text-fg-secondary" />
+              <span className="min-w-32 shrink truncate text-[13px] font-medium text-fg">
+                {source.title}
+              </span>
+              {source.isSensitive && (
+                <Badge tone="warning" className="shrink-0">
+                  <Lock size={10} aria-hidden="true" />
+                  Sensitive
+                </Badge>
+              )}
+              <span className="ml-auto flex min-w-0 items-center justify-end gap-3 overflow-hidden whitespace-nowrap text-xs text-fg-secondary">
+                <span className="max-md:hidden">{SOURCE_TYPE_LABELS[source.sourceType]}</span>
+                {participant && <span className="font-mono">{participant}</span>}
+                {study && <span className="max-w-40 truncate max-lg:hidden">{study}</span>}
+                {source.originalFilename && (
+                  <span className="max-w-48 truncate max-xl:hidden">
+                    {source.originalFilename} · {formatBytes(source.sizeBytes)}
+                  </span>
+                )}
+                {source.conductedAt && (
+                  <span className="w-20 text-right max-sm:hidden">
+                    {formatDay(source.conductedAt)}
+                  </span>
+                )}
+              </span>
               <Badge tone={status.tone} dot className="shrink-0">
                 {status.label}
               </Badge>

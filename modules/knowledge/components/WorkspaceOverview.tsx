@@ -29,7 +29,7 @@ export function WorkspaceOverview() {
 
   if (loadingWorkspace || (workspace && overview.isPending))
     return (
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 p-4 md:grid-cols-2">
         <SkeletonCard />
         <SkeletonCard />
       </div>
@@ -38,28 +38,36 @@ export function WorkspaceOverview() {
   const projects = overview.data?.projects ?? [];
   if (!projects.length)
     return (
-      <EmptyState
-        illustration="no-projects"
-        title="No research yet"
-        description="Create a project, add a study and a first interview. Signals and next steps show up here as your research grows."
-        action={
-          <Link
-            href={ROUTES.projects}
-            className="inline-flex h-9 items-center rounded-control bg-accent px-4 type-label text-on-accent focus-ring"
-          >
-            Go to projects
-          </Link>
-        }
-      />
+      <div className="flex flex-1 items-center justify-center">
+        <EmptyState
+          illustration="no-projects"
+          title="No research yet"
+          description="Create a project, add a study and a first interview. Signals and next steps show up here as your research grows."
+          action={
+            <Link
+              href={ROUTES.projects}
+              className="inline-flex h-9 items-center rounded-control bg-accent px-4 type-label text-on-accent focus-ring"
+            >
+              Go to projects
+            </Link>
+          }
+        />
+      </div>
     );
 
   const totals = overviewTotals(projects);
   const steps = nextSteps(projects);
   const signals = overview.data?.signals ?? [];
 
+  const sectionTitle =
+    'flex h-10 items-center gap-2 border-b border-border px-4 text-[13px] font-medium text-fg';
+
   return (
-    <div className="flex flex-col gap-6">
-      <dl aria-label="Totals" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+    <div className="flex flex-col">
+      <dl
+        aria-label="Totals"
+        className="grid grid-cols-2 border-b border-border sm:grid-cols-3 lg:grid-cols-6"
+      >
         {(
           [
             ['Projects', totals.projects],
@@ -70,42 +78,49 @@ export function WorkspaceOverview() {
             ['Open cards', totals.cards],
           ] as const
         ).map(([label, value]) => (
-          <div key={label} className="rounded-card border border-border bg-surface px-4 py-3">
-            <dt className="type-caption text-fg-secondary">{label}</dt>
-            <dd className="type-heading-md text-fg tabular-nums">{value}</dd>
+          <div
+            key={label}
+            className="flex flex-col gap-0.5 border-r border-b border-border px-4 py-3 last:border-r-0 lg:border-b-0"
+          >
+            <dt className="text-xs text-fg-secondary">{label}</dt>
+            <dd className="font-mono text-lg text-fg tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <section
-          aria-label="Research signals"
-          className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4"
-        >
-          <h2 className="flex items-center gap-2 type-heading-sm text-fg">
-            <Sparkles size={16} className="text-accent-text" aria-hidden="true" />
+      <div className="grid border-b border-border lg:grid-cols-2">
+        <section aria-label="Research signals" className="border-border lg:border-r">
+          <h2 className={sectionTitle}>
+            <Sparkles size={14} className="text-accent-text" aria-hidden="true" />
             Research signals
+            <span className="font-mono text-xs font-normal text-fg-secondary">
+              {signals.length}
+            </span>
           </h2>
           {signals.length === 0 ? (
-            <p className="type-body-sm text-fg-secondary">
+            <p className="px-4 py-4 text-[13px] text-fg-secondary">
               No open cards. Use Find patterns and Find gaps on a project’s Themes tab.
             </p>
           ) : (
-            <ul className="flex flex-col gap-2">
+            <ul role="list">
               {signals.map((s) => (
-                <li key={s.id} aria-label={`${KIND[s.kind].label}: ${s.topic}`}>
+                <li
+                  key={s.id}
+                  aria-label={`${KIND[s.kind].label}: ${s.topic}`}
+                  className="border-b border-border last:border-b-0"
+                >
                   <Link
                     href={ROUTES.project(s.projectId, 'themes')}
-                    className="flex flex-col gap-1 rounded-control border border-border px-3 py-2 hover:border-border-strong focus-ring"
+                    className="flex flex-col gap-1 px-4 py-2.5 transition-colors hover:bg-layer-hover focus-ring-inset"
                   >
-                    <span className="flex flex-wrap items-center gap-2">
+                    <span className="flex min-w-0 items-center gap-2">
                       <Badge tone={KIND[s.kind].tone}>{KIND[s.kind].label}</Badge>
-                      <span className="type-caption text-fg-muted">{s.projectName}</span>
+                      <span className="truncate text-[13px] text-fg">“{s.topic}”</span>
+                      <span className="ml-auto shrink-0 text-xs text-fg-secondary">
+                        {s.projectName}
+                      </span>
                     </span>
-                    <span className="type-body-sm text-fg">“{s.topic}”</span>
-                    <span className="type-caption text-fg-secondary line-clamp-2">
-                      {s.rationale}
-                    </span>
+                    <span className="line-clamp-1 text-xs text-fg-secondary">{s.rationale}</span>
                   </Link>
                 </li>
               ))}
@@ -113,25 +128,26 @@ export function WorkspaceOverview() {
           )}
         </section>
 
-        <section
-          aria-label="Suggested next steps"
-          className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4"
-        >
-          <h2 className="type-heading-sm text-fg">Suggested next steps</h2>
+        <section aria-label="Suggested next steps" className="max-lg:border-t max-lg:border-border">
+          <h2 className={sectionTitle}>Suggested next steps</h2>
           {steps.length === 0 ? (
-            <p className="type-body-sm text-fg-secondary">
+            <p className="px-4 py-4 text-[13px] text-fg-secondary">
               Nothing waiting. Add another interview when you have one.
             </p>
           ) : (
-            <ul className="flex flex-col gap-1">
+            <ul role="list">
               {steps.map((s) => (
-                <li key={s.id}>
+                <li key={s.id} className="border-b border-border last:border-b-0">
                   <Link
                     href={s.href}
-                    className="flex items-center justify-between gap-3 rounded-control px-3 py-2 type-body-sm text-fg hover:bg-layer-hover focus-ring"
+                    className="flex h-10 items-center justify-between gap-3 px-4 text-[13px] text-fg transition-colors hover:bg-layer-hover focus-ring-inset"
                   >
                     {s.text}
-                    <ArrowRight size={14} className="shrink-0 text-fg-muted" aria-hidden="true" />
+                    <ArrowRight
+                      size={14}
+                      className="shrink-0 text-fg-secondary"
+                      aria-hidden="true"
+                    />
                   </Link>
                 </li>
               ))}
@@ -140,20 +156,24 @@ export function WorkspaceOverview() {
         </section>
       </div>
 
-      <section aria-label="Projects" className="rounded-card border border-border bg-surface">
-        <h2 className="flex items-center gap-2 border-b border-border px-4 py-3 type-heading-sm text-fg">
-          <FolderKanban size={16} aria-hidden="true" />
+      <section aria-label="Projects">
+        <h2 className={sectionTitle}>
+          <FolderKanban size={14} aria-hidden="true" className="text-fg-secondary" />
           Projects
         </h2>
         <div className="overflow-x-auto">
-          <table className="w-full type-body-sm">
+          <table className="w-full text-[13px]">
             <thead>
-              <tr className="text-left type-caption text-fg-secondary">
-                <th scope="col" className="px-4 py-2 font-normal">
+              <tr className="h-8 text-left text-xs text-fg-secondary">
+                <th scope="col" className="px-4 font-normal">
                   Project
                 </th>
                 {['Sources', 'Quotes', 'Themes', 'Insights', 'Open cards'].map((h) => (
-                  <th key={h} scope="col" className="px-4 py-2 text-right font-normal">
+                  <th
+                    key={h}
+                    scope="col"
+                    className="w-24 whitespace-nowrap px-4 text-right font-normal"
+                  >
                     {h}
                   </th>
                 ))}
@@ -161,11 +181,14 @@ export function WorkspaceOverview() {
             </thead>
             <tbody>
               {projects.map((p) => (
-                <tr key={p.projectId} className="border-t border-border">
-                  <th scope="row" className="px-4 py-2 text-left font-normal">
+                <tr
+                  key={p.projectId}
+                  className="h-10 border-t border-border transition-colors hover:bg-layer-hover"
+                >
+                  <th scope="row" className="px-4 text-left font-medium">
                     <Link
                       href={ROUTES.project(p.projectId)}
-                      className="rounded-xs text-fg hover:underline focus-ring"
+                      className="rounded-xs text-fg focus-ring hover:underline"
                     >
                       {p.projectName}
                     </Link>
@@ -177,7 +200,10 @@ export function WorkspaceOverview() {
                     p.insights,
                     p.openPatterns + p.openGaps + p.openContradictions,
                   ].map((v, k) => (
-                    <td key={k} className="px-4 py-2 text-right tabular-nums text-fg-secondary">
+                    <td
+                      key={k}
+                      className="px-4 text-right font-mono text-xs tabular-nums text-fg-secondary"
+                    >
                       {v}
                     </td>
                   ))}

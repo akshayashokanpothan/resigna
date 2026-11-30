@@ -17,8 +17,6 @@ import { useProjects } from '@/modules/projects';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { NetworkError } from '@/shared/components/ErrorPage';
-import { Field } from '@/shared/components/Field';
-import { Input } from '@/shared/components/Input';
 import { Skeleton } from '@/shared/components/Skeleton';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
@@ -60,13 +58,10 @@ function ResultGroup({
   if (count === 0) return null;
   const id = `results-${title.toLowerCase()}`;
   return (
-    <section
-      aria-labelledby={id}
-      className="overflow-hidden rounded-card border border-border bg-surface"
-    >
+    <section aria-labelledby={id}>
       <h2
         id={id}
-        className="flex items-center gap-2 border-b border-border px-4 py-2.5 type-label text-fg-secondary"
+        className="flex h-8 items-center gap-2 border-b border-border bg-canvas/40 px-4 text-xs font-medium text-fg-secondary"
       >
         {title}
         <span className="font-mono text-xs">{count}</span>
@@ -95,24 +90,29 @@ function ResultRow({
   wrapTitle?: boolean;
 }) {
   return (
-    <li className="border-b border-border last:border-b-0">
+    <li className="border-b border-border">
       <Link
         href={href}
         className={cn(
-          'flex items-start gap-3 px-4 py-3 transition-colors duration-fast ease-standard',
+          'flex items-start gap-3 px-4 py-2.5 transition-colors duration-fast ease-standard',
           'hover:bg-layer-hover focus-ring-inset',
         )}
       >
-        <Icon size={16} className="mt-0.5 shrink-0 text-fg-secondary" aria-hidden="true" />
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span
-            className={cn('text-sm font-medium text-fg', wrapTitle ? 'line-clamp-3' : 'truncate')}
-          >
-            <Highlight text={title} term={term} />
+        <Icon size={15} className="mt-0.5 shrink-0 text-fg-secondary" aria-hidden="true" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex min-w-0 items-baseline gap-3">
+            <span
+              className={cn(
+                'text-[13px] font-medium text-fg',
+                wrapTitle ? 'line-clamp-3' : 'truncate',
+              )}
+            >
+              <Highlight text={title} term={term} />
+            </span>
+            {meta && <span className="ml-auto shrink-0 text-xs text-fg-secondary">{meta}</span>}
           </span>
-          {meta && <span className="type-caption text-fg-secondary">{meta}</span>}
           {snippet && (
-            <span className="line-clamp-2 type-body-sm text-fg-secondary">
+            <span className="line-clamp-1 text-[13px] text-fg-secondary">
               <Highlight text={snippet} term={term} />
             </span>
           )}
@@ -163,20 +163,31 @@ export function ResearchSearch() {
   const isError = results.isError || knowledge.isError;
 
   return (
-    <div className="flex flex-col gap-6">
-      <form role="search" onSubmit={(e) => e.preventDefault()}>
-        <Field id="research-search" label="Search research" hideLabel>
-          <Input
-            type="search"
-            size="lg"
-            leadingIcon={Search}
-            autoFocus
-            autoComplete="off"
-            placeholder="Search insights, themes, quotes and sources"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-          />
-        </Field>
+    <div className="flex flex-1 flex-col">
+      <form
+        role="search"
+        onSubmit={(e) => e.preventDefault()}
+        className="flex h-12 items-center gap-2.5 border-b border-border px-4"
+      >
+        <Search size={16} className="shrink-0 text-fg-secondary" aria-hidden="true" />
+        <label htmlFor="research-search" className="sr-only">
+          Search research
+        </label>
+        <input
+          id="research-search"
+          type="search"
+          autoFocus
+          autoComplete="off"
+          placeholder="Search insights, themes, quotes and sources"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          className="h-full min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-muted"
+        />
+        {!tooShort && !isLoading && !isError && (
+          <span className="shrink-0 font-mono text-xs text-fg-secondary">
+            {total} {total === 1 ? 'result' : 'results'}
+          </span>
+        )}
       </form>
 
       <div aria-live="polite" className="sr-only">
@@ -184,7 +195,7 @@ export function ResearchSearch() {
       </div>
 
       {tooShort ? (
-        <div className="rounded-card border border-border bg-surface">
+        <div className="flex flex-1 items-center justify-center">
           <EmptyState
             illustration="search-empty"
             title="Find anything you've collected"
@@ -192,10 +203,11 @@ export function ResearchSearch() {
           />
         </div>
       ) : isLoading ? (
-        <div className="flex flex-col gap-3" role="status">
+        <div className="flex flex-col gap-2 p-4" role="status">
           <span className="sr-only">Searching</span>
-          <Skeleton className="h-16 w-full rounded-card" />
-          <Skeleton className="h-16 w-full rounded-card" />
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-9 w-full" />
         </div>
       ) : isError ? (
         <NetworkError
@@ -205,7 +217,7 @@ export function ResearchSearch() {
           }}
         />
       ) : total === 0 ? (
-        <div className="rounded-card border border-border bg-surface">
+        <div className="flex flex-1 items-center justify-center">
           <EmptyState
             illustration="no-results"
             title={`No results for “${term}”`}

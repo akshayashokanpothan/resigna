@@ -1,25 +1,35 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { ChevronRight, FileText, FlaskConical, Lightbulb, Users } from 'lucide-react';
 import { useSidebarStore } from '@/stores/sidebar.store';
 import { partitionProjectsByStatus, usePrefetchProject, useProjects } from '@/modules/projects';
+import type { Project } from '@/modules/projects';
 import { usePrefetchProjectResearch } from '@/modules/research';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { cn } from '@/shared/utils/cn';
 import { ROUTES } from '@/shared/constants/routes';
+import { SidebarSection } from './SidebarSection';
 
+const PROJECT_VIEWS = [
+  { tab: 'studies', label: 'Studies', icon: FlaskConical },
+  { tab: 'sources', label: 'Sources', icon: FileText },
+  { tab: 'participants', label: 'Participants', icon: Users },
+  { tab: 'insights', label: 'Insights', icon: Lightbulb },
+] as const;
+
+const rowClass = cn(
+  'flex h-7 w-full items-center gap-2 rounded-sm px-2 text-[13px] focus-ring',
+  'transition-colors duration-fast ease-standard',
+);
+
+/** "Your projects": recent projects that expand to their views, like Linear's teams. */
 export function SidebarRecentProjects() {
   const { isCollapsed } = useSidebarStore();
   const { workspace } = useFirstWorkspace();
   const { data: projects } = useProjects(workspace?.id);
-  const pathname = usePathname();
-  const prefetchProject = usePrefetchProject();
-  const prefetchResearch = usePrefetchProjectResearch();
-  const prefetch = (projectId: string) => {
-    prefetchProject(projectId);
-    prefetchResearch(projectId);
-  };
 
   const recentProjects = partitionProjectsByStatus(projects ?? []).active.slice(0, 5);
 
@@ -28,42 +38,95 @@ export function SidebarRecentProjects() {
   }
 
   return (
-    <nav className="mt-5" aria-labelledby="recent-projects-heading">
-      <h3 id="recent-projects-heading" className="px-2.5 pb-1 type-overline text-fg-secondary">
-        Recent projects
-      </h3>
-      <ul className="flex flex-col gap-0.5" role="list">
-        {recentProjects.map((project) => {
-          const href = ROUTES.project(project.id);
-          const isActive = pathname === href || pathname.startsWith(`${href}/`);
+    <SidebarSection title="Your projects">
+      <nav aria-label="Your projects">
+        <ul className="flex flex-col gap-px" role="list">
+          {recentProjects.map((project, i) => (
+            <ProjectItem key={project.id} project={project} defaultOpen={i === 0} />
+          ))}
+        </ul>
+      </nav>
+    </SidebarSection>
+  );
+}
 
-          return (
-            <li key={project.id}>
-              <Link
-                href={href}
-                onPointerEnter={() => prefetch(project.id)}
-                onFocus={() => prefetch(project.id)}
-                className={cn(
-                  'flex h-8 items-center gap-2.5 rounded-control px-2.5 text-sm focus-ring',
-                  'transition-colors duration-fast ease-standard',
-                  isActive
-                    ? 'bg-layer-selected font-medium text-fg'
-                    : 'text-fg-secondary hover:bg-layer-hover hover:text-fg',
-                )}
-              >
-                <span
-                  aria-hidden="true"
+function ProjectItem({ project, defaultOpen }: { project: Project; defaultOpen: boolean }) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const prefetchProject = usePrefetchProject();
+  const prefetchResearch = usePrefetchProjectResearch();
+  const href = ROUTES.project(project.id);
+  const inProject = pathname === href || pathname.startsWith(`${href}/`);
+  const [open, setOpen] = useState(defaultOpen || inProject);
+  const prefetch = () => {
+    prefetchProject(project.id);
+    prefetchResearch(project.id);
+  };
+  const currentTab = pathname === href ? (searchParams.get('tab') ?? 'overview') : null;
+
+  return (
+    <li>
+      <div className="group flex items-center">
+        <Link
+          href={href}
+          onPointerEnter={prefetch}
+          onFocus={prefetch}
+          aria-current={currentTab === 'overview' ? 'page' : undefined}
+          className={cn(
+            rowClass,
+            'min-w-0 flex-1',
+            currentTab === 'overview'
+              ? 'bg-layer-selected font-medium text-fg'
+              : 'text-fg-secondary hover:bg-layer-hover hover:text-fg',
+          )}
+        >
+          <span
+            aria-hidden="true"
+            className="flex size-4 shrink-0 items-center justify-center rounded-xs bg-accent-subtle font-mono text-[9px] font-semibold uppercase text-accent-text"
+          >
+            {project.name.slice(0, 1)}
+          </span>
+          <span className="truncate">{project.name}</span>
+        </Link>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={`${open ? 'Hide' : 'Show'} ${project.name} views`}
+          onClick={() => setOpen((o) => !o)}
+          className="flex size-6 shrink-0 items-center justify-center rounded-xs text-fg-secondary focus-ring hover:bg-layer-hover hover:text-fg"
+        >
+          <ChevronRight
+            size={12}
+            aria-hidden="true"
+            className={cn('transition-transform duration-fast', open && 'rotate-90')}
+          />
+        </button>
+      </div>
+      {open && (
+        <ul role="list" className="flex flex-col gap-px py-px pl-4">
+          {PROJECT_VIEWS.map((view) => {
+            const active = currentTab === view.tab;
+            return (
+              <li key={view.tab}>
+                <Link
+                  href={ROUTES.project(project.id, view.tab)}
+                  onPointerEnter={prefetch}
+                  aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'size-1.5 shrink-0 rounded-full',
-                    isActive ? 'bg-accent' : 'bg-border-strong',
+                    rowClass,
+                    active
+                      ? 'bg-layer-selected font-medium text-fg'
+                      : 'text-fg-secondary hover:bg-layer-hover hover:text-fg',
                   )}
-                />
-                <span className="truncate">{project.name}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+                >
+                  <view.icon size={14} aria-hidden="true" className="shrink-0" />
+                  {view.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </li>
   );
 }
