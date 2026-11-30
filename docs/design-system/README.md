@@ -152,6 +152,12 @@ un-animated state is the mark itself, which is what reduced-motion users see.
 - Use a context-specific label ("Finding the signal…", "Reading the text…"), not rotating phrases.
 - Page and list loading stays a skeleton shaped like the content.
 
+**App splash** (`AppSplash.tsx`, in the (auth) and (shell) layouts): on a full page load or
+browser reload, a server-rendered overlay covers the page from first paint. The first load in
+a browser session plays the name story (~5 s, tap to skip); later reloads show Signal trace
+only until the app is ready (at least 0.45 s). In-app navigation never shows it, and automated
+browsers (`navigator.webdriver`) skip it so tests are unaffected.
+
 **Signal trace** (`SignalTrace.tsx`), the monochrome loader for reloads, pending buttons and
 app loading: the mark sits faint while one bright stroke travels the R (up the stem, over the
 bowl, down the leg) and each dot flares as it passes. Single colour (`currentColor`), 1.5 s
