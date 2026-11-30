@@ -147,12 +147,12 @@ geometry (`LOGO_NODES`, `LOGO_EDGES` from `Logo.tsx`) and never alters it: the r
 un-animated state is the mark itself, which is what reduced-motion users see.
 
 - `story` for research work: AI synthesis, analysis, imports, document processing.
-- `short` for general loading (app start-up, `app/loading.tsx`) and the inline size.
+- `short` for general loading and the inline size.
 - Long waits: the story plays once, then a pulse travels the mark every 2.8 s. It never restarts.
 - Use a context-specific label ("Finding the signal…", "Reading the text…"), not rotating phrases.
 - Page and list loading stays a skeleton shaped like the content.
 
-**Name story** (`NameStory.tsx`), for start-up moments: RESEARCH, SIGNAL and DESIGN hang from
+**Name story** (`NameStory.tsx`), the start-up screen (`app/loading.tsx`): RESEARCH, SIGNAL and DESIGN hang from
 one guide line. SIGN, the signal hidden in both Signal and Design, lights up; RE drops from
 Research, Design's SIGN rises into Signal's, the rest dissolves, and RESIGNA resolves into the
 lockup, whose mark then plays the short signal loader. Reduced motion shows only the lockup.
