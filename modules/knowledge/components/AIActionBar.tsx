@@ -12,6 +12,7 @@ interface AIActionBarProps {
   projectId: string;
   sourceId: string;
   /** Called after a run finishes, so the review list can come into view. */
+  /** Called when a run starts, so its steps and results can come into view. */
   onRan?: (kind: SuggestionKind) => void;
 }
 
@@ -43,7 +44,10 @@ export function AIActionBar({ projectId, sourceId, onRan }: AIActionBarProps) {
       disabled={!canRun}
       isLoading={busy === kind}
       loadingText="Reading…"
-      onClick={() => run.mutate(kind, { onSuccess: () => onRan?.(kind) })}
+      onClick={() => {
+        onRan?.(kind);
+        run.mutate(kind);
+      }}
     >
       {label}
     </Button>

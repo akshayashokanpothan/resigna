@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/shared/constants/query-keys';
 import { toast } from '@/shared/utils/toast';
+import { runAIStream } from '@/modules/ai/hooks/use-ai-run';
 import { knowledgeService } from '../services/knowledge.service';
 import type { Theme } from '../types/knowledge.types';
 
@@ -15,6 +16,9 @@ export function useThemes(projectId: string) {
   });
 }
 
+/** Where the Themes board's AI run shows its steps. */
+export const themesRunKey = (projectId: string) => `themes:${projectId}`;
+
 export interface ThemeRunResult {
   created: number;
   skipped: number;
@@ -26,24 +30,14 @@ export interface ThemeRunResult {
 export function useSuggestThemes(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (): Promise<ThemeRunResult> => {
-      const res = await fetch(`/api/ai/projects/${projectId}/themes`, { method: 'POST' });
-      const body = (await res.json().catch(() => ({}))) as {
-        result?: ThemeRunResult;
-        error?: string;
-      };
-      if (!res.ok || !body.result) throw new Error(body.error ?? 'Could not suggest themes.');
-      return body.result;
-    },
-    onSuccess: (r) => {
-      void queryClient.invalidateQueries({ queryKey: keys.project(projectId) });
-      toast.success(
-        r.created === 0
-          ? 'No new themes this time'
-          : `${r.created} theme${r.created === 1 ? '' : 's'} suggested to review`,
-      );
-    },
-    onError: (error) => toast.error(error.message),
+    mutationFn: () =>
+      runAIStream<ThemeRunResult>({
+        key: themesRunKey(projectId),
+        title: 'Suggesting themes',
+        url: `/api/ai/projects/${projectId}/themes`,
+      }),
+    // The steps panel shows the outcome, including any failure.
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: keys.project(projectId) }),
   });
 }
 

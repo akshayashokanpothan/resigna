@@ -55,6 +55,11 @@ test.describe('AI suggestions', () => {
     await expect(bar.getByText(/Resigna Basic/)).toBeVisible();
     await bar.getByRole('button', { name: 'Find evidence' }).click();
     const panel = page.getByTestId('ai-suggestions');
+    // Each run shows its steps in the side panel, then what waits for review.
+    const progress = page.getByRole('region', { name: 'AI progress' });
+    await expect(progress).toContainText('Checking what AI may read');
+    await expect(progress).toContainText('Checking each quote against the source');
+    await expect(progress).toContainText('waiting in Suggestions', { timeout: 15_000 });
 
     // Evidence suggestions cite the exact words, without the speaker label.
     const suggested = panel.getByRole('region', { name: 'Suggested evidence' });

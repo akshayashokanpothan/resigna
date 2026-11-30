@@ -1,0 +1,137 @@
+'use client';
+
+import { create } from 'zustand';
+
+/**
+ * Live progress of AI runs, shown as steps while the server works (Phase 4b).
+ * Runs are keyed by what they run on ("source:<id>", "themes:<projectId>"),
+ * so the button that starts a run and the panel that shows it stay in step.
+ */
+
+export interface AIRunStep {
+  id: string;
+  label: string;
+  state: 'running' | 'done' | 'failed';
+  detail?: string;
+}
+
+export interface AIRun {
+  /** Unique per run, so a new run restarts anything tied to the last one. */
+  id: string;
+  title: string;
+  status: 'running' | 'done' | 'failed';
+  steps: AIRunStep[];
+  error?: string;
+}
+
+interface AIRunStore {
+  runs: Record<string, AIRun | undefined>;
+  set: (key: string, run: AIRun | undefined) => void;
+}
+
+export const useAIRunStore = create<AIRunStore>((set) => ({
+  runs: {},
+  set: (key, run) => set((s) => ({ runs: { ...s.runs, [key]: run } })),
+}));
+
+export function useAIRun(key: string): AIRun | undefined {
+  return useAIRunStore((s) => s.runs[key]);
+}
+
+export class AIRunFailed extends Error {
+  constructor(
+    message: string,
+    readonly code: string | null,
+  ) {
+    super(message);
+  }
+}
+
+/** Shortest time a step stays on screen, so a fast engine still reads as steps. */
+const STEP_PACE_MS = 450;
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * POSTs to an AI route that streams newline-delimited JSON (see
+ * modules/ai/server/stream.ts), records each step under `key` and resolves
+ * with the result. Steps are the server's real steps; a step that finished
+ * faster than STEP_PACE_MS is shown for that long so people can follow.
+ */
+export async function runAIStream<T>(args: {
+  key: string;
+  title: string;
+  url: string;
+  body?: unknown;
+}): Promise<T> {
+  const store = useAIRunStore.getState();
+  let run: AIRun = { id: crypto.randomUUID(), title: args.title, status: 'running', steps: [] };
+  const update = (next: AIRun) => {
+    run = next;
+    useAIRunStore.getState().set(args.key, run);
+  };
+  store.set(args.key, run);
+
+  const fail = (message: string, code: string | null): never => {
+    update({
+      ...run,
+      status: 'failed',
+      error: message,
+      steps: run.steps.map((s) => (s.state === 'running' ? { ...s, state: 'failed' } : s)),
+    });
+    throw new AIRunFailed(message, code);
+  };
+
+  const res = await fetch(args.url, {
+    method: 'POST',
+    headers: args.body ? { 'content-type': 'application/json' } : undefined,
+    body: args.body ? JSON.stringify(args.body) : undefined,
+  }).catch(() => null);
+  if (!res) return fail('Could not reach Resigna. Check your connection and try again.', null);
+  if (!res.ok || !res.body) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+    return fail(body.error ?? 'The AI run could not start.', body.code ?? null);
+  }
+
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  let lastShown = 0;
+  let result: T | undefined;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (value) buffer += value;
+    const lines = buffer.split('\n');
+    buffer = done ? '' : (lines.pop() ?? '');
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      const event = JSON.parse(line) as
+        | ({ type: 'step' } & Omit<AIRunStep, 'state'> & { state: 'running' | 'done' })
+        | { type: 'result'; result: T }
+        | { type: 'error'; error: string; code: string | null };
+      if (event.type === 'step') {
+        const since = Date.now() - lastShown;
+        if (since < STEP_PACE_MS) await wait(STEP_PACE_MS - since);
+        lastShown = Date.now();
+        const step: AIRunStep = {
+          id: event.id,
+          label: event.label,
+          state: event.state,
+          ...(event.detail ? { detail: event.detail } : {}),
+        };
+        const at = run.steps.findIndex((s) => s.id === step.id);
+        update({
+          ...run,
+          steps: at === -1 ? [...run.steps, step] : run.steps.map((s, i) => (i === at ? step : s)),
+        });
+      } else if (event.type === 'error') {
+        return fail(event.error, event.code);
+      } else {
+        result = event.result;
+      }
+    }
+    if (done) break;
+  }
+  if (result === undefined) return fail('The AI run stopped before it finished. Try again.', null);
+  update({ ...run, status: 'done' });
+  return result;
+}
