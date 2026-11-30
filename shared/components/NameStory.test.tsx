@@ -17,7 +17,7 @@ describe('NameStory', () => {
     const { container } = render(<NameStory />);
     expect(container.querySelector('[data-resolved="true"]')).toBeNull();
     act(() => {
-      vi.advanceTimersByTime(2400);
+      vi.advanceTimersByTime(3150);
     });
     const lockup = container.querySelector('[data-resolved="true"]')!;
     expect(lockup).toHaveTextContent('Resigna');

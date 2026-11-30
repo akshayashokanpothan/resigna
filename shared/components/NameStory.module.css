@@ -1,13 +1,15 @@
 /*
  * "Research, Signal & Design → Resigna": the name story, for start-up moments.
  *
- *   RE│SEARCH        Fragments: the three words appear on a shared guide line.
- *     │SIGNAL        Signal: SIGN lights up in both Signal and Design.
- *   DE│SIGN          Merge: RE drops down, Design's SIGN rises into Signal's.
- *                    The rest dissolves, leaving RESIGNA, which resolves into the lockup.
+ *   RE│SEARCH     0.0 s  Fragments: letters drift in from scattered, blurred pieces.
+ *     │SIGNAL     1.1 s  Signal: a scan line passes; SIGN lights up in Signal and Design,
+ *   DE│SIGN              and threads of light connect them.
+ *                 1.8 s  Merge: RE drops, Design's SIGN rises into Signal's, the rest dissolves.
+ *                 2.5 s  Clarity: a glint runs across RESIGNA, which blooms into the lockup,
+ *                        and a ring pulses out as the mark draws itself.
  *
- * Rows share a line height, so every move is a whole number of rows: no measuring.
- * The resting state of the lockup is visible; reduced motion shows only the lockup.
+ * Rows share a line height, so every vertical move is a whole number of rows.
+ * Reduced motion shows only the lockup.
  */
 
 .root {
@@ -15,45 +17,90 @@
   --ink: var(--resigna-text-primary);
   --dim: var(--resigna-text-secondary);
   --signal: var(--resigna-accent-light);
+  --accent: var(--resigna-accent);
+  --glow: rgb(110 92 246 / 0.55);
   --ease: var(--ease-standard);
+  --ease-in: var(--ease-entrance);
+  position: relative;
   display: grid;
   place-items: center;
+  isolation: isolate;
 }
 
 .standard {
   font-size: 18px;
+  min-height: 7em;
+  min-width: 14em;
 }
 
 .large {
   font-size: 30px;
+  min-height: 8em;
+  min-width: 16em;
 }
 
 .layer {
   grid-area: 1 / 1;
 }
 
-/* ── The words ─────────────────────────────────────────────────────────────── */
+/* ── Stage: a faint research grid and a breathing indigo glow ─────────────── */
+
+.ambient {
+  position: absolute;
+  inset: -30% -20%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+        closest-side,
+        rgb(110 92 246 / 0.3),
+        rgb(110 92 246 / 0.08) 55%,
+        transparent 100%
+      )
+      center / 85% 85% no-repeat,
+    radial-gradient(rgb(245 247 250 / 0.09) 1px, transparent 1.4px) 0 0 / 22px 22px;
+  mask-image: radial-gradient(closest-side, #000 35%, transparent 100%);
+  animation:
+    ambient-in 1200ms var(--ease) both,
+    breathe 4200ms var(--ease) 1200ms infinite;
+}
+
+@keyframes ambient-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+/* ── 1 · Fragments become words ────────────────────────────────────────────── */
+
+.wordsOut {
+  animation: words-out 420ms var(--ease) 3050ms both;
+}
 
 .words {
+  position: relative;
   display: grid;
   grid-template-columns: auto auto;
   line-height: var(--row);
   font-weight: 500;
   letter-spacing: 0.14em;
   color: var(--ink);
-  animation:
-    center 900ms var(--ease) 1300ms both,
-    words-out 360ms var(--ease) 2300ms both;
-}
-
-/* While the words merge, the whole group glides so RESIGNA lands centred. */
-@keyframes center {
-  from {
-    transform: none;
-  }
-  to {
-    transform: translateX(var(--shift, 0px));
-  }
+  animation: center 900ms var(--ease) 1900ms both;
 }
 
 .left {
@@ -64,79 +111,139 @@
   text-align: left;
 }
 
-.word {
-  display: contents;
-}
-
 .part {
   display: inline-block;
   white-space: pre;
 }
 
-/* Each row fades in, a beat apart. */
-.row1 {
-  animation: appear 420ms var(--ease) 0ms both;
-}
-.row2 {
-  animation: appear 420ms var(--ease) 140ms both;
-}
-.row3 {
-  animation: appear 420ms var(--ease) 280ms both;
+.letter {
+  position: relative;
+  display: inline-block;
+  animation: fragment 760ms var(--ease-in) both;
+  animation-delay: calc(var(--li) * 28ms + 120ms);
 }
 
-@keyframes appear {
-  from {
+@keyframes fragment {
+  0% {
     opacity: 0;
-    transform: translateY(0.2em);
+    filter: blur(6px);
+    transform: translate(var(--fx), var(--fy)) rotate(var(--fr)) scale(0.7);
   }
-  to {
+  60% {
     opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
     transform: none;
   }
 }
 
-/* Letters that aren't part of the name dim, then dissolve. */
-.drop {
-  animation: drop 1500ms var(--ease) 700ms both;
+/* ── 2 · Signal: a scan passes; SIGN lights up; threads connect ────────────── */
+
+.scan {
+  position: absolute;
+  left: -0.8em;
+  right: -0.8em;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--signal) 30%,
+    var(--signal) 70%,
+    transparent
+  );
+  box-shadow: 0 0 12px 2px var(--glow);
+  opacity: 0;
+  pointer-events: none;
+  animation: scan 700ms var(--ease) 1050ms both;
 }
 
-@keyframes drop {
+@keyframes scan {
   0% {
-    opacity: 1;
-    color: var(--ink);
+    opacity: 0;
+    top: 0;
   }
-  30% {
-    opacity: 0.5;
-    color: var(--dim);
+  15%,
+  80% {
+    opacity: 0.9;
   }
-  60%,
   100% {
     opacity: 0;
-    color: var(--dim);
+    top: 100%;
   }
 }
 
-/* SIGN, the signal hidden in Signal and in Design, lights up. */
 .sign {
-  animation: sign 1600ms var(--ease) 700ms both;
+  animation: sign 2300ms var(--ease) 1250ms both;
 }
 
 @keyframes sign {
   0% {
     color: var(--ink);
+    text-shadow: none;
   }
-  25%,
-  60% {
+  14%,
+  45% {
     color: var(--signal);
+    text-shadow:
+      0 0 0.35em var(--glow),
+      0 0 1em rgb(110 92 246 / 0.3);
   }
+  /* the merged SIGN flashes as Design's copy lands in it */
+  34% {
+    color: #fff;
+    text-shadow:
+      0 0 0.5em var(--glow),
+      0 0 1.4em rgb(110 92 246 / 0.5);
+  }
+  75%,
   100% {
     color: var(--ink);
+    text-shadow: none;
   }
 }
 
+/* Threads of light from Design's SIGN up to Signal's. */
+.rise .letter::before {
+  content: '';
+  position: absolute;
+  left: calc(50% - 0.07em - 0.75px);
+  top: -0.24em;
+  width: 1.5px;
+  height: 0.48em;
+  border-radius: 1px;
+  background: var(--signal);
+  box-shadow: 0 0 6px var(--glow);
+  transform-origin: bottom;
+  animation: thread 900ms var(--ease) both;
+  animation-delay: calc(1300ms + (var(--li) - 16) * 60ms);
+}
+
+@keyframes thread {
+  0% {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(1);
+  }
+}
+
+/* ── 3 · Merge ─────────────────────────────────────────────────────────────── */
+
 /* Design's SIGN rises into Signal's and becomes one with it. */
 .rise {
-  animation: rise 1600ms var(--ease) 700ms both;
+  animation: rise 1500ms var(--ease) 1250ms both;
 }
 
 @keyframes rise {
@@ -145,8 +252,9 @@
     transform: none;
     opacity: 1;
   }
-  25% {
+  18% {
     color: var(--signal);
+    text-shadow: 0 0 0.35em var(--glow);
     transform: none;
     opacity: 1;
   }
@@ -158,43 +266,110 @@
   70%,
   100% {
     color: var(--signal);
-    transform: translateY(calc(-1 * var(--row)));
+    transform: translateY(calc(-1 * var(--row))) scale(1.15);
     opacity: 0;
+    filter: blur(3px);
   }
 }
 
 /* RE drops from Research to meet SIGNA. */
 .fall {
-  animation: fall 1600ms var(--ease) 700ms both;
+  animation: fall 1300ms var(--ease) 1500ms both;
 }
 
 @keyframes fall {
   0%,
-  30% {
+  25% {
     transform: none;
   }
-  65%,
+  70%,
   100% {
     transform: translateY(var(--row));
   }
 }
 
-@keyframes words-out {
-  from {
+/* Letters that aren't part of the name dim, then dissolve like dust. */
+.drop {
+  animation: drop 1400ms var(--ease) 1100ms both;
+}
+
+@keyframes drop {
+  0% {
     opacity: 1;
+    color: var(--ink);
+    filter: blur(0);
+    transform: none;
   }
-  to {
+  30% {
+    opacity: 0.45;
+    color: var(--dim);
+    filter: blur(0);
+    transform: none;
+  }
+  75%,
+  100% {
     opacity: 0;
+    color: var(--dim);
+    filter: blur(5px);
+    transform: translateY(-0.25em) scale(1.08);
   }
 }
 
-/* ── The lockup ────────────────────────────────────────────────────────────── */
+/* While the words merge, the group glides so RESIGNA lands centred. */
+@keyframes center {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateX(var(--shift, 0px));
+  }
+}
+
+/* ── 4 · Clarity: a glint runs across RESIGNA, then it blooms into the lockup ── */
+
+.glint {
+  animation:
+    fragment 760ms var(--ease-in) both,
+    glint 520ms var(--ease) both;
+  animation-delay: calc(var(--li) * 28ms + 120ms), calc(2550ms + var(--k) * 55ms);
+}
+
+@keyframes glint {
+  0%,
+  100% {
+    text-shadow: none;
+  }
+  40% {
+    color: var(--signal);
+    text-shadow:
+      0 0 0.45em var(--glow),
+      0 0 1.3em rgb(110 92 246 / 0.45);
+  }
+}
+
+@keyframes words-out {
+  0% {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    filter: blur(8px);
+    transform: scale(1.12);
+  }
+}
 
 .lockup {
   display: flex;
   align-items: center;
   gap: 0.45em;
-  animation: lockup-in 420ms var(--ease) 2450ms both;
+  animation: lockup-in 640ms var(--ease-in) 3150ms both;
+}
+
+.symbol {
+  display: inline-flex;
+  filter: drop-shadow(0 0 0.35em rgb(110 92 246 / 0.45));
 }
 
 .wordmark {
@@ -208,16 +383,47 @@
 @keyframes lockup-in {
   from {
     opacity: 0;
-    transform: scale(0.98);
+    filter: blur(6px);
+    transform: scale(0.94);
   }
   to {
     opacity: 1;
+    filter: blur(0);
     transform: none;
   }
 }
 
+/* A single ring pulses out from the lockup as it lands. */
+.ring {
+  width: 4em;
+  height: 4em;
+  border-radius: 50%;
+  border: 1px solid var(--signal);
+  box-shadow:
+    0 0 24px var(--glow),
+    inset 0 0 24px rgb(110 92 246 / 0.25);
+  opacity: 0;
+  pointer-events: none;
+  animation: ring 1300ms var(--ease) 3150ms both;
+}
+
+@keyframes ring {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  20% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.6);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .words {
+  .wordsOut,
+  .ring {
     display: none;
   }
   .root *,

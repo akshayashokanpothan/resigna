@@ -152,10 +152,12 @@ un-animated state is the mark itself, which is what reduced-motion users see.
 - Use a context-specific label ("Finding the signal…", "Reading the text…"), not rotating phrases.
 - Page and list loading stays a skeleton shaped like the content.
 
-**Name story** (`NameStory.tsx`), the start-up screen (`app/loading.tsx`): RESEARCH, SIGNAL and DESIGN hang from
-one guide line. SIGN, the signal hidden in both Signal and Design, lights up; RE drops from
-Research, Design's SIGN rises into Signal's, the rest dissolves, and RESIGNA resolves into the
-lockup, whose mark then plays the short signal loader. Reduced motion shows only the lockup.
+**Name story** (`NameStory.tsx`), the start-up screen (`app/loading.tsx`), about 3.8 s:
+letters drift in as scattered fragments and settle into RESEARCH, SIGNAL and DESIGN on one guide
+line; a scan line passes and SIGN, the signal hidden in both Signal and Design, lights up with
+threads of light between them; RE drops, Design's SIGN rises into Signal's and the rest dissolves;
+a glint runs across RESIGNA, which blooms into the lockup as a ring pulses out and the mark
+plays the short signal loader. Reduced motion shows only the lockup.
 
 ## Navigation
 
