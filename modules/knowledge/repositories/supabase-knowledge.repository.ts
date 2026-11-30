@@ -18,6 +18,7 @@ import type {
   Theme,
   PatternQuote,
   ProjectOverview,
+  KnowledgeSearchResults,
   RelatedItem,
   WorkspaceSignal,
   ResearchSignal,
@@ -1025,6 +1026,51 @@ export class SupabaseKnowledgeRepository {
   }
 
   /** Themes and insights elsewhere in the workspace that share words with this one. */
+  /** Themes, insights and quotes across a workspace that contain the term (Phase 5d). */
+  async search(workspaceId: string, term: string): Promise<KnowledgeSearchResults> {
+    const { data, error } = await this.supabase.rpc('search_knowledge', {
+      p_workspace_id: workspaceId,
+      p_term: term,
+    });
+    if (error) fail(ErrorCode.SEARCH_FAILED, error);
+    const results: KnowledgeSearchResults = { themes: [], insights: [], quotes: [] };
+    for (const r of (data ?? []) as Row[]) {
+      const id = r.id as string;
+      const projectId = r.project_id as string;
+      if (r.kind === 'theme') {
+        results.themes.push({
+          kind: 'theme',
+          id,
+          projectId,
+          name: r.title as string,
+          description: (r.snippet as string | null) ?? null,
+          observationCount: Number(r.detail ?? 0),
+        });
+      } else if (r.kind === 'insight') {
+        results.insights.push({
+          kind: 'insight',
+          id,
+          projectId,
+          statement: r.title as string,
+          description: (r.snippet as string | null) ?? null,
+          confidence: (r.detail as 'low' | 'medium' | 'high' | null) ?? null,
+          status: r.status === 'accepted' ? 'accepted' : 'draft',
+        });
+      } else if (r.kind === 'quote') {
+        results.quotes.push({
+          kind: 'quote',
+          id,
+          projectId,
+          sourceId: r.source_id as string,
+          text: r.title as string,
+          sourceTitle: r.snippet as string,
+          speaker: (r.detail as string | null) ?? null,
+        });
+      }
+    }
+    return results;
+  }
+
   async listRelated(kind: 'theme' | 'insight', id: string): Promise<RelatedItem[]> {
     const { data, error } = await this.supabase.rpc('related_knowledge', {
       p_kind: kind,

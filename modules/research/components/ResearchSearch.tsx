@@ -3,7 +3,16 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { FileText, FlaskConical, FolderKanban, Search } from 'lucide-react';
+import {
+  FileText,
+  FlaskConical,
+  FolderKanban,
+  Layers,
+  Lightbulb,
+  Quote,
+  Search,
+} from 'lucide-react';
+import { useKnowledgeSearch } from '@/modules/knowledge';
 import { useProjects } from '@/modules/projects';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { EmptyState } from '@/shared/components/EmptyState';
@@ -20,6 +29,8 @@ import {
   splitByMatch,
 } from '../domain/research.domain';
 import { useResearchSearch } from '../hooks/use-research';
+
+const CONFIDENCE_LABELS = { low: 'Low', medium: 'Medium', high: 'High' } as const;
 
 function Highlight({ text, term }: { text: string; term: string }) {
   return (
@@ -72,6 +83,7 @@ function ResultRow({
   meta,
   snippet,
   term,
+  wrapTitle = false,
 }: {
   href: string;
   icon: typeof FileText;
@@ -79,6 +91,8 @@ function ResultRow({
   meta?: string;
   snippet?: string | null;
   term: string;
+  /** Show long titles (quotes, insight statements) over a few lines instead of cutting them. */
+  wrapTitle?: boolean;
 }) {
   return (
     <li className="border-b border-border last:border-b-0">
@@ -91,7 +105,9 @@ function ResultRow({
       >
         <Icon size={16} className="mt-0.5 shrink-0 text-fg-secondary" aria-hidden="true" />
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-sm font-medium text-fg">
+          <span
+            className={cn('text-sm font-medium text-fg', wrapTitle ? 'line-clamp-3' : 'truncate')}
+          >
             <Highlight text={title} term={term} />
           </span>
           {meta && <span className="type-caption text-fg-secondary">{meta}</span>}
@@ -106,7 +122,10 @@ function ResultRow({
   );
 }
 
-/** Basic search across the workspace's projects, studies and sources. */
+/**
+ * Search across the workspace: insights, themes and quotes first (what was learned),
+ * then sources, studies and projects (where it came from).
+ */
 export function ResearchSearch() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -131,12 +150,17 @@ export function ResearchSearch() {
   const { workspace } = useFirstWorkspace();
   const { data: projects } = useProjects(workspace?.id);
   const results = useResearchSearch(workspace?.id, term);
+  const knowledge = useKnowledgeSearch(workspace?.id, term);
   const projectName = (id: string) => projects?.find((p) => p.id === id)?.name ?? 'Project';
 
   const tooShort = term.length < SEARCH_MIN_LENGTH;
-  const total = results.data
-    ? results.data.projects.length + results.data.studies.length + results.data.sources.length
-    : 0;
+  const k = knowledge.data;
+  const total =
+    (results.data
+      ? results.data.projects.length + results.data.studies.length + results.data.sources.length
+      : 0) + (k ? k.insights.length + k.themes.length + k.quotes.length : 0);
+  const isLoading = results.isLoading || knowledge.isLoading;
+  const isError = results.isError || knowledge.isError;
 
   return (
     <div className="flex flex-col gap-6">
@@ -148,7 +172,7 @@ export function ResearchSearch() {
             leadingIcon={Search}
             autoFocus
             autoComplete="off"
-            placeholder="Search projects, studies and source text"
+            placeholder="Search insights, themes, quotes and sources"
             value={input}
             onChange={(e) => setInput(e.target.value)}
           />
@@ -156,7 +180,7 @@ export function ResearchSearch() {
       </form>
 
       <div aria-live="polite" className="sr-only">
-        {!tooShort && results.data ? `${total} results for ${term}` : ''}
+        {!tooShort && results.data && k ? `${total} results for ${term}` : ''}
       </div>
 
       {tooShort ? (
@@ -164,17 +188,22 @@ export function ResearchSearch() {
           <EmptyState
             illustration="search-empty"
             title="Find anything you've collected"
-            description="Search project names, study titles and goals, and the full text of every transcript and note."
+            description="Search insights, themes and quotes, project names, study titles and goals, and the full text of every transcript and note."
           />
         </div>
-      ) : results.isLoading ? (
+      ) : isLoading ? (
         <div className="flex flex-col gap-3" role="status">
           <span className="sr-only">Searching</span>
           <Skeleton className="h-16 w-full rounded-card" />
           <Skeleton className="h-16 w-full rounded-card" />
         </div>
-      ) : results.isError ? (
-        <NetworkError onRetry={() => results.refetch()} />
+      ) : isError ? (
+        <NetworkError
+          onRetry={() => {
+            if (results.isError) results.refetch();
+            if (knowledge.isError) knowledge.refetch();
+          }}
+        />
       ) : total === 0 ? (
         <div className="rounded-card border border-border bg-surface">
           <EmptyState
@@ -184,8 +213,56 @@ export function ResearchSearch() {
           />
         </div>
       ) : (
-        results.data && (
+        results.data &&
+        k && (
           <>
+            <ResultGroup title="Insights" count={k.insights.length}>
+              {k.insights.map((i) => (
+                <ResultRow
+                  key={i.id}
+                  href={`${ROUTES.project(i.projectId, 'insights')}#insight-${i.id}`}
+                  icon={Lightbulb}
+                  title={i.statement}
+                  meta={[
+                    i.status === 'draft' ? 'Draft insight' : 'Insight',
+                    i.confidence ? `${CONFIDENCE_LABELS[i.confidence]} confidence` : null,
+                    projectName(i.projectId),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  snippet={i.description}
+                  term={term}
+                />
+              ))}
+            </ResultGroup>
+            <ResultGroup title="Themes" count={k.themes.length}>
+              {k.themes.map((t) => (
+                <ResultRow
+                  key={t.id}
+                  href={`${ROUTES.project(t.projectId, 'themes')}#theme-${t.id}`}
+                  icon={Layers}
+                  title={t.name}
+                  meta={`${t.observationCount} ${t.observationCount === 1 ? 'observation' : 'observations'} · ${projectName(t.projectId)}`}
+                  snippet={t.description}
+                  term={term}
+                />
+              ))}
+            </ResultGroup>
+            <ResultGroup title="Quotes" count={k.quotes.length}>
+              {k.quotes.map((q) => (
+                <ResultRow
+                  key={q.id}
+                  href={ROUTES.source(q.projectId, q.sourceId, q.id)}
+                  icon={Quote}
+                  title={`“${q.text}”`}
+                  meta={[q.speaker, q.sourceTitle, projectName(q.projectId)]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  term={term}
+                  wrapTitle
+                />
+              ))}
+            </ResultGroup>
             <ResultGroup title="Sources" count={results.data.sources.length}>
               {results.data.sources.map((s) => (
                 <ResultRow

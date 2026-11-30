@@ -275,6 +275,47 @@ export interface RelatedItem {
   score: number;
 }
 
+/**
+ * One knowledge search hit on the Research page (Phase 5d): an accepted theme,
+ * an accepted or draft insight, or an accepted quote (never from a participant
+ * who withdrew consent).
+ */
+export type KnowledgeSearchHit =
+  | {
+      kind: 'theme';
+      id: string;
+      projectId: string;
+      name: string;
+      description: string | null;
+      observationCount: number;
+    }
+  | {
+      kind: 'insight';
+      id: string;
+      projectId: string;
+      statement: string;
+      description: string | null;
+      confidence: 'low' | 'medium' | 'high' | null;
+      status: 'accepted' | 'draft';
+    }
+  | {
+      kind: 'quote';
+      id: string;
+      projectId: string;
+      sourceId: string;
+      /** The quote, cut to the part around the match when it is long. */
+      text: string;
+      sourceTitle: string;
+      /** Participant label, else the speaker name, if known. */
+      speaker: string | null;
+    };
+
+export interface KnowledgeSearchResults {
+  themes: Extract<KnowledgeSearchHit, { kind: 'theme' }>[];
+  insights: Extract<KnowledgeSearchHit, { kind: 'insight' }>[];
+  quotes: Extract<KnowledgeSearchHit, { kind: 'quote' }>[];
+}
+
 /** One active project on the Overview page: what's there and what's waiting (Phase 5c). */
 export interface ProjectOverview {
   projectId: string;
