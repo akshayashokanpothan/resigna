@@ -37,7 +37,7 @@ returns integer
 language sql
 immutable
 set search_path = ''
-as $$ select 60 $$;
+as $$ select 120 $$;
 
 -- The workspace of a project the caller belongs to; raises otherwise.
 create or replace function transcription_workspace(p_project_id uuid)

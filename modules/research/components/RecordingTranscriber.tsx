@@ -192,7 +192,7 @@ export function RecordingTranscriber({
             ))}
           </ol>
           {state.error && <p className="type-body-sm text-danger-text">{state.error}</p>}
-          {state.status === 'failed' && file && (
+          {state.status === 'failed' && state.canRetry && file && (
             <div>
               <Button type="button" variant="secondary" size="sm" onClick={onStart}>
                 Try again

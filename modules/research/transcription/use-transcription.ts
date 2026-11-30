@@ -38,6 +38,8 @@ export interface TranscriptionState {
   transcript: string | null;
   words: number;
   error: string | null;
+  /** False when trying again can't help, e.g. no free minutes left. */
+  canRetry: boolean;
 }
 
 const STEPS: TranscriptionStep[] = [
@@ -53,6 +55,7 @@ const IDLE: TranscriptionState = {
   transcript: null,
   words: 0,
   error: null,
+  canRetry: true,
 };
 
 const mb = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`;
@@ -88,11 +91,12 @@ export function useTranscription(projectId: string) {
       steps: s.steps.map((x) => (x.id === id ? { ...x, ...patch } : x)),
     }));
 
-  const fail = (message: string) =>
+  const fail = (message: string, canRetry = true) =>
     setState((s) => ({
       ...s,
       status: 'failed',
       error: message,
+      canRetry,
       steps: s.steps.map((x) => (x.state === 'running' ? { ...x, state: 'failed' } : x)),
     }));
 
@@ -122,7 +126,7 @@ export function useTranscription(projectId: string) {
         const over = overLimitMessage(allowance, decoded.seconds);
         if (over) {
           step('read', { state: 'failed', detail: `${formatDuration(decoded.seconds)} of audio.` });
-          fail(over);
+          fail(over, false);
           return;
         }
       } catch {
@@ -175,6 +179,7 @@ export function useTranscription(projectId: string) {
               void queryClient.invalidateQueries({ queryKey: allowanceKey });
               fail(
                 'Your workspace ran out of free transcription minutes while this recording was being transcribed. The paid plan has no limit.',
+                false,
               );
             } else {
               fail(

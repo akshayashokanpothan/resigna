@@ -10,7 +10,7 @@ import {
 const free = (used: number): TranscriptionAllowance => ({
   plan: 'free',
   usedMinutes: used,
-  limitMinutes: 60,
+  limitMinutes: 120,
 });
 const now = new Date('2026-11-30T10:00:00Z');
 
@@ -28,15 +28,15 @@ describe('transcription allowance', () => {
   });
 
   it('lets a recording through when it fits, including landing exactly on the limit', () => {
-    expect(overLimitMessage(free(42), 18 * 60, now)).toBeNull();
+    expect(overLimitMessage(free(102), 18 * 60, now)).toBeNull();
     expect(overLimitMessage(free(0), 1032, now)).toBeNull();
   });
 
   it('explains a recording that would go over', () => {
-    expect(overLimitMessage(free(50), 1032, now)).toBe(
-      'This recording is 18 minutes, and your workspace has 10 minutes of its 60 free minutes left this month. The free minutes reset on 1 December. The paid plan has no limit.',
+    expect(overLimitMessage(free(110), 1032, now)).toBe(
+      'This recording is 18 minutes, and your workspace has 10 minutes of its 120 free minutes left this month. The free minutes reset on 1 December. The paid plan has no limit.',
     );
-    expect(overLimitMessage(free(60), 30, now)).toMatch(/^Your workspace has used its 60 free/);
+    expect(overLimitMessage(free(120), 30, now)).toMatch(/^Your workspace has used its 120 free/);
   });
 
   it('never limits the paid plan', () => {
@@ -46,8 +46,8 @@ describe('transcription allowance', () => {
   });
 
   it('summarises minutes left', () => {
-    expect(allowanceSummary(free(18), now)).toBe(
-      'Free plan: 42 of 60 transcription minutes left this month. Resets on 1 December.',
+    expect(allowanceSummary(free(78), now)).toBe(
+      'Free plan: 42 of 120 transcription minutes left this month. Resets on 1 December.',
     );
   });
 });

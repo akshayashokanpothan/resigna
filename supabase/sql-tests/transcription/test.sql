@@ -12,13 +12,13 @@ insert into projects (id, workspace_id, name) select :P1, w.id, 'Invoicing' from
 
 do $$ declare a record; begin
   select * into a from transcription_allowance('11111111-0000-0000-0000-000000000001');
-  if a.plan <> 'free' or a.used_minutes <> 0 or a.limit_minutes <> 60 then
+  if a.plan <> 'free' or a.used_minutes <> 0 or a.limit_minutes <> 120 then
     raise exception 'fresh allowance wrong: %', a; end if;
   -- 17 min 12 s counts as 18 minutes.
   select * into a from record_transcription('11111111-0000-0000-0000-000000000001', 1032);
   if a.used_minutes <> 18 then raise exception 'rounding wrong: %', a; end if;
-  select * into a from record_transcription('11111111-0000-0000-0000-000000000001', 40 * 60);
-  if a.used_minutes <> 58 then raise exception 'sum wrong: %', a; end if;
+  select * into a from record_transcription('11111111-0000-0000-0000-000000000001', 100 * 60);
+  if a.used_minutes <> 118 then raise exception 'sum wrong: %', a; end if;
 end $$;
 select 'ok: free plan counts whole minutes';
 
@@ -30,7 +30,7 @@ exception when sqlstate 'P0001' then
 end $$;
 do $$ declare a record; begin
   select * into a from record_transcription('11111111-0000-0000-0000-000000000001', 90);
-  if a.used_minutes <> 60 then raise exception 'exactly at the limit should pass: %', a; end if;
+  if a.used_minutes <> 120 then raise exception 'exactly at the limit should pass: %', a; end if;
 end $$;
 select 'ok: free plan refuses a recording that goes over, allows up to the limit';
 
@@ -52,7 +52,7 @@ insert into workspace_plans (workspace_id, plan) select workspace_id, 'paid' fro
 set role authenticated;
 do $$ declare a record; begin
   select * into a from record_transcription('11111111-0000-0000-0000-000000000001', 120 * 60);
-  if a.plan <> 'paid' or a.limit_minutes is not null or a.used_minutes <> 180 then
+  if a.plan <> 'paid' or a.limit_minutes is not null or a.used_minutes <> 240 then
     raise exception 'paid plan wrong: %', a; end if;
 end $$;
 select 'ok: paid plan has no limit';
