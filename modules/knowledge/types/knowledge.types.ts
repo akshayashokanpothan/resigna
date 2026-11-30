@@ -251,3 +251,21 @@ export interface ResearchSignal {
   supports: PatternQuote[];
   contradicts: PatternQuote[];
 }
+
+/**
+ * A theme or insight elsewhere in the workspace that talks about the same
+ * things (Phase 5a). Found by shared words for now; embeddings can replace
+ * the matching later without changing this shape.
+ */
+export interface RelatedItem {
+  kind: 'theme' | 'insight';
+  id: string;
+  projectId: string;
+  projectName: string;
+  studyId: string | null;
+  studyTitle: string | null;
+  label: string;
+  /** The words both share, as written in this item. */
+  sharedWords: string[];
+  score: number;
+}

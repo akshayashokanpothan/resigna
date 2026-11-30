@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Layers,
   MoreHorizontal,
+  Network,
   Pencil,
   Plus,
   Sparkles,
@@ -37,6 +38,7 @@ import { OBSERVATION_KIND_LABELS } from '../domain/knowledge.domain';
 import { useObservations } from '../hooks/use-knowledge';
 import { themesRunKey, useSuggestThemes, useThemeActions, useThemes } from '../hooks/use-themes';
 import type { Observation, Theme, ThemeMember } from '../types/knowledge.types';
+import { RelatedDialog } from './RelatedKnowledge';
 
 interface ThemeBoardProps {
   projectId: string;
@@ -86,6 +88,7 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
 
   const [naming, setNaming] = useState<{ theme?: Theme } | null>(null);
   const [deleting, setDeleting] = useState<Theme | null>(null);
+  const [relatedTo, setRelatedTo] = useState<Theme | null>(null);
   const [dropTarget, setDropTarget] = useState<ColumnId | undefined>(undefined);
   const [view, setView] = useState<'board' | 'list'>('board');
 
@@ -355,6 +358,7 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
             return (
               <section
                 key={t.id}
+                id={`theme-${t.id}`}
                 aria-label={`Theme: ${t.name}`}
                 className={cn(
                   'flex w-72 shrink-0 flex-col rounded-card border bg-surface',
@@ -388,6 +392,16 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
                             icon: Pencil,
                             onSelect: () => setNaming({ theme: t }),
                           },
+                          ...(isSuggestion
+                            ? []
+                            : [
+                                {
+                                  id: 'related',
+                                  label: 'Related elsewhere',
+                                  icon: Network,
+                                  onSelect: () => setRelatedTo(t),
+                                },
+                              ]),
                           {
                             id: 'delete',
                             label: 'Delete theme',
@@ -447,6 +461,14 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
         </div>
       )}
 
+      <RelatedDialog
+        open={!!relatedTo}
+        onClose={() => setRelatedTo(null)}
+        kind="theme"
+        id={relatedTo?.id ?? ''}
+        name={relatedTo?.name ?? ''}
+        projectId={projectId}
+      />
       <ThemeNameDialog
         open={!!naming}
         theme={naming?.theme}

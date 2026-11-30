@@ -9,8 +9,10 @@ export const ROUTES = {
   signup: '/signup',
   landing: '/landing',
   projects: '/projects',
-  project: (id: string, tab?: 'studies' | 'sources' | 'participants' | 'observations') =>
-    tab ? `/projects/${id}?tab=${tab}` : `/projects/${id}`,
+  project: (
+    id: string,
+    tab?: 'studies' | 'sources' | 'participants' | 'observations' | 'themes' | 'insights',
+  ) => (tab ? `/projects/${id}?tab=${tab}` : `/projects/${id}`),
   study: (projectId: string, studyId: string) => `/projects/${projectId}/studies/${studyId}`,
   source: (projectId: string, sourceId: string, evidenceId?: string) =>
     `/projects/${projectId}/sources/${sourceId}${evidenceId ? `?evidence=${evidenceId}` : ''}`,
