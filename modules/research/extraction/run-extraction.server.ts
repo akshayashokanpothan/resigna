@@ -222,7 +222,7 @@ export async function runExtractSourceJob(
       await check(supabase.from('source_segments').insert(rows), 'save segments');
     }
 
-    const speakers = summarizeSpeakers(normalized.segments);
+    const speakers = summarizeSpeakers(normalized.segments, normalized.text);
     if (speakers.length > 0) {
       const participants = await check(
         supabase.from('participants').select('id, label').eq('project_id', projectId),

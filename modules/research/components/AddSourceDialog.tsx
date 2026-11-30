@@ -28,11 +28,13 @@ import { useCreateSource } from '../hooks/use-research';
 import { PASTED_TEXT_MAX, sourceMetadataSchema } from '../schemas/research.schema';
 import type { Participant, Study } from '../types/research.types';
 import { SourceMetadataFields } from './SourceMetadataFields';
+import { RecordingTranscriber } from './RecordingTranscriber';
+import { useTranscription, useTranscriptionAllowance } from '../transcription/use-transcription';
 
 const addSourceSchema = sourceMetadataSchema
   .extend({
     studyId: z.string().min(1, 'Choose the study this source belongs to'),
-    mode: z.enum(['paste', 'file']),
+    mode: z.enum(['paste', 'file', 'record']),
     contentText: z.string().optional(),
   })
   .superRefine((v, ctx) => {
@@ -68,6 +70,7 @@ interface AddSourceDialogProps {
 const MODES = [
   { id: 'paste', label: 'Paste text' },
   { id: 'file', label: 'Upload a file' },
+  { id: 'record', label: 'Transcribe a recording' },
 ];
 
 export function AddSourceDialog({
@@ -84,6 +87,9 @@ export function AddSourceDialog({
   const [fileError, setFileError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [recording, setRecording] = useState<File | null>(null);
+  const [recordingError, setRecordingError] = useState<string | null>(null);
+  const transcription = useTranscription(projectId);
 
   const initial = (): AddSourceValues => ({
     mode: 'paste',
@@ -116,12 +122,16 @@ export function AddSourceDialog({
 
   const close = () => {
     setFile(null);
+    setRecording(null);
+    setRecordingError(null);
+    transcription.reset();
     setFileError(null);
     setIsDragging(false);
     onClose();
   };
 
   const mode = useWatch({ control, name: 'mode' });
+  const allowance = useTranscriptionAllowance(projectId, open && mode === 'record');
   const pasted = useWatch({ control, name: 'contentText' }) ?? '';
 
   const chooseFile = (chosen: File | undefined) => {
@@ -134,7 +144,8 @@ export function AddSourceDialog({
     }
     setFile(chosen);
     setFileError(null);
-    if (!getValues('title').trim()) setValue('title', titleFromFilename(chosen.name));
+    if (!getValues('title').trim())
+      setValue('title', titleFromFilename(chosen.name), { shouldValidate: true });
     setValue('sourceType', guessSourceType(chosen.name));
   };
 
@@ -145,6 +156,12 @@ export function AddSourceDialog({
     }
     if (values.mode === 'file' && !file) {
       setFileError('Choose a file to upload');
+      return;
+    }
+    if (values.mode === 'record' && !transcription.state.transcript) {
+      setRecordingError(
+        recording ? 'Transcribe the recording first' : 'Choose a recording to transcribe',
+      );
       return;
     }
     const metadata = {
@@ -164,6 +181,16 @@ export function AddSourceDialog({
           inputMethod: 'paste',
           contentText: values.contentText ?? '',
         });
+      } else if (values.mode === 'record' && recording && transcription.state.transcript) {
+        // Only the transcript is saved; the recording stays on this device.
+        const transcript = transcription.state.transcript;
+        const name = `${recording.name.replace(/\.[^.]+$/, '') || 'recording'}.vtt`;
+        await create.mutateAsync({
+          ...metadata,
+          inputMethod: 'file',
+          file: new File([transcript], name, { type: 'text/vtt' }),
+          contentText: transcript,
+        });
       } else if (file) {
         const contentText = isTextFile(file.name) ? await file.text() : null;
         await create.mutateAsync({ ...metadata, inputMethod: 'file', file, contentText });
@@ -180,9 +207,21 @@ export function AddSourceDialog({
       onClose={close}
       size="lg"
       title="Add source"
-      description="Bring in an interview transcript, notes or a document. The original is kept exactly as you add it."
+      description="Bring in an interview transcript, notes, a document or a recording. The original is kept exactly as you add it."
     >
-      <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+      <form
+        onSubmit={(e) => {
+          // A recording needs its transcript; say so alongside any other missing field.
+          if (getValues('mode') === 'record' && !transcription.state.transcript) {
+            setRecordingError(
+              recording ? 'Transcribe the recording first' : 'Choose a recording to transcribe',
+            );
+          }
+          return onSubmit(e);
+        }}
+        className="flex flex-col gap-4"
+        noValidate
+      >
         {!studyId && (
           <Field id="source-study" label="Study" error={errors.studyId?.message}>
             <Select {...register('studyId')}>
@@ -225,6 +264,25 @@ export function AddSourceDialog({
                   />
                 </Field>
               </div>
+            ) : selected === 'record' ? (
+              <RecordingTranscriber
+                file={recording}
+                onFile={(f) => {
+                  setRecording(f);
+                  setRecordingError(null);
+                  transcription.reset();
+                  if (f && !getValues('title').trim())
+                    setValue('title', titleFromFilename(f.name), { shouldValidate: true });
+                }}
+                state={transcription.state}
+                onStart={() => {
+                  if (!recording) return;
+                  setRecordingError(null);
+                  void transcription.start(recording);
+                }}
+                error={recordingError}
+                allowance={allowance.data ?? null}
+              />
             ) : (
               <div className="flex flex-col gap-2 pt-4">
                 <label
@@ -256,6 +314,9 @@ export function AddSourceDialog({
                   </span>
                   <span className="type-caption text-fg-secondary">
                     .txt, .md, .vtt, .srt, .csv, .pdf or .docx, up to 25 MB
+                  </span>
+                  <span className="type-caption text-fg-muted">
+                    Zoom, Google Meet, Teams and Otter transcripts keep their speakers and times
                   </span>
                   <input
                     ref={fileInputRef}
@@ -310,7 +371,8 @@ export function AddSourceDialog({
           <Button
             type="submit"
             isLoading={create.isPending}
-            loadingText={mode === 'file' ? 'Uploading…' : 'Saving…'}
+            disabled={mode === 'record' && transcription.state.status === 'running'}
+            loadingText={mode === 'paste' ? 'Saving…' : 'Uploading…'}
           >
             Add source
           </Button>

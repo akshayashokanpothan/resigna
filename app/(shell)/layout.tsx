@@ -2,6 +2,7 @@
 
 import { Sidebar, Topbar, CommandPalette } from '@/modules/shell';
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary';
+import { AppSplash } from '@/shared/components/AppSplash';
 
 export default function ShellLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -20,6 +21,9 @@ export default function ShellLayout({ children }: { children: React.ReactNode })
 
       {/* Global command palette — renders above everything */}
       <CommandPalette />
+
+      {/* Full-page splash on a hard load or reload (not on in-app navigation) */}
+      <AppSplash />
     </div>
   );
 }

@@ -1,0 +1,47 @@
+/*
+ * Full-page splash on a hard load or browser reload. Server-rendered, so it covers the page
+ * from first paint; it fades out once the app has hydrated.
+ *
+ *   html[data-splash="full"]  — first load this browser session: the name story.
+ *   html[data-splash="short"] — later reloads: the monochrome Signal trace, briefly.
+ *   html[data-splash="off"]   — automated browsers (tests): no splash.
+ * With no attribute (script blocked) the short version shows.
+ */
+
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  background: var(--color-canvas);
+  color: var(--color-fg-secondary);
+  cursor: progress;
+  transition: opacity 320ms var(--ease-exit);
+}
+
+.leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.full,
+.short {
+  grid-area: 1 / 1;
+}
+
+.full {
+  display: none;
+}
+
+:global(html[data-splash='full']) .full {
+  display: block;
+}
+
+:global(html[data-splash='full']) .short {
+  display: none;
+}
+
+:global(html[data-splash='off']) .splash {
+  display: none;
+}

@@ -1,8 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, Circle, Loader2, Sparkles, X } from 'lucide-react';
+import { Check, Circle, X } from 'lucide-react';
 import { IconButton } from '@/shared/components/IconButton';
+import { SignalLoader } from '@/shared/components/SignalLoader';
+import { SignalTrace } from '@/shared/components/SignalTrace';
 import { cn } from '@/shared/utils/cn';
 import { useAIRun, useAIRunStore } from '../hooks/use-ai-run';
 
@@ -40,7 +42,8 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
       )}
     >
       <header className="flex items-center gap-2">
-        <Sparkles size={16} className="shrink-0 text-accent-text" aria-hidden="true" />
+        {/* Fragments → signal while the run works; the resolved mark once it stops. */}
+        <SignalLoader size="inline" decorative animated={running} />
         <h3 className="min-w-0 flex-1 type-label text-fg">
           {run.title}{' '}
           <span className="ml-1 font-normal text-fg-secondary">
@@ -73,7 +76,7 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
               {s.state === 'done' ? (
                 <Check size={12} />
               ) : s.state === 'running' ? (
-                <Loader2 size={12} className="animate-spin" />
+                <SignalTrace size="inherit" decorative className="size-3" />
               ) : (
                 <X size={12} />
               )}

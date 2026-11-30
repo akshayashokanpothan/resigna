@@ -33,7 +33,7 @@ import { cn } from '@/shared/utils/cn';
 import { OBSERVATION_KIND_LABELS } from '../domain/knowledge.domain';
 import { useObservations } from '../hooks/use-knowledge';
 import { themesRunKey, useSuggestThemes, useThemeActions, useThemes } from '../hooks/use-themes';
-import type { Observation, Theme } from '../types/knowledge.types';
+import type { Observation, Theme, ThemeMember } from '../types/knowledge.types';
 
 interface ThemeBoardProps {
   projectId: string;
@@ -98,6 +98,9 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
   const unsorted = (observations.data ?? []).filter((o) => !grouped.has(o.id));
   const suggested = themeList.filter((t) => t.validationStatus === 'suggested');
   const accepted = themeList.filter((t) => t.validationStatus === 'accepted');
+  // Once the board has themes, the AI sorts new observations into them before suggesting new ones.
+  const sorting = accepted.length > 0;
+  const minUnsorted = sorting ? 1 : 2;
   const total = participantLabels.size;
 
   const aiOn = status.data?.aiEnabled ?? false;
@@ -120,20 +123,34 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
           ? 'AI suggestions'
           : !aiOn
             ? 'AI is off. Turn it on in Settings to get theme suggestions.'
-            : `${engine.name}${status.data?.plan === 'free' ? ' (free)' : ''} groups unsorted observations that share tags or words.`}
+            : `${engine.name}${status.data?.plan === 'free' ? ' (free)' : ''} ${
+                sorting
+                  ? 'sorts new observations into your themes, or suggests new ones.'
+                  : 'groups unsorted observations that share tags or words.'
+              }`}
       </span>
       {!readOnly && (
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
             leadingIcon={Sparkles}
-            disabled={!aiOn || atCap || suggest.isPending || unsorted.length < 2}
-            title={unsorted.length < 2 ? 'Needs at least two unsorted observations' : undefined}
+            disabled={!aiOn || atCap || suggest.isPending || unsorted.length < minUnsorted}
+            title={
+              unsorted.length >= minUnsorted
+                ? undefined
+                : sorting
+                  ? 'All observations are in a theme'
+                  : 'Needs at least two unsorted observations'
+            }
             isLoading={suggest.isPending}
-            loadingText="Grouping…"
-            onClick={() => suggest.mutate()}
+            loadingText={sorting ? 'Sorting…' : 'Grouping…'}
+            onClick={() => suggest.mutate({ sorting })}
           >
-            Suggest themes
+            {sorting
+              ? unsorted.length > 0
+                ? `Sort new observations (${unsorted.length})`
+                : 'All observations are in a theme'
+              : 'Suggest themes'}
           </Button>
           <Button size="sm" variant="secondary" leadingIcon={Plus} onClick={() => setNaming({})}>
             New theme
@@ -186,7 +203,7 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
           },
         };
 
-  const renderCards = (list: Observation[], column: ColumnId) => (
+  const renderCards = (list: Observation[], column: ColumnId, theme?: Theme) => (
     <ul role="list" className="flex flex-col gap-2 p-2">
       {list.map((o) => (
         <ThemeCard
@@ -196,6 +213,17 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
           column={column}
           participantLabels={participantLabels}
           readOnly={readOnly}
+          suggestion={
+            theme?.validationStatus === 'accepted'
+              ? theme.members.find(
+                  (m) => m.observationId === o.id && m.validationStatus === 'suggested',
+                )
+              : undefined
+          }
+          reviewing={actions.reviewMember.isPending}
+          onReview={(accept) =>
+            theme && actions.reviewMember.mutate({ themeId: theme.id, observationId: o.id, accept })
+          }
           moveItems={[
             ...accepted
               .concat(suggested)
@@ -255,6 +283,10 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
         {[...suggested, ...accepted].map((t) => {
           const members = membersOf(t);
           const isSuggestion = t.validationStatus === 'suggested';
+          // Observations AI suggested into an accepted theme count once someone adds them.
+          const pendingIds = new Set(
+            t.members.filter((m) => m.validationStatus === 'suggested').map((m) => m.observationId),
+          );
           return (
             <section
               key={t.id}
@@ -270,7 +302,15 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
                 <div className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <h3 className="type-label text-fg">{t.name}</h3>
-                    <p className="type-caption text-fg-secondary">{countLine(members, total)}</p>
+                    <p className="type-caption text-fg-secondary">
+                      {countLine(
+                        isSuggestion ? members : members.filter((o) => !pendingIds.has(o.id)),
+                        total,
+                      )}
+                      {!isSuggestion && pendingIds.size > 0 && (
+                        <span className="text-accent-text"> · {pendingIds.size} suggested</span>
+                      )}
+                    </p>
                   </div>
                   {!readOnly && (
                     <Menu
@@ -335,7 +375,7 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
                   </div>
                 )}
               </header>
-              {renderCards(members, t.id)}
+              {renderCards(members, t.id, t)}
             </section>
           );
         })}
@@ -374,6 +414,9 @@ function ThemeCard({
   participantLabels,
   readOnly,
   moveItems,
+  suggestion,
+  reviewing,
+  onReview,
 }: {
   projectId: string;
   observation: Observation;
@@ -381,6 +424,10 @@ function ThemeCard({
   participantLabels: Map<string, string>;
   readOnly?: boolean;
   moveItems: MenuItem[];
+  /** Set when AI suggested this observation for an accepted theme and nobody has reviewed it. */
+  suggestion?: ThemeMember;
+  reviewing?: boolean;
+  onReview?: (accept: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const people = [...participantsOf([o])]
@@ -395,10 +442,21 @@ function ThemeCard({
         e.dataTransfer.effectAllowed = 'move';
       }}
       className={cn(
-        'flex flex-col gap-1.5 rounded-control border border-border bg-surface-raised px-3 py-2 shadow-raised',
+        'flex flex-col gap-1.5 rounded-control border bg-surface-raised px-3 py-2 shadow-raised',
+        suggestion ? 'border-dashed border-accent-border' : 'border-border',
         !readOnly && 'cursor-grab active:cursor-grabbing',
       )}
     >
+      {suggestion && (
+        <div className="flex flex-col gap-1.5" data-testid="theme-member-suggestion">
+          <span>
+            <Badge tone="accent">AI suggestion</Badge>
+          </span>
+          {suggestion.aiRationale && (
+            <p className="type-caption text-fg-secondary">{suggestion.aiRationale}</p>
+          )}
+        </div>
+      )}
       <div className="flex items-start gap-1">
         <p className="min-w-0 flex-1 type-body-sm text-fg">{o.content}</p>
         {!readOnly && moveItems.length > 0 && (
@@ -458,6 +516,22 @@ function ThemeCard({
             </ul>
           )}
         </>
+      )}
+      {suggestion && !readOnly && onReview && (
+        <div className="flex gap-2 pt-0.5">
+          <Button size="sm" leadingIcon={Check} disabled={reviewing} onClick={() => onReview(true)}>
+            Add to theme
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            leadingIcon={X}
+            disabled={reviewing}
+            onClick={() => onReview(false)}
+          >
+            Dismiss
+          </Button>
+        </div>
       )}
     </li>
   );

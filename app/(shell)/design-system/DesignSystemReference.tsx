@@ -30,6 +30,9 @@ import { Logo, LogoSymbol } from '@/shared/components/Logo';
 import { Menu } from '@/shared/components/Menu';
 import { Notification } from '@/shared/components/Notification';
 import { PageHeader } from '@/shared/components/PageHeader';
+import { NameStory } from '@/shared/components/NameStory';
+import { SignalLoader } from '@/shared/components/SignalLoader';
+import { SignalTrace } from '@/shared/components/SignalTrace';
 import { Skeleton, SkeletonCard, SkeletonRow } from '@/shared/components/Skeleton';
 import { Tabs } from '@/shared/components/Tabs';
 import { Tooltip } from '@/shared/components/Tooltip';
@@ -238,6 +241,7 @@ export function DesignSystemReference() {
   const [switchOn, setSwitchOn] = useState(true);
   const [filters, setFilters] = useState<string[]>(['Interviews']);
   const [tags, setTags] = useState(['Trust', 'Checkout', 'Onboarding']);
+  const [loaderRun, setLoaderRun] = useState(0);
   const [showNote, setShowNote] = useState(true);
 
   const toggleFilter = (f: string) =>
@@ -782,8 +786,52 @@ export function DesignSystemReference() {
         <Section
           id="states"
           title="Loading, empty, error"
-          description="Every screen supports all three. Loading is always a skeleton shaped like the content."
+          description="Every screen supports all three. Page and list loading is a skeleton shaped like the content. When Resigna is making sense of research (AI synthesis, analysis, imports, reading a document) use the signal loader."
         >
+          <Specimen
+            title="Signal trace · monochrome loader"
+            note="For reloads, pending buttons and app loading. A faint mark with a signal travelling its R; single colour, so it follows the text colour on any surface. Buttons show it automatically while isLoading."
+          >
+            <div className="flex flex-wrap items-center gap-8">
+              <SignalTrace size="lg" />
+              <SignalTrace size="md" />
+              <SignalTrace
+                size="sm"
+                label="Reloading…"
+                className="type-body-sm text-fg-secondary"
+              />
+              <Button isLoading loadingText="Saving…">
+                Save
+              </Button>
+              <Button variant="secondary" isLoading loadingText="Reloading…">
+                Reload
+              </Button>
+            </div>
+          </Specimen>
+          <Specimen
+            title="Signal loader · From Fragments to Signal"
+            note="Fragments → gathering → connection → signal → the Resigna mark. Story (3.2 s) for research work, short (1 s) for general loading and inline use. After resolving, a pulse keeps the mark alive; the story never restarts. Reduced motion shows the static mark. The name story (Research, Signal & Design → Resigna) is for start-up moments."
+          >
+            <div className="flex flex-col gap-6">
+              <div key={loaderRun} className="grid items-end gap-6 sm:grid-cols-4">
+                <SignalLoader size="large" label="Finding the signal…" />
+                <SignalLoader size="standard" label="Making sense of the research…" />
+                <SignalLoader size="standard" variant="short" label="Loading workspace…" />
+                <SignalLoader size="inline" label="Reading the text…" />
+              </div>
+              <div
+                key={`name-${loaderRun}`}
+                className="flex min-h-40 items-center justify-center rounded-control border border-border bg-canvas"
+              >
+                <NameStory size="large" />
+              </div>
+              <div>
+                <Button variant="secondary" size="sm" onClick={() => setLoaderRun((n) => n + 1)}>
+                  Replay
+                </Button>
+              </div>
+            </div>
+          </Specimen>
           <div className="grid gap-8 md:grid-cols-2">
             <Specimen title="Skeletons">
               <div className="flex flex-col gap-4">

@@ -61,3 +61,18 @@ export async function generateMagicLink(
   if (error) throw error;
   return { code: data.properties.email_otp, tokenHash: data.properties.hashed_token };
 }
+
+/** Marks minutes of the project's workspace allowance as used this month (migration 0014). */
+export async function spendTranscriptionMinutes(projectId: string, minutes: number): Promise<void> {
+  const admin = adminClient();
+  const { data: project, error } = await admin
+    .from('projects')
+    .select('workspace_id')
+    .eq('id', projectId)
+    .single();
+  if (error) throw error;
+  const { error: insertError } = await admin
+    .from('transcription_usage')
+    .insert({ workspace_id: project.workspace_id, project_id: projectId, minutes });
+  if (insertError) throw insertError;
+}

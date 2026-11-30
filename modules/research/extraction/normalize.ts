@@ -4,6 +4,7 @@ import {
   normalizeWhitespace,
   pagesToText,
   parseCues,
+  parseMeetingTranscript,
   type NormalizedText,
 } from './formats';
 import { segmentPlainText } from './segment';
@@ -13,7 +14,7 @@ import { segmentPlainText } from './segment';
  * bytes are read by extract.server.ts first.
  */
 
-export const NORMALIZER_VERSION = '1';
+export const NORMALIZER_VERSION = '2';
 
 export type SourceFormat = 'plain' | 'vtt' | 'srt' | 'csv' | 'pdf' | 'docx';
 
@@ -61,6 +62,8 @@ export function normalizeText(format: SourceFormat, raw: string): NormalizedSour
     const csv = csvToText(raw);
     if (csv.segments.length > 0) return result('csv-rows', csv);
   }
+  const meeting = parseMeetingTranscript(raw);
+  if (meeting) return result('meeting-transcript', cuesToText(meeting));
   const text = normalizeWhitespace(raw);
   return result('plain-text', { text, segments: segmentPlainText(text) });
 }
@@ -82,6 +85,16 @@ export function normalizePdfPages(pages: string[]): NormalizedSource {
 
 /** Word: the document's raw text, paragraphs or turns. */
 export function normalizeDocxText(raw: string): NormalizedSource {
+  // Teams and Meet transcripts are usually saved as Word documents.
+  const meeting = parseMeetingTranscript(raw);
+  if (meeting) {
+    return {
+      ...cuesToText(meeting),
+      format: 'docx',
+      normalizer: 'docx-meeting-transcript',
+      normalizerVersion: NORMALIZER_VERSION,
+    };
+  }
   const text = normalizeWhitespace(raw);
   return {
     text,

@@ -1,0 +1,244 @@
+/*
+ * "From Fragments to Signal" — Resigna's loading animation.
+ *
+ * Fragments → Gathering → Connection → Signal → Clarity, resolving into the approved
+ * "Connected Insights" mark. The resting (un-animated) styles below ARE the final logo, so
+ * reduced motion, `animated={false}` and any browser that skips the animation all show the
+ * untouched brand symbol. Every keyframe only describes how an element arrives there.
+ *
+ * Timing lives in custom properties set per variant:
+ *   story — the full 3.2 s narrative, for research analysis, AI synthesis, imports.
+ *   short — a 1 s version of the same idea, for general app loading and inline use.
+ * After the story resolves, the mark stays alive: a signal pulse travels through it every
+ * 2.8 s and the two signal nodes glow as it passes. The transformation never restarts
+ * during a long wait.
+ */
+
+.root {
+  --ink: var(--resigna-text-primary);
+  --signal: var(--resigna-accent);
+  --pulse: var(--resigna-accent-light);
+  --noise: var(--resigna-text-secondary);
+  --ease: var(--ease-standard);
+  --ease-in: var(--ease-entrance);
+  --cycle: 2800ms;
+}
+
+.mono {
+  --ink: currentColor;
+  --signal: currentColor;
+  --pulse: currentColor;
+  --noise: currentColor;
+}
+
+.story {
+  --spread: 1;
+  --gather: 1300ms; /* fragments appear (first 30%), then gather */
+  --connect-at: 1250ms;
+  --edge: 520ms;
+  --edge-step: 60ms;
+  --signal-at: 1950ms;
+}
+
+.short {
+  --spread: 0.35;
+  --gather: 620ms;
+  --connect-at: 260ms;
+  --edge: 360ms;
+  --edge-step: 28ms;
+  --signal-at: 640ms;
+}
+
+/* ── Resting state = the approved logo ─────────────────────────────────────── */
+
+.node {
+  fill: var(--ink);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.signalNode {
+  fill: var(--signal);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.edge {
+  stroke: var(--ink);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.noiseFragment,
+.pulse,
+.halo {
+  opacity: 0;
+}
+
+.noiseFragment {
+  stroke: var(--noise);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.pulse {
+  stroke: var(--pulse);
+  stroke-dasharray: 0.14 2;
+}
+
+.halo {
+  fill: var(--signal);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* ── 1 + 2 · Fragments appear scattered, then gather into place ────────────── */
+
+.animated .node,
+.animated .signalNode {
+  animation: gather var(--gather) var(--ease) both;
+  animation-delay: var(--stagger, 0ms);
+}
+
+@keyframes gather {
+  0% {
+    opacity: 0;
+    transform: translate(calc(var(--dx) * var(--spread)), calc(var(--dy) * var(--spread)))
+      scale(0.7);
+  }
+  30% {
+    opacity: 0.55;
+    transform: translate(calc(var(--dx) * var(--spread)), calc(var(--dy) * var(--spread)))
+      scale(0.7);
+    animation-timing-function: var(--ease);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Fragments that carry no signal drift inwards and dissolve: many fragments, one signal. */
+.animated .noiseFragment {
+  animation: dissolve var(--gather) var(--ease) both;
+  animation-delay: var(--stagger, 0ms);
+}
+
+@keyframes dissolve {
+  0% {
+    opacity: 0;
+    transform: none;
+  }
+  30% {
+    opacity: 0.5;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--nx), var(--ny)) scale(0.4);
+  }
+}
+
+/* ── 3 · Connection: relationships draw between the gathered nodes ─────────── */
+
+.animated .edge {
+  animation: connect var(--edge) var(--ease-in) both;
+  animation-delay: calc(var(--connect-at) + var(--i) * var(--edge-step));
+}
+
+@keyframes connect {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ── 4 · Signal: the two signal nodes light up (fill only, so it can't fight `gather`) ── */
+
+.animated .signalNode {
+  animation:
+    gather var(--gather) var(--ease) both,
+    signal-on 520ms var(--ease) both;
+  animation-delay: var(--stagger, 0ms), calc(var(--signal-at) + var(--signal-step, 0ms));
+}
+
+@keyframes signal-on {
+  0% {
+    fill: var(--ink);
+  }
+  100% {
+    fill: var(--signal);
+  }
+}
+
+/* ── 5 · Clarity, kept alive: a pulse travels the mark; signal nodes glow ──── */
+
+.animated .pulse {
+  animation: pulse var(--cycle) linear infinite;
+  animation-delay: var(--signal-at);
+}
+
+@keyframes pulse {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 0.14;
+    animation-timing-function: var(--ease);
+  }
+  4% {
+    opacity: 0.95;
+  }
+  34% {
+    opacity: 0.95;
+  }
+  40% {
+    opacity: 0;
+    stroke-dashoffset: -1;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -1;
+  }
+}
+
+.animated .halo {
+  animation: halo var(--cycle) var(--ease) infinite;
+  animation-delay: calc(var(--signal-at) + var(--halo-step, 0ms));
+}
+
+/* Timed to the moment the pulse reaches each signal node. */
+@keyframes halo {
+  0%,
+  18% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  21% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  42% {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+/* ── Reduced motion: the static, final symbol. Loading is still announced in text. ── */
+
+@media (prefers-reduced-motion: reduce) {
+  .root *,
+  .root *::before,
+  .root *::after {
+    animation: none !important;
+  }
+}

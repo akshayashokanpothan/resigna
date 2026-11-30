@@ -2,6 +2,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { forwardRef } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/shared/utils/cn';
+import { SignalTrace } from './SignalTrace';
 
 /**
  * Button — the one way to trigger an action.
@@ -86,7 +87,12 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       className={cn(buttonVariants({ variant, size, fullWidth }), className)}
       {...props}
     >
-      {LeadingIcon && <LeadingIcon aria-hidden="true" />}
+      {/* Pending: the signal trace takes the leading icon's place (aria-busy announces it). */}
+      {isLoading ? (
+        <SignalTrace size="inherit" decorative />
+      ) : (
+        LeadingIcon && <LeadingIcon aria-hidden="true" />
+      )}
       {isLoading && loadingText ? loadingText : children}
       {TrailingIcon && <TrailingIcon aria-hidden="true" />}
     </button>
