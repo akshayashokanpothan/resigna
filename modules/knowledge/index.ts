@@ -9,6 +9,7 @@ export { TagPicker } from './components/TagPicker';
 export * from './hooks/use-themes';
 export { ThemeBoard } from './components/ThemeBoard';
 export * from './hooks/use-insights';
+export * from './hooks/use-knowledge-search';
 export { InsightList } from './components/InsightList';
 export * from './hooks/use-signals';
 export { PatternCards } from './components/PatternCards';

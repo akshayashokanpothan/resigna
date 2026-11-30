@@ -113,5 +113,27 @@ test.describe('Insights', () => {
     // Nothing left to draft: every accepted theme has an insight.
     await page.reload();
     await expect(list).toContainText('Freelancers forget to send invoices on time');
+
+    // Knowledge search (5d): the insight, its theme and the quotes are found from Research.
+    await page.goto('/research?q=invoice');
+    const insights = page.getByRole('region', { name: /^Insights/ });
+    await expect(insights.getByRole('link')).toContainText(
+      'Freelancers forget to send invoices on time',
+    );
+    await expect(insights.getByRole('link').first()).toHaveAttribute(
+      'href',
+      /\?tab=insights#insight-/,
+    );
+    const themes = page.getByRole('region', { name: /^Themes/ });
+    await expect(themes.getByRole('link', { name: /Invoice/ })).toHaveAttribute(
+      'href',
+      /\?tab=themes#theme-/,
+    );
+    const quotes = page.getByRole('region', { name: /^Quotes/ });
+    await expect(quotes.getByRole('link').first()).toHaveAttribute(
+      'href',
+      /\/sources\/.+\?evidence=/,
+    );
+    await expect(quotes).toContainText('P01');
   });
 });
