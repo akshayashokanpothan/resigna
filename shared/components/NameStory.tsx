@@ -145,7 +145,7 @@ export function NameStory({
             {resolved ? (
               <SignalLoader decorative variant="short" size={SYMBOL_SIZE[size]} />
             ) : (
-              <span style={{ display: 'block', width: size === 'large' ? 48 : 20 }} />
+              <span style={{ display: 'block', width: '1.9em' }} />
             )}
           </span>
           <span className={styles.wordmark}>{APP_NAME}</span>

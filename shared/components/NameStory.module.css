@@ -34,7 +34,8 @@
 }
 
 .large {
-  font-size: 30px;
+  /* Scales with the screen: 20 px on small phones, 40 px from tablets up. */
+  font-size: clamp(20px, 5.6vw, 40px);
   min-height: 8em;
   min-width: 16em;
 }
@@ -369,6 +370,15 @@
 
 .symbol {
   display: inline-flex;
+}
+
+/* The mark scales with the type, keeping the kit's symbol-to-wordmark proportion. */
+.symbol svg {
+  width: 1.9em;
+  height: 1.9em;
+}
+
+.symbol {
   filter: drop-shadow(0 0 0.35em rgb(110 92 246 / 0.45));
 }
 
