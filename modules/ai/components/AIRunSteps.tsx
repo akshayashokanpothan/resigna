@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, Circle, Loader2, X } from 'lucide-react';
+import { Check, Circle, X } from 'lucide-react';
 import { IconButton } from '@/shared/components/IconButton';
 import { SignalLoader } from '@/shared/components/SignalLoader';
+import { SignalTrace } from '@/shared/components/SignalTrace';
 import { cn } from '@/shared/utils/cn';
 import { useAIRun, useAIRunStore } from '../hooks/use-ai-run';
 
@@ -75,7 +76,7 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
               {s.state === 'done' ? (
                 <Check size={12} />
               ) : s.state === 'running' ? (
-                <Loader2 size={12} className="animate-spin" />
+                <SignalTrace size="inherit" decorative className="size-3" />
               ) : (
                 <X size={12} />
               )}

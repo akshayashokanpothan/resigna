@@ -152,6 +152,12 @@ un-animated state is the mark itself, which is what reduced-motion users see.
 - Use a context-specific label ("Finding the signal…", "Reading the text…"), not rotating phrases.
 - Page and list loading stays a skeleton shaped like the content.
 
+**Signal trace** (`SignalTrace.tsx`), the monochrome loader for reloads, pending buttons and
+app loading: the mark sits faint while one bright stroke travels the R (up the stem, over the
+bowl, down the leg) and each dot flares as it passes. Single colour (`currentColor`), 1.5 s
+linear loop, sizes sm 16 / md 24 / lg 48 or `inherit`. `Button` shows it automatically while
+`isLoading`. Reduced motion shows the still mark.
+
 **Name story** (`NameStory.tsx`), the start-up screen (`app/loading.tsx`), about 3.8 s:
 letters drift in as scattered fragments and settle into RESEARCH, SIGNAL and DESIGN on one guide
 line; a scan line passes and SIGN, the signal hidden in both Signal and Design, lights up with
