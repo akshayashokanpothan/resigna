@@ -1,0 +1,69 @@
+/*
+ * Signal trace — Resigna's monochrome loader, for reloads, pending buttons and app loading.
+ *
+ * The mark sits faint; one bright stroke keeps travelling the R (up the stem, over the bowl,
+ * down the leg) and each dot flares as the signal passes. Single colour: everything follows
+ * currentColor, so it works on dark, light and brand surfaces. One 1.5 s cycle, linear, so the
+ * loop has no visible restart. Reduced motion shows the still mark at full strength.
+ */
+
+.root {
+  --cycle: 1500ms;
+  --faint: 0.35;
+  overflow: visible;
+}
+
+.edge {
+  stroke: currentColor;
+  opacity: var(--faint);
+}
+
+.node {
+  fill: currentColor;
+  opacity: var(--faint);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: flare var(--cycle) linear infinite;
+  /* The stroke's centre reaches this dot at (fraction along the path + half a dash) of the cycle. */
+  animation-delay: calc((var(--f) + 0.08) * var(--cycle) / 1.3);
+}
+
+.trace {
+  stroke: currentColor;
+  stroke-dasharray: 0.2 1.3;
+  animation: travel var(--cycle) linear infinite;
+}
+
+@keyframes travel {
+  from {
+    stroke-dashoffset: 0.2;
+  }
+  to {
+    stroke-dashoffset: -1.1;
+  }
+}
+
+@keyframes flare {
+  0% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  22%,
+  100% {
+    opacity: var(--faint);
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root * {
+    animation: none !important;
+  }
+  .edge,
+  .node {
+    opacity: 1;
+  }
+  .trace {
+    display: none;
+  }
+}

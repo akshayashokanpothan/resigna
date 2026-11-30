@@ -10,7 +10,7 @@ import { BetaBadge } from './BetaBadge';
  * monochrome variant can follow currentColor.
  */
 
-const EDGES: ReadonlyArray<readonly [number, number, number, number]> = [
+export const LOGO_EDGES: ReadonlyArray<readonly [number, number, number, number]> = [
   [20, 20, 20, 50],
   [20, 50, 20, 80],
   [20, 20, 80, 20],
@@ -22,7 +22,7 @@ const EDGES: ReadonlyArray<readonly [number, number, number, number]> = [
 ];
 
 /** [cx, cy, isSignal] — the two signal nodes are Electric Indigo in the full-colour mark. */
-const NODES: ReadonlyArray<readonly [number, number, boolean]> = [
+export const LOGO_NODES: ReadonlyArray<readonly [number, number, boolean]> = [
   [20, 20, false],
   [20, 50, false],
   [20, 80, false],
@@ -39,7 +39,7 @@ function SymbolGeometry({ tone }: { tone: LogoTone }) {
   const signal = tone === 'mono' ? 'currentColor' : 'var(--resigna-accent)';
   return (
     <>
-      {EDGES.map(([x1, y1, x2, y2]) => (
+      {LOGO_EDGES.map(([x1, y1, x2, y2]) => (
         <line
           key={`${x1}-${y1}-${x2}-${y2}`}
           x1={x1}
@@ -51,7 +51,7 @@ function SymbolGeometry({ tone }: { tone: LogoTone }) {
           strokeLinecap="round"
         />
       ))}
-      {NODES.map(([cx, cy, isSignal]) => (
+      {LOGO_NODES.map(([cx, cy, isSignal]) => (
         <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={7.8} fill={isSignal ? signal : ink} />
       ))}
     </>
