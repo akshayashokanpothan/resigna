@@ -8,3 +8,5 @@ export { ParticipantEvidenceList } from './components/ParticipantEvidenceList';
 export { TagPicker } from './components/TagPicker';
 export * from './hooks/use-themes';
 export { ThemeBoard } from './components/ThemeBoard';
+export * from './hooks/use-insights';
+export { InsightList } from './components/InsightList';

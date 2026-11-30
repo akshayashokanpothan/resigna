@@ -71,6 +71,8 @@ export interface EligibleEvidence {
   startOffset: number | null;
   endOffset: number | null;
   speaker: string | null;
+  /** 'suggested' or 'accepted' (rejected evidence is never eligible). */
+  validationStatus: string;
 }
 
 /** A part of a source AI may read (ai_eligible_segments): consent-filtered, pseudonymous. */

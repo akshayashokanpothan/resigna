@@ -245,3 +245,42 @@ export function keywords(text: string): string[] {
     .map((w) => w.replace(/['’]s$/, ''))
     .filter((w) => w.length >= 4 && !STOPWORDS.has(w));
 }
+
+/**
+ * Words that mark things going well. A quote with one of these and no pain
+ * point pushes back on an insight that says people struggle.
+ */
+const POSITIVE = [
+  'works well',
+  'worked well',
+  'works fine',
+  'easy',
+  'easier',
+  'simple',
+  'smooth*',
+  'love*',
+  'great',
+  'no problem',
+  'no problems',
+  'never had a problem',
+  'never had an issue',
+  'never had any',
+  'happy with',
+  'fine for me',
+  "doesn't bother me",
+  'not a big deal',
+  'not an issue',
+  'straightforward',
+  'quick',
+  'convenient',
+  'helpful',
+].map((p) => ({ p, re: phraseRegex(p) }));
+
+/** The first going-well phrase in a text, or null. */
+export function findPositive(text: string): string | null {
+  for (const { re } of POSITIVE) {
+    const m = re.exec(text);
+    if (m) return m[0];
+  }
+  return null;
+}
