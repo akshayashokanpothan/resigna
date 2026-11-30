@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   analyzeSourceV1,
+  draftInsightsV1,
   extractObservationsV2,
   suggestTagsV1,
   suggestThemesV1,
@@ -8,6 +9,7 @@ import {
 import {
   RulesProvider,
   analyzeSource,
+  draftInsights,
   extractObservations,
   sentences,
   suggestTags,
@@ -237,6 +239,45 @@ describe('Resigna Basic', () => {
     // An existing theme isn't suggested again.
     const again = suggestThemes({ ...themesInput, existingThemes: ['trust'] });
     expect(again.themes.some((t) => t.name === 'Trust')).toBe(false);
+  });
+
+  it('drafts an insight per theme with N of M, confidence and push-back', () => {
+    const evidence = [
+      { id: id(1), participant: 'P01', text: 'Sending invoices is so frustrating every month.' },
+      {
+        id: id(2),
+        participant: 'P02',
+        text: 'I always forget to send the invoice, it is a problem.',
+      },
+      { id: id(3), participant: 'P03', text: 'The invoice step is confusing and slow.' },
+      { id: id(4), participant: 'P04', text: 'Honestly my invoice app works well, it is easy.' },
+    ];
+    const out = draftInsightsV1.output.parse(
+      draftInsights({
+        studyGoal: null,
+        totalParticipants: 4,
+        existing: [],
+        evidence,
+        themes: [
+          {
+            id: id(10),
+            name: 'Invoice',
+            observations: ['People run into trouble with “invoice”.'],
+            evidenceIds: [id(1), id(2), id(3)],
+          },
+        ],
+      }),
+    );
+    const [d] = out.insights;
+    expect(d!.statement).toBe('Most participants (3 of 4) run into trouble with “invoice”.');
+    expect(d!.themes).toEqual(['T1']);
+    expect(d!.supports).toEqual(['E1', 'E2', 'E3']);
+    expect(d!.contradicts).toEqual(['E4']);
+    // 3 of 4 people with 3 quotes is medium; a quote pushes back, so it drops to low.
+    expect(d!.confidence).toBe('low');
+    expect(d!.confidenceBasis).toBe(
+      '3 of 4 participants, 3 supporting quotes, 1 quote pushes back (P04).',
+    );
   });
 
   it('costs nothing and refuses tasks it does not know', async () => {

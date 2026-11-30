@@ -16,6 +16,9 @@ import type {
   Tag,
   TagCategory,
   Theme,
+  Insight,
+  InsightInput,
+  InsightQuote,
 } from '../types/knowledge.types';
 
 type Row = Record<string, unknown>;
@@ -140,6 +143,47 @@ function mapTheme(row: Row): Theme {
       .sort((a, b) => a.position - b.position),
   };
 }
+
+function mapInsight(row: Row): Insight {
+  const links = ((row['evidence_links'] as Row[] | null) ?? []).filter(
+    (l) => l['validation_status'] !== 'rejected' && l['evidence'],
+  );
+  const quote = (l: Row): InsightQuote => {
+    const e = l['evidence'] as Row;
+    const source = e['research_sources'] as Row | null;
+    return {
+      linkId: l['id'] as string,
+      evidenceId: e['id'] as string,
+      content: e['content'] as string,
+      sourceId: e['source_id'] as string,
+      sourceTitle: (source?.['title'] as string | undefined) ?? 'Source',
+      participantId:
+        (e['participant_id'] as string | null) ??
+        (source?.['participant_id'] as string | null) ??
+        null,
+    };
+  };
+  return {
+    id: row['id'] as string,
+    projectId: row['project_id'] as string,
+    statement: row['statement'] as string,
+    confidence: (row['confidence'] as Insight['confidence']) ?? null,
+    confidenceBasis: (row['confidence_basis'] as string | null) ?? null,
+    origin: row['origin'] as Insight['origin'],
+    validationStatus: row['validation_status'] as Insight['validationStatus'],
+    aiRationale: (row['ai_rationale'] as string | null) ?? null,
+    createdAt: row['created_at'] as string,
+    themes: ((row['insight_themes'] as Row[] | null) ?? [])
+      .map((l) => l['themes'] as Row | null)
+      .filter((t): t is Row => !!t)
+      .map((t) => ({ id: t['id'] as string, name: t['name'] as string })),
+    supports: links.filter((l) => l['stance'] === 'supports').map(quote),
+    contradicts: links.filter((l) => l['stance'] === 'contradicts').map(quote),
+  };
+}
+
+const INSIGHT_COLUMNS =
+  'id, project_id, statement, confidence, confidence_basis, origin, validation_status, ai_rationale, created_at, insight_themes(themes(id, name)), evidence_links(id, stance, validation_status, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
 
 const THEME_COLUMNS =
   'id, project_id, name, description, origin, validation_status, ai_rationale, created_at, theme_observations(observation_id, position, origin, validation_status)';
@@ -769,5 +813,82 @@ export class SupabaseKnowledgeRepository {
       .eq('theme_id', id)
       .eq('validation_status', 'suggested');
     if (linkError) fail(ErrorCode.RESEARCH_SAVE_FAILED, linkError);
+  }
+
+  // Insights (Phase 4b) --------------------------------------------------------
+
+  /** Accepted insights and AI drafts still waiting for review, drafts first. */
+  async listInsights(projectId: string): Promise<Insight[]> {
+    const { data, error } = await this.supabase
+      .from('insights')
+      .select(INSIGHT_COLUMNS)
+      .eq('project_id', projectId)
+      .in('validation_status', ['accepted', 'suggested'])
+      .order('created_at', { ascending: false });
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    return (data ?? [])
+      .map((r) => mapInsight(r as Row))
+      .sort(
+        (a, b) =>
+          Number(b.validationStatus === 'suggested') - Number(a.validationStatus === 'suggested'),
+      );
+  }
+
+  private insightFields(input: InsightInput) {
+    return {
+      statement: input.statement,
+      confidence: input.confidence,
+      confidence_basis: input.confidence ? input.confidenceBasis : null,
+    };
+  }
+
+  /**
+   * Accepts an AI draft (with optional edits) and the quotes it cites, or
+   * dismisses it so it isn't drafted again. The quotes are reviewed first:
+   * the database only accepts an insight with accepted supporting evidence.
+   */
+  async reviewInsight(
+    id: string,
+    userId: string,
+    accept: boolean,
+    edits?: InsightInput,
+  ): Promise<void> {
+    const { error: linkError } = await this.supabase
+      .from('evidence_links')
+      .update(this.reviewFields(userId, accept))
+      .eq('insight_id', id)
+      .eq('validation_status', 'suggested');
+    if (linkError) fail(ErrorCode.RESEARCH_SAVE_FAILED, linkError);
+    const { error } = await this.supabase
+      .from('insights')
+      .update({
+        ...this.reviewFields(userId, accept),
+        ...(accept && edits ? this.insightFields(edits) : {}),
+      })
+      .eq('id', id)
+      .eq('validation_status', 'suggested');
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  async updateInsight(id: string, input: InsightInput): Promise<void> {
+    const { error } = await this.supabase
+      .from('insights')
+      .update(this.insightFields(input))
+      .eq('id', id);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  async deleteInsight(id: string): Promise<void> {
+    const { error } = await this.supabase.from('insights').delete().eq('id', id);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  /** A quote that doesn't really push back (or support): take it off the insight. */
+  async dismissInsightQuote(linkId: string, userId: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('evidence_links')
+      .update(this.reviewFields(userId, false))
+      .eq('id', linkId);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
   }
 }
