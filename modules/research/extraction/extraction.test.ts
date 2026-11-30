@@ -201,3 +201,66 @@ describe('speaker matching', () => {
     expect(m.get('Sam')).toBe('p7');
   });
 });
+
+describe('meeting transcripts', () => {
+  it('reads Teams and Otter layouts: "Name  0:03" above what was said', () => {
+    const raw = `Interview with Arjun\n\nPriya Nair   0:03\nThanks for joining.\nHow do you send invoices?\n\nArjun Kumar   0:10\nI copy last month's one.\n\nArjun Kumar   0:25\nIt takes a whole afternoon.\n\nPriya Nair   1:02\nWhy?\n`;
+    const n = normalizeText('plain', raw);
+    expect(n.normalizer).toBe('meeting-transcript');
+    expect(n.text).toBe(
+      "Interview with Arjun\n\nPriya Nair: Thanks for joining. How do you send invoices?\n\nArjun Kumar: I copy last month's one. It takes a whole afternoon.\n\nPriya Nair: Why?",
+    );
+    expectExactSpans(n.text, n.segments);
+    expect(n.segments.map((s) => [s.speaker, s.startMs, s.endMs])).toEqual([
+      [null, null, null],
+      ['Priya Nair', 3000, 10000],
+      ['Arjun Kumar', 10000, 62000],
+      ['Priya Nair', 62000, null],
+    ]);
+  });
+
+  it('reads Google Meet: a time line every few minutes above "Name: words"', () => {
+    const raw = `Invoice interview - Transcript\n00:00:00\n\nPriya Nair: Can you show me?\nArjun Kumar: Sure, this is the spreadsheet.\n00:05:00\n\nArjun Kumar: Then I email it.\nPriya Nair: Thanks.\n`;
+    const n = normalizeText('plain', raw);
+    expect(n.normalizer).toBe('meeting-transcript');
+    expect(n.text).not.toMatch(/00:05:00/);
+    expectExactSpans(n.text, n.segments);
+    expect(n.segments.map((s) => [s.speaker, s.startMs])).toEqual([
+      [null, null],
+      ['Priya Nair', 0],
+      ['Arjun Kumar', null],
+      ['Priya Nair', null],
+    ]);
+    expect(n.text).toContain('Arjun Kumar: Sure, this is the spreadsheet. Then I email it.');
+  });
+
+  it('leaves ordinary transcripts and prose alone', () => {
+    expect(normalizeText('plain', 'Interviewer: hi\n\nP01: hello').normalizer).toBe('plain-text');
+    expect(
+      normalizeText('plain', 'Meeting notes\n\nWe met at 10:30 and talked.\n\nThen lunch.')
+        .normalizer,
+    ).toBe('plain-text');
+  });
+});
+
+describe('researcher by questions', () => {
+  it('marks the named speaker who asks the questions as the researcher', () => {
+    const raw = `Priya Nair   0:03\nHow do you send invoices?\n\nArjun Kumar   0:10\nI copy last month's one.\n\nPriya Nair   0:30\nWhat goes wrong?\n\nArjun Kumar   0:40\nWrong month, wrong amount. Why does it happen? I'm rushing.\n\nPriya Nair   1:00\nAnd then?\n\nArjun Kumar   1:10\nI double-check everything.`;
+    const n = normalizeText('plain', raw);
+    const speakers = summarizeSpeakers(n.segments, n.text);
+    expect(speakers.map((s) => [s.speaker, s.isResearcher])).toEqual([
+      ['Arjun Kumar', false],
+      ['Priya Nair', true],
+    ]);
+    // With one participant on the source, the other speaker is them.
+    const matches = matchSpeakers(speakers, [{ id: 'p1', label: 'P05' }], 'p1');
+    expect(matches.get('Arjun Kumar')).toBe('p1');
+    expect(matches.get('Priya Nair')).toBeNull();
+  });
+
+  it('does not guess when both speakers ask as much', () => {
+    const raw = 'Sam: Why?\n\nAlex: Why not?\n\nSam: Fine.\n\nAlex: Ok.';
+    const n = normalizeText('plain', raw);
+    expect(summarizeSpeakers(n.segments, n.text).some((s) => s.isResearcher)).toBe(false);
+  });
+});

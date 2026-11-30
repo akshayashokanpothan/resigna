@@ -72,7 +72,13 @@ jobs:
             echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY"
             echo "SUPABASE_SECRET_KEY=$SECRET_KEY"
             echo "NEXT_PUBLIC_APP_URL=http://localhost:3100"
+            # On-device transcription test: a small speech model served from public/models.
+            echo "NEXT_PUBLIC_SPEECH_MODEL=Xenova/whisper-tiny"
+            echo "NEXT_PUBLIC_SPEECH_MODEL_PATH=/models/"
           } >> "$GITHUB_ENV"
+
+      - name: Download the test speech model
+        run: node scripts/fetch-test-speech-model.mjs
 
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium

@@ -60,6 +60,10 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '',
       NEXT_PUBLIC_APP_URL: baseURL,
+      // On-device transcription uses a small speech model from public/models in tests
+      // (npm run test:e2e copies the runtime; scripts/fetch-test-speech-model.mjs gets the model).
+      NEXT_PUBLIC_SPEECH_MODEL: process.env.NEXT_PUBLIC_SPEECH_MODEL ?? 'Xenova/whisper-tiny',
+      NEXT_PUBLIC_SPEECH_MODEL_PATH: process.env.NEXT_PUBLIC_SPEECH_MODEL_PATH ?? '/models/',
       // No ANTHROPIC_API_KEY: AI features run on Resigna Basic (rule-based, no cost).
     },
   },
