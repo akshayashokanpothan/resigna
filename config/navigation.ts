@@ -30,10 +30,9 @@ export const primaryNavItems: NavItem[] = [
   {
     id: 'overview',
     label: 'Overview',
-    href: ROUTES.home,
+    href: ROUTES.overview,
     icon: LayoutDashboard,
-    description: 'Workspace activity, recent insights and suggested next steps',
-    disabled: true,
+    description: 'Research signals and suggested next steps across your projects',
   },
   {
     id: 'projects',

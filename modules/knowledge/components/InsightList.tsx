@@ -35,6 +35,7 @@ import {
   useInsights,
 } from '../hooks/use-insights';
 import { useThemes } from '../hooks/use-themes';
+import { InsightTrace } from './InsightTrace';
 import { RelatedDisclosure } from './RelatedKnowledge';
 import type {
   Insight,
@@ -283,6 +284,7 @@ function InsightCard({
         />
       )}
 
+      <InsightTrace insight={i} projectId={projectId} participantLabels={participantLabels} />
       {!isDraft && <RelatedDisclosure kind="insight" id={i.id} projectId={projectId} />}
 
       {!readOnly && isDraft && (

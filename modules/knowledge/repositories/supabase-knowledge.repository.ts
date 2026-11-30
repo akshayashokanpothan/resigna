@@ -17,7 +17,9 @@ import type {
   TagCategory,
   Theme,
   PatternQuote,
+  ProjectOverview,
   RelatedItem,
+  WorkspaceSignal,
   ResearchSignal,
   Insight,
   InsightInput,
@@ -165,6 +167,8 @@ function mapInsight(row: Row): Insight {
         (e['participant_id'] as string | null) ??
         (source?.['participant_id'] as string | null) ??
         null,
+      studyId: (source?.['study_id'] as string | null | undefined) ?? null,
+      studyTitle: ((source?.['studies'] as Row | null)?.['title'] as string | undefined) ?? null,
     };
   };
   return {
@@ -236,7 +240,7 @@ const SIGNAL_COLUMNS =
   'id, project_id, kind, topic, rationale, status, source_count, total_sources, participant_count, total_participants, theme_id, created_at, research_signal_evidence(stance, position, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
 
 const INSIGHT_COLUMNS =
-  'id, project_id, statement, confidence, confidence_basis, origin, validation_status, ai_rationale, created_at, insight_themes(themes(id, name)), evidence_links(id, stance, validation_status, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
+  'id, project_id, statement, confidence, confidence_basis, origin, validation_status, ai_rationale, created_at, insight_themes(themes(id, name)), evidence_links(id, stance, validation_status, evidence(id, content, source_id, participant_id, research_sources(title, participant_id, study_id, studies(title))))';
 
 const THEME_COLUMNS =
   'id, project_id, name, description, origin, validation_status, ai_rationale, created_at, theme_observations(observation_id, position, origin, validation_status, ai_rationale)';
@@ -968,6 +972,58 @@ export class SupabaseKnowledgeRepository {
   // Pattern cards (Phase 4) ------------------------------------------------------
 
   /** Open pattern cards, newest first. */
+  /** Every active project in a workspace with its counts (Overview page). */
+  async workspaceOverview(workspaceId: string): Promise<ProjectOverview[]> {
+    const { data, error } = await this.supabase.rpc('workspace_overview', {
+      p_workspace_id: workspaceId,
+    });
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    const n = (r: Row, k: string) => Number(r[k] ?? 0);
+    return ((data ?? []) as Row[]).map((r) => ({
+      projectId: r.project_id as string,
+      projectName: r.project_name as string,
+      updatedAt: r.updated_at as string,
+      studies: n(r, 'studies'),
+      sources: n(r, 'sources'),
+      sourcesWithoutQuotes: n(r, 'sources_without_quotes'),
+      quotes: n(r, 'quotes'),
+      participants: n(r, 'participants'),
+      observations: n(r, 'observations'),
+      unsortedObservations: n(r, 'unsorted_observations'),
+      themes: n(r, 'themes'),
+      themesWithoutInsights: n(r, 'themes_without_insights'),
+      insights: n(r, 'insights'),
+      draftInsights: n(r, 'draft_insights'),
+      openPatterns: n(r, 'open_patterns'),
+      openGaps: n(r, 'open_gaps'),
+      openContradictions: n(r, 'open_contradictions'),
+    }));
+  }
+
+  /** The newest open cards across a workspace's active projects. */
+  async listWorkspaceSignals(workspaceId: string, limit = 8): Promise<WorkspaceSignal[]> {
+    const { data, error } = await this.supabase
+      .from('research_signals')
+      .select(
+        'id, project_id, kind, topic, rationale, created_at, projects!inner(name, workspace_id, status)',
+      )
+      .eq('status', 'open')
+      .eq('projects.workspace_id', workspaceId)
+      .eq('projects.status', 'active')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    return ((data ?? []) as Row[]).map((r) => ({
+      id: r.id as string,
+      projectId: r.project_id as string,
+      projectName: ((r.projects as Row | null)?.name as string | undefined) ?? 'Project',
+      kind: r.kind as WorkspaceSignal['kind'],
+      topic: r.topic as string,
+      rationale: r.rationale as string,
+      createdAt: r.created_at as string,
+    }));
+  }
+
   /** Themes and insights elsewhere in the workspace that share words with this one. */
   async listRelated(kind: 'theme' | 'insight', id: string): Promise<RelatedItem[]> {
     const { data, error } = await this.supabase.rpc('related_knowledge', {
