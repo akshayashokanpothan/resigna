@@ -196,6 +196,9 @@ export interface InsightQuote {
   sourceId: string;
   sourceTitle: string;
   participantId: string | null;
+  /** The study the source belongs to, for tracing a finding back (Phase 5c). */
+  studyId?: string | null;
+  studyTitle?: string | null;
 }
 
 /** An interpreted finding, drafted from a theme and tied to the quotes behind it. */
@@ -219,4 +222,87 @@ export interface InsightInput {
   statement: string;
   confidence: InsightConfidence | null;
   confidenceBasis: string | null;
+}
+
+// Pattern cards (Phase 4) ---------------------------------------------------------
+
+/** A quote a pattern card rests on, or one that pushes back. */
+export interface PatternQuote {
+  evidenceId: string;
+  content: string;
+  sourceId: string;
+  sourceTitle: string;
+  participantId: string | null;
+}
+
+/**
+ * "Potential pattern detected": a topic that comes up across several sources.
+ * The counts were worked out from its quotes on the server, not by a model.
+ */
+export interface ResearchSignal {
+  id: string;
+  projectId: string;
+  /** pattern: comes up across sources. gap: little evidence yet. contradiction: quotes disagree. */
+  kind: 'pattern' | 'gap' | 'contradiction';
+  topic: string;
+  rationale: string;
+  status: 'open' | 'dismissed' | 'themed';
+  sourceCount: number;
+  totalSources: number;
+  participantCount: number;
+  totalParticipants: number;
+  themeId: string | null;
+  createdAt: string;
+  supports: PatternQuote[];
+  contradicts: PatternQuote[];
+}
+
+/**
+ * A theme or insight elsewhere in the workspace that talks about the same
+ * things (Phase 5a). Found by shared words for now; embeddings can replace
+ * the matching later without changing this shape.
+ */
+export interface RelatedItem {
+  kind: 'theme' | 'insight';
+  id: string;
+  projectId: string;
+  projectName: string;
+  studyId: string | null;
+  studyTitle: string | null;
+  label: string;
+  /** The words both share, as written in this item. */
+  sharedWords: string[];
+  score: number;
+}
+
+/** One active project on the Overview page: what's there and what's waiting (Phase 5c). */
+export interface ProjectOverview {
+  projectId: string;
+  projectName: string;
+  updatedAt: string;
+  studies: number;
+  sources: number;
+  sourcesWithoutQuotes: number;
+  quotes: number;
+  participants: number;
+  observations: number;
+  unsortedObservations: number;
+  themes: number;
+  themesWithoutInsights: number;
+  insights: number;
+  draftInsights: number;
+  openPatterns: number;
+  openGaps: number;
+  openContradictions: number;
+}
+
+/** An open card anywhere in the workspace, for the Overview page. */
+export interface WorkspaceSignal {
+  id: string;
+  projectId: string;
+  projectName: string;
+  kind: ResearchSignal['kind'];
+  topic: string;
+  rationale: string;
+  createdAt: string;
 }

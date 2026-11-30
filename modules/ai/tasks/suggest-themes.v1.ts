@@ -24,7 +24,9 @@ const input = z.object({
         observations: z.array(z.object({ text: z.string().min(1), tags: z.array(z.string()) })),
       }),
     )
-    .max(200),
+    .max(200)
+    // Runs from before 30 Nov 2026 had no themes to join.
+    .default([]),
   observations: z
     .array(
       z.object({

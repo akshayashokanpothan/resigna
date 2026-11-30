@@ -35,6 +35,8 @@ import {
   useInsights,
 } from '../hooks/use-insights';
 import { useThemes } from '../hooks/use-themes';
+import { InsightTrace } from './InsightTrace';
+import { RelatedDisclosure } from './RelatedKnowledge';
 import type {
   Insight,
   InsightConfidence,
@@ -204,6 +206,7 @@ function InsightCard({
   const people = new Set(i.supports.map((q) => q.participantId).filter(Boolean));
   return (
     <li
+      id={`insight-${i.id}`}
       aria-label={`Insight: ${i.statement}`}
       className={cn(
         'flex flex-col gap-3 rounded-card border bg-surface-raised p-4',
@@ -280,6 +283,9 @@ function InsightCard({
           onDismiss={readOnly ? undefined : onDismissQuote}
         />
       )}
+
+      <InsightTrace insight={i} projectId={projectId} participantLabels={participantLabels} />
+      {!isDraft && <RelatedDisclosure kind="insight" id={i.id} projectId={projectId} />}
 
       {!readOnly && isDraft && (
         <div className="flex flex-wrap gap-2">

@@ -16,6 +16,11 @@ import type {
   Tag,
   TagCategory,
   Theme,
+  PatternQuote,
+  ProjectOverview,
+  RelatedItem,
+  WorkspaceSignal,
+  ResearchSignal,
   Insight,
   InsightInput,
   InsightQuote,
@@ -162,6 +167,8 @@ function mapInsight(row: Row): Insight {
         (e['participant_id'] as string | null) ??
         (source?.['participant_id'] as string | null) ??
         null,
+      studyId: (source?.['study_id'] as string | null | undefined) ?? null,
+      studyTitle: ((source?.['studies'] as Row | null)?.['title'] as string | undefined) ?? null,
     };
   };
   return {
@@ -183,8 +190,57 @@ function mapInsight(row: Row): Insight {
   };
 }
 
+/** The words ts_headline marked [[like this]], once each, in the order they first appear. */
+export function markedWords(text: string): string[] {
+  const seen = new Set<string>();
+  for (const m of text.matchAll(/\[\[(.+?)\]\]/g)) {
+    const word = m[1]!.trim().toLowerCase();
+    if (word) seen.add(word);
+  }
+  return [...seen];
+}
+
+function mapSignal(row: Row): ResearchSignal {
+  const links = ((row['research_signal_evidence'] as Row[] | null) ?? [])
+    .filter((l) => l['evidence'])
+    .sort((a, b) => (a['position'] as number) - (b['position'] as number));
+  const quote = (l: Row): PatternQuote => {
+    const e = l['evidence'] as Row;
+    const source = e['research_sources'] as Row | null;
+    return {
+      evidenceId: e['id'] as string,
+      content: e['content'] as string,
+      sourceId: e['source_id'] as string,
+      sourceTitle: (source?.['title'] as string | undefined) ?? 'Source',
+      participantId:
+        (e['participant_id'] as string | null) ??
+        (source?.['participant_id'] as string | null) ??
+        null,
+    };
+  };
+  return {
+    id: row['id'] as string,
+    projectId: row['project_id'] as string,
+    kind: ((row['kind'] as string | undefined) ?? 'pattern') as ResearchSignal['kind'],
+    topic: row['topic'] as string,
+    rationale: row['rationale'] as string,
+    status: row['status'] as ResearchSignal['status'],
+    sourceCount: row['source_count'] as number,
+    totalSources: row['total_sources'] as number,
+    participantCount: row['participant_count'] as number,
+    totalParticipants: row['total_participants'] as number,
+    themeId: (row['theme_id'] as string | null) ?? null,
+    createdAt: row['created_at'] as string,
+    supports: links.filter((l) => l['stance'] === 'supports').map(quote),
+    contradicts: links.filter((l) => l['stance'] === 'contradicts').map(quote),
+  };
+}
+
+const SIGNAL_COLUMNS =
+  'id, project_id, kind, topic, rationale, status, source_count, total_sources, participant_count, total_participants, theme_id, created_at, research_signal_evidence(stance, position, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
+
 const INSIGHT_COLUMNS =
-  'id, project_id, statement, confidence, confidence_basis, origin, validation_status, ai_rationale, created_at, insight_themes(themes(id, name)), evidence_links(id, stance, validation_status, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
+  'id, project_id, statement, confidence, confidence_basis, origin, validation_status, ai_rationale, created_at, insight_themes(themes(id, name)), evidence_links(id, stance, validation_status, evidence(id, content, source_id, participant_id, research_sources(title, participant_id, study_id, studies(title))))';
 
 const THEME_COLUMNS =
   'id, project_id, name, description, origin, validation_status, ai_rationale, created_at, theme_observations(observation_id, position, origin, validation_status, ai_rationale)';
@@ -911,5 +967,147 @@ export class SupabaseKnowledgeRepository {
       .update(this.reviewFields(userId, false))
       .eq('id', linkId);
     if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  // Pattern cards (Phase 4) ------------------------------------------------------
+
+  /** Open pattern cards, newest first. */
+  /** Every active project in a workspace with its counts (Overview page). */
+  async workspaceOverview(workspaceId: string): Promise<ProjectOverview[]> {
+    const { data, error } = await this.supabase.rpc('workspace_overview', {
+      p_workspace_id: workspaceId,
+    });
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    const n = (r: Row, k: string) => Number(r[k] ?? 0);
+    return ((data ?? []) as Row[]).map((r) => ({
+      projectId: r.project_id as string,
+      projectName: r.project_name as string,
+      updatedAt: r.updated_at as string,
+      studies: n(r, 'studies'),
+      sources: n(r, 'sources'),
+      sourcesWithoutQuotes: n(r, 'sources_without_quotes'),
+      quotes: n(r, 'quotes'),
+      participants: n(r, 'participants'),
+      observations: n(r, 'observations'),
+      unsortedObservations: n(r, 'unsorted_observations'),
+      themes: n(r, 'themes'),
+      themesWithoutInsights: n(r, 'themes_without_insights'),
+      insights: n(r, 'insights'),
+      draftInsights: n(r, 'draft_insights'),
+      openPatterns: n(r, 'open_patterns'),
+      openGaps: n(r, 'open_gaps'),
+      openContradictions: n(r, 'open_contradictions'),
+    }));
+  }
+
+  /** The newest open cards across a workspace's active projects. */
+  async listWorkspaceSignals(workspaceId: string, limit = 8): Promise<WorkspaceSignal[]> {
+    const { data, error } = await this.supabase
+      .from('research_signals')
+      .select(
+        'id, project_id, kind, topic, rationale, created_at, projects!inner(name, workspace_id, status)',
+      )
+      .eq('status', 'open')
+      .eq('projects.workspace_id', workspaceId)
+      .eq('projects.status', 'active')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    return ((data ?? []) as Row[]).map((r) => ({
+      id: r.id as string,
+      projectId: r.project_id as string,
+      projectName: ((r.projects as Row | null)?.name as string | undefined) ?? 'Project',
+      kind: r.kind as WorkspaceSignal['kind'],
+      topic: r.topic as string,
+      rationale: r.rationale as string,
+      createdAt: r.created_at as string,
+    }));
+  }
+
+  /** Themes and insights elsewhere in the workspace that share words with this one. */
+  async listRelated(kind: 'theme' | 'insight', id: string): Promise<RelatedItem[]> {
+    const { data, error } = await this.supabase.rpc('related_knowledge', {
+      p_kind: kind,
+      p_id: id,
+      p_limit: 10,
+    });
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    return ((data ?? []) as Row[]).map((r) => ({
+      kind: r.kind as RelatedItem['kind'],
+      id: r.id as string,
+      projectId: r.project_id as string,
+      projectName: r.project_name as string,
+      studyId: (r.study_id as string | null) ?? null,
+      studyTitle: (r.study_title as string | null) ?? null,
+      label: r.label as string,
+      sharedWords: markedWords((r.matched as string | null) ?? ''),
+      score: Number(r.score),
+    }));
+  }
+
+  async listSignals(projectId: string): Promise<ResearchSignal[]> {
+    const { data, error } = await this.supabase
+      .from('research_signals')
+      .select(SIGNAL_COLUMNS)
+      .eq('project_id', projectId)
+      .eq('status', 'open')
+      .order('created_at', { ascending: false });
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    return (data ?? []).map((r) => mapSignal(r as Row));
+  }
+
+  /** Dismisses a card; its topic isn't suggested again. */
+  async dismissSignal(id: string, userId: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('research_signals')
+      .update({ status: 'dismissed', reviewed_by: userId, reviewed_at: new Date().toISOString() })
+      .eq('id', id)
+      .eq('status', 'open');
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  /**
+   * Makes a theme of a card: named after its topic, holding the accepted
+   * observations that cite its supporting quotes. A person made this choice,
+   * so the theme is accepted at once. The card is closed and points to it.
+   */
+  async themeFromSignal(signal: ResearchSignal, userId: string): Promise<Theme> {
+    const evidenceIds = signal.supports.map((q) => q.evidenceId);
+    let observationIds: string[] = [];
+    if (evidenceIds.length) {
+      const { data, error } = await this.supabase
+        .from('evidence_links')
+        .select('observation_id, observations(validation_status)')
+        .eq('project_id', signal.projectId)
+        .eq('validation_status', 'accepted')
+        .in('evidence_id', evidenceIds)
+        .not('observation_id', 'is', null);
+      if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+      observationIds = [
+        ...new Set(
+          ((data ?? []) as Row[])
+            .filter((l) => (l['observations'] as Row | null)?.['validation_status'] === 'accepted')
+            .map((l) => l['observation_id'] as string),
+        ),
+      ];
+    }
+    const name = signal.topic.charAt(0).toUpperCase() + signal.topic.slice(1);
+    const theme = await this.createTheme({
+      projectId: signal.projectId,
+      createdBy: userId,
+      name,
+      observationIds,
+    });
+    const { error } = await this.supabase
+      .from('research_signals')
+      .update({
+        status: 'themed',
+        theme_id: theme.id,
+        reviewed_by: userId,
+        reviewed_at: new Date().toISOString(),
+      })
+      .eq('id', signal.id);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+    return theme;
   }
 }
