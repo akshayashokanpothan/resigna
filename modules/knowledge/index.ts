@@ -17,3 +17,4 @@ export { DecisionList } from './components/DecisionList';
 export * from './hooks/use-signals';
 export { PatternCards } from './components/PatternCards';
 export { WorkspaceOverview } from './components/WorkspaceOverview';
+export { LinkPicker } from './components/LinkPicker';
