@@ -6,6 +6,7 @@ import {
   suggestTagsV1,
   suggestThemesV1,
   detectPatternsV1,
+  findGapsV1,
 } from '../../tasks';
 import {
   RulesProvider,
@@ -16,6 +17,7 @@ import {
   suggestTags,
   suggestThemes,
   detectPatterns,
+  findGaps,
 } from './rules.provider';
 import { findSignals, keywords } from './signals';
 import type { SuggestThemesInput } from '../../tasks/suggest-themes.v1';
@@ -404,5 +406,64 @@ describe('Resigna Basic', () => {
     await expect(
       provider.runTask({ ...analyzeSourceV1, id: 'draft-insight' } as never, input),
     ).rejects.toThrow(/can't do/);
+  });
+});
+
+describe('findGaps', () => {
+  const src = id(90);
+  const ev = (n: number, participant: string, text: string) => ({
+    id: id(n),
+    sourceId: src,
+    participant,
+    text,
+  });
+  const evidence = [
+    ev(1, 'P01', 'The booking page is so confusing.'),
+    ev(2, 'P02', 'Booking was easy and works well for me.'),
+    ev(3, 'P03', 'I struggled with the booking calendar.'),
+    ev(4, 'P01', 'Cancelling took forever on the phone.'),
+  ];
+
+  it('flags questions little evidence touches, and themes whose quotes disagree', () => {
+    const input = {
+      researchQuestions: [
+        'How do patients book appointments?',
+        'Why do patients cancel or reschedule?',
+        'What do patients think about payment?',
+      ],
+      totalParticipants: 3,
+      themes: [{ id: id(50), name: 'Booking', evidenceIds: [id(1), id(2), id(3)] }],
+      existingTopics: [],
+      evidence,
+    };
+    const out = findGapsV1.output.parse(findGaps(input));
+    expect(out.gaps.map((g) => g.topic)).toEqual([
+      'Why do patients cancel or reschedule',
+      'What do patients think about payment',
+    ]);
+    expect(out.gaps[1]!.why).toContain('No accepted quote touches this question yet');
+    expect(out.gaps[1]!.supports).toEqual([]);
+    expect(out.contradictions).toEqual([
+      expect.objectContaining({
+        theme: 'T1',
+        supports: ['E1', 'E3'],
+        contradicts: ['E2'],
+        why: '2 quotes show trouble with “Booking”, 1 quote says it works well.',
+      }),
+    ]);
+  });
+
+  it('flags a theme resting on one person, and skips existing topics', () => {
+    const out = findGaps({
+      researchQuestions: ['What do patients think about payment?'],
+      totalParticipants: 3,
+      themes: [{ id: id(51), name: 'Cancelling', evidenceIds: [id(4)] }],
+      existingTopics: ['what do patients think about payment'],
+      evidence,
+    });
+    expect(out.gaps).toEqual([
+      expect.objectContaining({ topic: 'Cancelling', theme: 'T1', supports: ['E4'] }),
+    ]);
+    expect(out.gaps[0]!.why).toContain('rests on 1 of 3 participants (P01)');
   });
 });

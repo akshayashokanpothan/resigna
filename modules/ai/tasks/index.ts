@@ -3,6 +3,7 @@ import { detectPatternsV1 } from './detect-patterns.v1';
 import { draftInsightsV1 } from './draft-insights.v1';
 import { extractObservationsV1 } from './extract-observations.v1';
 import { extractObservationsV2 } from './extract-observations.v2';
+import { findGapsV1 } from './find-gaps.v1';
 import { suggestTagsV1 } from './suggest-tags.v1';
 import { suggestThemesV1 } from './suggest-themes.v1';
 
@@ -15,6 +16,7 @@ export const AI_TASKS = {
   [`${suggestThemesV1.id}@${suggestThemesV1.version}`]: suggestThemesV1,
   [`${draftInsightsV1.id}@${draftInsightsV1.version}`]: draftInsightsV1,
   [`${detectPatternsV1.id}@${detectPatternsV1.version}`]: detectPatternsV1,
+  [`${findGapsV1.id}@${findGapsV1.version}`]: findGapsV1,
 };
 
 export {
@@ -23,6 +25,7 @@ export {
   draftInsightsV1,
   extractObservationsV1,
   extractObservationsV2,
+  findGapsV1,
   suggestTagsV1,
   suggestThemesV1,
 };

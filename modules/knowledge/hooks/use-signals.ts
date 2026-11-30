@@ -40,6 +40,30 @@ export function useFindPatterns(projectId: string) {
   });
 }
 
+/** Where the gap check shows its steps. */
+export const gapsRunKey = (projectId: string) => `gaps:${projectId}`;
+
+export interface GapRunResult {
+  gaps: number;
+  contradictions: number;
+  dropped: number;
+  costUsd: number;
+}
+
+/** Looks for research gaps and contradictions (server route). */
+export function useFindGaps(projectId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      runAIStream<GapRunResult>({
+        key: gapsRunKey(projectId),
+        title: 'Looking for gaps and contradictions',
+        url: `/api/ai/projects/${projectId}/gaps`,
+      }),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: keys.signals(projectId) }),
+  });
+}
+
 /** Dismiss a card, or make a theme of it. */
 export function useSignalActions(projectId: string, userId: string | undefined) {
   const queryClient = useQueryClient();
@@ -70,7 +94,10 @@ export function useSignalActions(projectId: string, userId: string | undefined) 
       restore(ctx);
       onError(error);
     },
-    onSuccess: () => toast.success('Pattern dismissed. It won’t be suggested again.'),
+    onSuccess: (_r, signal) =>
+      toast.success(
+        `${signal.kind === 'gap' ? 'Gap' : signal.kind === 'contradiction' ? 'Contradiction' : 'Pattern'} dismissed. It won’t be suggested again.`,
+      ),
     onSettled: settle,
   });
 

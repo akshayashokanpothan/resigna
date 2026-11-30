@@ -239,6 +239,8 @@ export interface PatternQuote {
 export interface ResearchSignal {
   id: string;
   projectId: string;
+  /** pattern: comes up across sources. gap: little evidence yet. contradiction: quotes disagree. */
+  kind: 'pattern' | 'gap' | 'contradiction';
   topic: string;
   rationale: string;
   status: 'open' | 'dismissed' | 'themed';

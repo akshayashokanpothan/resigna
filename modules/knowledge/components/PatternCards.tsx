@@ -2,7 +2,16 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ChevronRight, Layers, Search, Sparkles, X } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  Layers,
+  Search,
+  SearchX,
+  Sparkles,
+  Split,
+  X,
+} from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
 import { AI_ENGINES } from '@/modules/ai/engine';
@@ -10,8 +19,11 @@ import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
 import { ROUTES } from '@/shared/constants/routes';
+import { cn } from '@/shared/utils/cn';
 import {
+  gapsRunKey,
   patternsRunKey,
+  useFindGaps,
   useFindPatterns,
   useSignalActions,
   useSignals,
@@ -48,6 +60,7 @@ export function PatternCards({ projectId, participantLabels, readOnly }: Pattern
   const { user } = useCurrentUser();
   const signals = useSignals(projectId);
   const find = useFindPatterns(projectId);
+  const findGaps = useFindGaps(projectId);
   const actions = useSignalActions(projectId, user?.id);
   const status = useAIStatus();
 
@@ -66,23 +79,37 @@ export function PatternCards({ projectId, participantLabels, readOnly }: Pattern
             ? 'AI suggestions'
             : !aiOn
               ? 'AI is off. Turn it on in Settings to look for patterns.'
-              : `${engine.name}${status.data?.plan === 'free' ? ' (free)' : ''} looks for topics that come up in two or more sources.`}
+              : `${engine.name}${status.data?.plan === 'free' ? ' (free)' : ''} looks for topics that come up in two or more sources, gaps in your evidence and quotes that disagree.`}
         </span>
         {!readOnly && (
-          <Button
-            size="sm"
-            variant="secondary"
-            leadingIcon={Sparkles}
-            disabled={!aiOn || atCap || find.isPending}
-            isLoading={find.isPending}
-            loadingText="Looking…"
-            onClick={() => find.mutate()}
-          >
-            Find patterns
-          </Button>
+          <span className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              leadingIcon={Sparkles}
+              disabled={!aiOn || atCap || find.isPending}
+              isLoading={find.isPending}
+              loadingText="Looking…"
+              onClick={() => find.mutate()}
+            >
+              Find patterns
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              leadingIcon={SearchX}
+              disabled={!aiOn || atCap || findGaps.isPending}
+              isLoading={findGaps.isPending}
+              loadingText="Checking…"
+              onClick={() => findGaps.mutate()}
+            >
+              Find gaps
+            </Button>
+          </span>
         )}
       </div>
       <AIRunSteps runKey={patternsRunKey(projectId)} className="mx-3 mt-3 max-w-2xl" />
+      <AIRunSteps runKey={gapsRunKey(projectId)} className="mx-3 mt-3 max-w-2xl" />
       {list.length > 0 && (
         <ul
           role="list"
@@ -126,50 +153,59 @@ function PatternCard({
 }) {
   const [open, setOpen] = useState(false);
   const total = s.supports.length + s.contradicts.length;
+  const kind = KIND[s.kind];
   return (
     <li
-      aria-label={`Pattern: ${s.topic}`}
-      className="flex flex-col gap-2 rounded-card border border-dashed border-accent-border bg-surface p-3"
+      aria-label={`${kind.label}: ${s.topic}`}
+      className={cn(
+        'flex flex-col gap-2 rounded-card border border-dashed bg-surface p-3',
+        s.kind === 'pattern' ? 'border-accent-border' : 'border-warning-text/60',
+      )}
     >
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone="accent">AI suggestion</Badge>
-        <span className="type-caption text-fg-secondary">Potential pattern detected</span>
+        {s.kind !== 'pattern' && <Badge tone="warning">{kind.label}</Badge>}
+        <span className="type-caption text-fg-secondary">{kind.caption}</span>
       </div>
       <p className="type-heading-sm text-fg">“{s.topic}”</p>
       <p className="type-body-sm text-fg" data-testid="pattern-counts">
-        {patternCountLine(s)}
+        {s.kind === 'gap' && total === 0 ? 'No quotes yet' : patternCountLine(s)}
       </p>
       <p className="type-caption text-fg-secondary">{s.rationale}</p>
-      {s.contradicts.length > 0 && (
+      {s.kind === 'pattern' && s.contradicts.length > 0 && (
         <p className="type-caption text-warning-text">
           {plural(s.contradicts.length, 'quote pushes', 'quotes push')} back.
         </p>
       )}
 
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1 self-start rounded-xs type-caption text-accent-text hover:underline focus-ring"
-      >
-        {open ? (
-          <ChevronDown size={12} aria-hidden="true" />
-        ) : (
-          <ChevronRight size={12} aria-hidden="true" />
-        )}
-        Review evidence ({total})
-      </button>
+      {total > 0 && (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className="flex items-center gap-1 self-start rounded-xs type-caption text-accent-text hover:underline focus-ring"
+        >
+          {open ? (
+            <ChevronDown size={12} aria-hidden="true" />
+          ) : (
+            <ChevronRight size={12} aria-hidden="true" />
+          )}
+          Review evidence ({total})
+        </button>
+      )}
       {open && (
         <div className="flex flex-col gap-2">
-          <QuoteList
-            label="Quotes that show it"
-            quotes={s.supports}
-            projectId={projectId}
-            participantLabels={participantLabels}
-          />
+          {s.supports.length > 0 && (
+            <QuoteList
+              label={kind.supports}
+              quotes={s.supports}
+              projectId={projectId}
+              participantLabels={participantLabels}
+            />
+          )}
           {s.contradicts.length > 0 && (
             <QuoteList
-              label="Quotes that push back"
+              label={kind.contradicts}
               quotes={s.contradicts}
               projectId={projectId}
               participantLabels={participantLabels}
@@ -180,9 +216,19 @@ function PatternCard({
       )}
 
       <div className="mt-auto flex flex-wrap gap-2 pt-1">
-        {!readOnly && (
+        {!readOnly && s.kind === 'pattern' && (
           <Button size="sm" leadingIcon={Layers} disabled={busy} onClick={onTheme}>
             Create theme
+          </Button>
+        )}
+        {s.themeId && s.kind !== 'pattern' && (
+          <Button
+            size="sm"
+            variant="secondary"
+            leadingIcon={Split}
+            onClick={() => showTheme(s.themeId!)}
+          >
+            Open theme
           </Button>
         )}
         <Link
@@ -200,6 +246,39 @@ function PatternCard({
       </div>
     </li>
   );
+}
+
+const KIND: Record<
+  ResearchSignal['kind'],
+  { label: string; caption: string; supports: string; contradicts: string }
+> = {
+  pattern: {
+    label: 'Pattern',
+    caption: 'Potential pattern detected',
+    supports: 'Quotes that show it',
+    contradicts: 'Quotes that push back',
+  },
+  gap: {
+    label: 'Research gap',
+    caption: 'Little evidence yet',
+    supports: 'Quotes so far',
+    contradicts: 'Quotes that push back',
+  },
+  contradiction: {
+    label: 'Contradiction',
+    caption: 'Quotes disagree',
+    supports: 'Quotes that show trouble',
+    contradicts: 'Quotes that say it works well',
+  },
+};
+
+/** Scrolls the theme into view on the board and highlights it for a moment. */
+function showTheme(id: string) {
+  const el = document.getElementById(`theme-${id}`);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+  el.classList.add('ring-2', 'ring-accent');
+  window.setTimeout(() => el.classList.remove('ring-2', 'ring-accent'), 2400);
 }
 
 function QuoteList({

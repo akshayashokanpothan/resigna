@@ -8,6 +8,7 @@ import type { SuggestTagsInput, SuggestTagsOutput } from '../../tasks/suggest-ta
 import type { SuggestThemesInput, SuggestThemesOutput } from '../../tasks/suggest-themes.v1';
 import type { DraftInsightsInput, DraftInsightsOutput } from '../../tasks/draft-insights.v1';
 import type { DetectPatternsInput, DetectPatternsOutput } from '../../tasks/detect-patterns.v1';
+import type { FindGapsInput, FindGapsOutput } from '../../tasks/find-gaps.v1';
 import { ref } from '../../tasks/refs';
 import { findPositive, findSignals, keywords, type SignalHit, type SignalKind } from './signals';
 
@@ -32,6 +33,7 @@ export class RulesProvider implements AIProvider {
     else if (key === 'suggest-themes@1') output = suggestThemes(input as SuggestThemesInput);
     else if (key === 'draft-insights@1') output = draftInsights(input as DraftInsightsInput);
     else if (key === 'detect-patterns@1') output = detectPatterns(input as DetectPatternsInput);
+    else if (key === 'find-gaps@1') output = findGaps(input as FindGapsInput);
     else throw new Error(`Resigna Basic can't do ${key} yet.`);
     return { output, usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 }, model: 'basic-1' };
   }
@@ -709,4 +711,112 @@ export function detectPatterns(i: DetectPatternsInput): DetectPatternsOutput {
     });
   }
   return { patterns };
+}
+
+// Gaps and contradictions ---------------------------------------------------------
+
+/** Words that ask a question rather than name its subject. */
+const QUESTION_WORDS = new Set(
+  'what which where when why who whom whose how does do did make makes made happen happens ' +
+    'think feel feels currently today'.split(' '),
+);
+
+/** A rough stem, so "book" finds "booking" and "cancel" finds "cancelled". */
+function stem(w: string): string {
+  let s = singular(w);
+  const m = /^(.{3,}?)(?:ing|ed)$/.exec(s);
+  if (m) s = m[1]!;
+  if (/([b-df-hj-np-rtv-z])\1$/.test(s) && !s.endsWith('ss')) s = s.slice(0, -1);
+  return s;
+}
+
+const quoteCount = (n: number) => `${n} ${n === 1 ? 'quote' : 'quotes'}`;
+
+/**
+ * Gaps: research questions that one quote or none touches, or that only one
+ * person speaks to; and themes resting on one person when several took part.
+ * Contradictions: themes with quotes that show trouble and quotes that say it
+ * works well. Matching is on the same content words as patterns.
+ */
+export function findGaps(i: FindGapsInput): FindGapsOutput {
+  const existing = new Set(i.existingTopics.map((t) => t.trim().toLowerCase()));
+  const items = i.evidence.map((e, n) => ({
+    ref: ref('E', n),
+    id: e.id,
+    participant: e.participant,
+    words: new Set(keywords(e.text).map(stem)),
+    pain: findSignals(e.text).some((h) => h.kind === 'pain_point'),
+    positive: !!findPositive(e.text),
+  }));
+  const byId = new Map(items.map((it) => [it.id, it]));
+  const peopleOf = (list: typeof items) =>
+    [...new Set(list.map((it) => it.participant).filter((p): p is string => !!p))].sort();
+  const of = (people: string[]) =>
+    i.totalParticipants > 0 ? `${people.length} of ${i.totalParticipants}` : `${people.length}`;
+
+  const gaps: FindGapsOutput['gaps'] = [];
+  for (const q of i.researchQuestions) {
+    const topic = q
+      .trim()
+      .replace(/[?.!\s]+$/u, '')
+      .slice(0, 120);
+    if (!topic || existing.has(topic.toLowerCase())) continue;
+    const words = [
+      ...new Set(
+        keywords(q)
+          .filter((w) => !QUESTION_WORDS.has(w) && !THEME_STOPWORDS.has(w))
+          .map(stem),
+      ),
+    ];
+    if (!words.length) continue;
+    const touching = items.filter((it) => words.some((w) => it.words.has(w)));
+    const people = peopleOf(touching);
+    const thin = touching.length <= 1 || (i.totalParticipants >= 3 && people.length <= 1);
+    if (!thin) continue;
+    const looked = words
+      .slice(0, 3)
+      .map((w) => `“${w}”`)
+      .join(', ');
+    gaps.push({
+      topic,
+      theme: null,
+      why:
+        touching.length === 0
+          ? `No accepted quote touches this question yet (looked for ${looked}).`
+          : `Only ${quoteCount(touching.length)} from ${of(people)} participants ${
+              touching.length === 1 ? 'touches' : 'touch'
+            } this question (${looked}).`,
+      supports: touching.map((it) => it.ref).slice(0, 30),
+    });
+  }
+
+  const contradictions: FindGapsOutput['contradictions'] = [];
+  i.themes.forEach((t, n) => {
+    const quotes = t.evidenceIds
+      .map((id) => byId.get(id))
+      .filter((x): x is (typeof items)[number] => !!x);
+    if (!quotes.length) return;
+    const people = peopleOf(quotes);
+    const key = t.name.trim().toLowerCase();
+    if (i.totalParticipants >= 3 && people.length === 1 && !existing.has(key)) {
+      gaps.push({
+        topic: t.name.trim().slice(0, 120),
+        theme: ref('T', n),
+        why: `“${t.name}” rests on ${of(people)} participants (${people[0]}). Hear from more people before relying on it.`,
+        supports: quotes.map((it) => it.ref).slice(0, 30),
+      });
+    }
+    const trouble = quotes.filter((it) => it.pain);
+    const fine = quotes.filter((it) => it.positive && !it.pain);
+    if (trouble.length && fine.length && !existing.has(key)) {
+      contradictions.push({
+        theme: ref('T', n),
+        why: `${quoteCount(trouble.length)} ${trouble.length === 1 ? 'shows' : 'show'} trouble with “${t.name}”, ${quoteCount(fine.length)} ${fine.length === 1 ? 'says' : 'say'} it works well.`,
+        supports: trouble.map((it) => it.ref).slice(0, 30),
+        contradicts: fine.map((it) => it.ref).slice(0, 30),
+      });
+    }
+  });
+
+  return { gaps: gaps.slice(0, 12), contradictions: contradictions.slice(0, 12) };
 }

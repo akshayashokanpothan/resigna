@@ -217,6 +217,7 @@ function mapSignal(row: Row): ResearchSignal {
   return {
     id: row['id'] as string,
     projectId: row['project_id'] as string,
+    kind: ((row['kind'] as string | undefined) ?? 'pattern') as ResearchSignal['kind'],
     topic: row['topic'] as string,
     rationale: row['rationale'] as string,
     status: row['status'] as ResearchSignal['status'],
@@ -232,7 +233,7 @@ function mapSignal(row: Row): ResearchSignal {
 }
 
 const SIGNAL_COLUMNS =
-  'id, project_id, topic, rationale, status, source_count, total_sources, participant_count, total_participants, theme_id, created_at, research_signal_evidence(stance, position, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
+  'id, project_id, kind, topic, rationale, status, source_count, total_sources, participant_count, total_participants, theme_id, created_at, research_signal_evidence(stance, position, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
 
 const INSIGHT_COLUMNS =
   'id, project_id, statement, confidence, confidence_basis, origin, validation_status, ai_rationale, created_at, insight_themes(themes(id, name)), evidence_links(id, stance, validation_status, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
