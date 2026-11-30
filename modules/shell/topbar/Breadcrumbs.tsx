@@ -11,6 +11,7 @@ const routeLabels: Record<string, string> = {
   projects: 'Projects',
   settings: 'Settings',
   research: 'Research',
+  overview: 'Overview',
   knowledge: 'Knowledge',
   'design-system': 'Design system',
 };

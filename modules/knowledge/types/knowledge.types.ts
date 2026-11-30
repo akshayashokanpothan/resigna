@@ -196,6 +196,9 @@ export interface InsightQuote {
   sourceId: string;
   sourceTitle: string;
   participantId: string | null;
+  /** The study the source belongs to, for tracing a finding back (Phase 5c). */
+  studyId?: string | null;
+  studyTitle?: string | null;
 }
 
 /** An interpreted finding, drafted from a theme and tied to the quotes behind it. */
@@ -270,4 +273,36 @@ export interface RelatedItem {
   /** The words both share, as written in this item. */
   sharedWords: string[];
   score: number;
+}
+
+/** One active project on the Overview page: what's there and what's waiting (Phase 5c). */
+export interface ProjectOverview {
+  projectId: string;
+  projectName: string;
+  updatedAt: string;
+  studies: number;
+  sources: number;
+  sourcesWithoutQuotes: number;
+  quotes: number;
+  participants: number;
+  observations: number;
+  unsortedObservations: number;
+  themes: number;
+  themesWithoutInsights: number;
+  insights: number;
+  draftInsights: number;
+  openPatterns: number;
+  openGaps: number;
+  openContradictions: number;
+}
+
+/** An open card anywhere in the workspace, for the Overview page. */
+export interface WorkspaceSignal {
+  id: string;
+  projectId: string;
+  projectName: string;
+  kind: ResearchSignal['kind'];
+  topic: string;
+  rationale: string;
+  createdAt: string;
 }
