@@ -139,6 +139,7 @@ function mapTheme(row: Row): Theme {
         position: (m['position'] as number | null) ?? 0,
         origin: m['origin'] as Theme['origin'],
         validationStatus: m['validation_status'] as Theme['validationStatus'],
+        aiRationale: (m['ai_rationale'] as string | null) ?? null,
       }))
       .sort((a, b) => a.position - b.position),
   };
@@ -186,7 +187,7 @@ const INSIGHT_COLUMNS =
   'id, project_id, statement, confidence, confidence_basis, origin, validation_status, ai_rationale, created_at, insight_themes(themes(id, name)), evidence_links(id, stance, validation_status, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
 
 const THEME_COLUMNS =
-  'id, project_id, name, description, origin, validation_status, ai_rationale, created_at, theme_observations(observation_id, position, origin, validation_status)';
+  'id, project_id, name, description, origin, validation_status, ai_rationale, created_at, theme_observations(observation_id, position, origin, validation_status, ai_rationale)';
 
 const OBSERVATION_COLUMNS =
   'id, project_id, study_id, kind, content, origin, validation_status, ai_rationale, created_at, tag_assignments(validation_status, tags(id, name, category, color)), evidence_links(id, stance, validation_status, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
@@ -813,6 +814,26 @@ export class SupabaseKnowledgeRepository {
       .eq('theme_id', id)
       .eq('validation_status', 'suggested');
     if (linkError) fail(ErrorCode.RESEARCH_SAVE_FAILED, linkError);
+  }
+
+  /**
+   * Accepts an observation AI suggested into an existing theme, or dismisses
+   * it: the link is kept as rejected so the same move isn't suggested again,
+   * and the observation goes back to unsorted.
+   */
+  async reviewThemeMember(
+    themeId: string,
+    observationId: string,
+    userId: string,
+    accept: boolean,
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .from('theme_observations')
+      .update(this.reviewFields(userId, accept))
+      .eq('theme_id', themeId)
+      .eq('observation_id', observationId)
+      .eq('validation_status', 'suggested');
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
   }
 
   // Insights (Phase 4b) --------------------------------------------------------

@@ -21,6 +21,7 @@ export const themesRunKey = (projectId: string) => `themes:${projectId}`;
 
 export interface ThemeRunResult {
   created: number;
+  added: number;
   skipped: number;
   dropped: number;
   costUsd: number;
@@ -30,10 +31,11 @@ export interface ThemeRunResult {
 export function useSuggestThemes(projectId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () =>
+    /** `sorting`: the board has themes, so new observations are sorted into them first. */
+    mutationFn: (args?: { sorting?: boolean }) =>
       runAIStream<ThemeRunResult>({
         key: themesRunKey(projectId),
-        title: 'Suggesting themes',
+        title: args?.sorting ? 'Sorting new observations' : 'Suggesting themes',
         url: `/api/ai/projects/${projectId}/themes`,
       }),
     // The steps panel shows the outcome, including any failure.
@@ -110,6 +112,7 @@ export function useThemeActions(projectId: string, userId: string | undefined) {
                 position: members.length,
                 origin: 'human',
                 validationStatus: 'accepted',
+                aiRationale: null,
               },
             ];
           }
@@ -135,5 +138,16 @@ export function useThemeActions(projectId: string, userId: string | undefined) {
     onError,
   });
 
-  return { create, rename, remove, move, review };
+  /** Accepts or dismisses an observation AI suggested into an existing theme. */
+  const reviewMember = useMutation({
+    mutationFn: (args: { themeId: string; observationId: string; accept: boolean }) =>
+      repo().reviewThemeMember(args.themeId, args.observationId, need(), args.accept),
+    onSuccess: (_r, args) => {
+      settle();
+      toast.success(args.accept ? 'Added to the theme' : 'Dismissed. It’s back in Unsorted.');
+    },
+    onError,
+  });
+
+  return { create, rename, remove, move, review, reviewMember };
 }

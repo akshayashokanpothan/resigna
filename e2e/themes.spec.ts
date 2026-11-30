@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './support/auth';
 import { createConfirmedUser } from './support/users';
 
@@ -14,6 +14,42 @@ Interviewer: What would help?
 P01: I wish the reminder came by text message instead.
 Interviewer: And then?
 P01: I ended up calling the clinic because the reminder was missing.`;
+
+const SECOND = `Interviewer: Tell me about booking.
+P01: The appointment reminder layout is so confusing.`;
+
+/** Adds a pasted source, then accepts all its evidence and observations from Resigna Basic. */
+async function addSourceWithObservations(page: Page, title: string, transcript: string) {
+  await page.getByRole('button', { name: 'Add source' }).click();
+  const add = page.getByRole('dialog', { name: 'Add source' });
+  await add.getByLabel('Transcript or notes').fill(transcript);
+  await add.getByLabel('Title').fill(title);
+  await add.getByRole('button', { name: 'Add source' }).click();
+  await expect(add).toBeHidden();
+  await page
+    .getByRole('link', { name: new RegExp(title) })
+    .first()
+    .click();
+  await expect(page.getByTestId('source-reader')).toContainText('reminder', {
+    timeout: 30_000,
+  });
+
+  const bar = page.getByRole('region', { name: 'AI suggestions for this source' });
+  await bar.getByRole('button', { name: 'Find evidence' }).click();
+  const panel = page.getByTestId('ai-suggestions');
+  const evidence = panel.getByRole('region', { name: 'Suggested evidence' });
+  await evidence.getByRole('button', { name: 'Accept all' }).click();
+  await expect(evidence).toBeHidden();
+  await bar.getByRole('button', { name: 'Suggest observations' }).click();
+  const observations = panel.getByRole('region', { name: 'Suggested observations' });
+  await expect(observations.getByRole('listitem').first()).toBeVisible();
+  while (await observations.isVisible().catch(() => false)) {
+    const count = await observations.getByRole('button', { name: 'Accept' }).count();
+    if (count === 0) break;
+    await observations.getByRole('button', { name: 'Accept' }).first().click();
+    await expect(observations.getByRole('button', { name: 'Accept' })).toHaveCount(count - 1);
+  }
+}
 
 test.describe('Themes', () => {
   test.beforeEach(async ({ page }) => {
@@ -42,32 +78,8 @@ test.describe('Themes', () => {
     await study.getByLabel('Title').fill('Reminder interviews');
     await study.getByRole('button', { name: 'Create study' }).click();
 
-    await page.getByRole('button', { name: 'Add source' }).click();
-    const add = page.getByRole('dialog', { name: 'Add source' });
-    await add.getByLabel('Transcript or notes').fill(TRANSCRIPT);
-    await add.getByLabel('Title').fill('Interview 1');
-    await add.getByRole('button', { name: 'Add source' }).click();
-    await page.getByRole('link', { name: /Interview 1/ }).click();
-    await expect(page.getByTestId('source-reader')).toContainText('reminder email', {
-      timeout: 30_000,
-    });
-
     // Evidence, then observations, from Resigna Basic; accept them all.
-    const bar = page.getByRole('region', { name: 'AI suggestions for this source' });
-    await bar.getByRole('button', { name: 'Find evidence' }).click();
-    const panel = page.getByTestId('ai-suggestions');
-    const evidence = panel.getByRole('region', { name: 'Suggested evidence' });
-    await evidence.getByRole('button', { name: 'Accept all' }).click();
-    await expect(evidence).toBeHidden();
-    await bar.getByRole('button', { name: 'Suggest observations' }).click();
-    const observations = panel.getByRole('region', { name: 'Suggested observations' });
-    await expect(observations.getByRole('listitem').first()).toBeVisible();
-    while (await observations.isVisible().catch(() => false)) {
-      const count = await observations.getByRole('button', { name: 'Accept' }).count();
-      if (count === 0) break;
-      await observations.getByRole('button', { name: 'Accept' }).first().click();
-      await expect(observations.getByRole('button', { name: 'Accept' })).toHaveCount(count - 1);
-    }
+    await addSourceWithObservations(page, 'Interview 1', TRANSCRIPT);
 
     // The Themes board: everything starts unsorted.
     await page.goto(page.url().replace(/\/sources\/.*/, '?tab=themes'));
@@ -79,7 +91,9 @@ test.describe('Themes', () => {
     const theme = board.getByRole('region', { name: 'Theme: Reminder' });
     // The run shows its steps as it goes.
     const progress = page.getByRole('region', { name: 'AI progress' });
-    await expect(progress).toContainText('Checking each theme groups real observations');
+    await expect(progress).toContainText(
+      'Checking each suggestion uses real observations and themes',
+    );
     await expect(progress).toContainText('done', { timeout: 15_000 });
     // It holds while the pointer is on it, showing "Reading".
     await progress.hover();
@@ -121,5 +135,40 @@ test.describe('Themes', () => {
     await expect(board.getByRole('region', { name: 'Theme: Text messages' })).toContainText(
       '1 observation',
     );
+
+    // A new source later: with themes on the board, the button sorts new observations into them.
+    const themesUrl = page.url();
+    await page.getByRole('tab', { name: /Studies/ }).click();
+    await page.getByRole('link', { name: 'Reminder interviews' }).click();
+    await addSourceWithObservations(page, 'Interview 2', SECOND);
+    await page.goto(themesUrl);
+    await expect(
+      page.getByText('sorts new observations into your themes, or suggests new ones.'),
+    ).toBeVisible();
+    const sort = page.getByRole('button', { name: /^Sort new observations \(\d+\)$/ });
+    await expect(sort).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Suggest themes' })).toHaveCount(0);
+    await sort.click();
+    await expect(progress).toContainText('Sorting new observations');
+    await expect(progress).toContainText('suggested into your themes', { timeout: 15_000 });
+
+    // The new observations wait in the existing theme as suggestions; the theme itself is unchanged.
+    const reminder = board.getByRole('region', { name: 'Theme: Reminder' });
+    const pending = reminder.getByTestId('theme-member-suggestion');
+    await expect(pending.first()).toContainText('which the theme is named after');
+    const before = await pending.count();
+    expect(before).toBeGreaterThan(0);
+    // It isn't counted in the theme until someone adds it.
+    await expect(reminder).toContainText(
+      `2 observations · 2 quotes · 1 of 1 participants · ${before} suggested`,
+    );
+    await reminder.getByRole('button', { name: 'Add to theme' }).first().click();
+    await expect(pending).toHaveCount(before - 1);
+    await expect(reminder).toContainText('3 observations');
+    if (before > 1) {
+      await reminder.getByRole('button', { name: 'Dismiss' }).first().click();
+      await expect(pending).toHaveCount(before - 2);
+      await expect(unsorted).toContainText('1 observation');
+    }
   });
 });

@@ -304,9 +304,12 @@ const THEME_STOPWORDS = new Set(
 const singular = (w: string) => (w.length > 4 && /[^suiy']s$/.test(w) ? w.slice(0, -1) : w);
 
 /**
- * Groups observations into themes: first by a tag that several share, then by
- * a word that several mention (in the observation or its quotes). Each
- * observation goes in one theme; the rest stay unsorted for a person to place.
+ * Groups observations into themes. When the board already has themes, each new
+ * observation that fits one (its tag names the theme, it shares a tag with the
+ * theme's observations, or it mentions the theme's name) is suggested into it.
+ * The rest are grouped into new themes: first by a tag that several share, then
+ * by a word that several mention (in the observation or its quotes). Each
+ * observation goes in one place; the rest stay unsorted for a person to place.
  */
 export function suggestThemes(i: SuggestThemesInput): SuggestThemesOutput {
   const items = i.observations.map((o, n) => ({
@@ -326,6 +329,61 @@ export function suggestThemes(i: SuggestThemesInput): SuggestThemesOutput {
   );
   const used = new Set<string>();
   const themes: SuggestThemesOutput['themes'] = [];
+  const additions: SuggestThemesOutput['additions'] = [];
+
+  // 0. New observations that fit a theme the board already has.
+  const targets = i.themes.map((t, n) => {
+    const tagCounts = new Map<string, { name: string; count: number }>();
+    for (const o of t.observations) {
+      for (const tag of new Set(o.tags.map((x) => x.trim()).filter(Boolean))) {
+        const key = tag.toLowerCase();
+        if (KIND_TAG_NAMES.has(key)) continue;
+        const entry = tagCounts.get(key) ?? { name: tag, count: 0 };
+        entry.count++;
+        tagCounts.set(key, entry);
+      }
+    }
+    const nameWords = keywords(t.name)
+      .filter((w) => !THEME_STOPWORDS.has(w))
+      .map(singular);
+    return {
+      ref: ref('T', n),
+      name: t.name,
+      key: t.name.trim().toLowerCase(),
+      tagCounts,
+      nameWords,
+    };
+  });
+  for (const it of items) {
+    let best: { ref: string; score: number; why: string } | null = null;
+    for (const t of targets) {
+      let score = 0;
+      let why = '';
+      const own = it.tags.map((x) => x.toLowerCase());
+      if (own.includes(t.key) && !KIND_TAG_NAMES.has(t.key)) {
+        score += 3;
+        why = `Tagged “${t.name}”, like this theme.`;
+      }
+      const shared = own
+        .map((x) => t.tagCounts.get(x))
+        .filter((e): e is { name: string; count: number } => !!e)
+        .sort((a, b) => b.count - a.count);
+      if (shared.length) {
+        score += 2 * shared.length;
+        const top = shared[0]!;
+        why ||= `Shares the tag “${top.name}” with ${top.count} ${top.count === 1 ? 'observation' : 'observations'} in this theme.`;
+      }
+      if (t.nameWords.length && t.nameWords.every((w) => it.words.has(w))) {
+        score += 2;
+        why ||= `Mentions “${t.nameWords.join(' ')}”, which the theme is named after.`;
+      }
+      if (score >= 2 && (!best || score > best.score)) best = { ref: t.ref, score, why };
+    }
+    if (best) {
+      used.add(it.ref);
+      additions.push({ observation: it.ref, theme: best.ref, why: best.why });
+    }
+  }
 
   const add = (name: string, group: typeof items, reason: (n: number, who: string) => string) => {
     const free = group.filter((it) => !used.has(it.ref));
@@ -387,7 +445,7 @@ export function suggestThemes(i: SuggestThemesInput): SuggestThemesOutput {
     if (!added) break;
   }
 
-  return { themes: themes.slice(0, 12) };
+  return { themes: themes.slice(0, 12), additions };
 }
 
 // Insights ---------------------------------------------------------------------------
