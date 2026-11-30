@@ -20,6 +20,8 @@ export const queryKeys = {
     /** Everything research-related for one project; invalidate this after any write. */
     project: (projectId: string) => ['research', projectId] as const,
     counts: (projectId: string) => ['research', projectId, 'counts'] as const,
+    transcriptionAllowance: (projectId: string) =>
+      ['research', projectId, 'transcription-allowance'] as const,
     studies: (projectId: string) => ['research', projectId, 'studies'] as const,
     study: (projectId: string, studyId: string) =>
       ['research', projectId, 'study', studyId] as const,
