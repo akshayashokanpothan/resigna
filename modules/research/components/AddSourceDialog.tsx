@@ -29,7 +29,7 @@ import { PASTED_TEXT_MAX, sourceMetadataSchema } from '../schemas/research.schem
 import type { Participant, Study } from '../types/research.types';
 import { SourceMetadataFields } from './SourceMetadataFields';
 import { RecordingTranscriber } from './RecordingTranscriber';
-import { useTranscription } from '../transcription/use-transcription';
+import { useTranscription, useTranscriptionAllowance } from '../transcription/use-transcription';
 
 const addSourceSchema = sourceMetadataSchema
   .extend({
@@ -89,7 +89,7 @@ export function AddSourceDialog({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [recording, setRecording] = useState<File | null>(null);
   const [recordingError, setRecordingError] = useState<string | null>(null);
-  const transcription = useTranscription();
+  const transcription = useTranscription(projectId);
 
   const initial = (): AddSourceValues => ({
     mode: 'paste',
@@ -131,6 +131,7 @@ export function AddSourceDialog({
   };
 
   const mode = useWatch({ control, name: 'mode' });
+  const allowance = useTranscriptionAllowance(projectId, open && mode === 'record');
   const pasted = useWatch({ control, name: 'contentText' }) ?? '';
 
   const chooseFile = (chosen: File | undefined) => {
@@ -280,6 +281,7 @@ export function AddSourceDialog({
                   void transcription.start(recording);
                 }}
                 error={recordingError}
+                allowance={allowance.data ?? null}
               />
             ) : (
               <div className="flex flex-col gap-2 pt-4">

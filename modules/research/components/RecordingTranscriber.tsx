@@ -1,10 +1,11 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Check, Circle, FileAudio, Loader2, ShieldCheck, X } from 'lucide-react';
+import { Check, Circle, Clock, FileAudio, Loader2, ShieldCheck, X } from 'lucide-react';
 import { Button } from '@/shared/components/Button';
 import { cn } from '@/shared/utils/cn';
 import { formatBytes } from '../domain/research.domain';
+import { allowanceSummary, type TranscriptionAllowance } from '../transcription/allowance';
 import type { TranscriptionState } from '../transcription/use-transcription';
 
 export const MAX_RECORDING_BYTES = 1024 * 1024 * 1024;
@@ -16,6 +17,8 @@ interface RecordingTranscriberProps {
   state: TranscriptionState;
   onStart: () => void;
   error?: string | null;
+  /** Monthly minutes for the workspace; null while loading. */
+  allowance?: TranscriptionAllowance | null;
 }
 
 /** Choose a recording and transcribe it on this device, step by step. */
@@ -25,6 +28,7 @@ export function RecordingTranscriber({
   state,
   onStart,
   error,
+  allowance = null,
 }: RecordingTranscriberProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -119,6 +123,16 @@ export function RecordingTranscriber({
         is saved. English only, and you add speaker names afterwards.
       </p>
 
+      {allowance && (
+        <p
+          className="flex items-start gap-2 type-caption text-fg-secondary"
+          data-testid="transcription-allowance"
+        >
+          <Clock size={14} className="mt-px shrink-0" aria-hidden="true" />
+          {allowanceSummary(allowance)}
+        </p>
+      )}
+
       {file && state.status === 'idle' && (
         <div>
           <Button type="button" variant="secondary" onClick={onStart}>
@@ -178,7 +192,7 @@ export function RecordingTranscriber({
             ))}
           </ol>
           {state.error && <p className="type-body-sm text-danger-text">{state.error}</p>}
-          {state.status === 'failed' && file && (
+          {state.status === 'failed' && state.canRetry && file && (
             <div>
               <Button type="button" variant="secondary" size="sm" onClick={onStart}>
                 Try again
