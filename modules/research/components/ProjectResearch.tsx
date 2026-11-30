@@ -10,12 +10,16 @@ import { Skeleton } from '@/shared/components/Skeleton';
 import { Tabs } from '@/shared/components/Tabs';
 import { ROUTES } from '@/shared/constants/routes';
 import {
+  DecisionList,
   InsightList,
+  OpportunityList,
   ObservationList,
   PatternCards,
   ThemeBoard,
+  useDecisions,
   useInsights,
   useObservations,
+  useOpportunities,
   useThemes,
 } from '@/modules/knowledge';
 import { nextParticipantLabel } from '../domain/research.domain';
@@ -37,6 +41,8 @@ const TAB_IDS = [
   'observations',
   'themes',
   'insights',
+  'opportunities',
+  'decisions',
 ] as const;
 type TabId = (typeof TAB_IDS)[number];
 
@@ -96,11 +102,15 @@ export function ProjectResearch({ projectId, readOnly = false, overview }: Proje
   const observations = useObservations(projectId);
   const themes = useThemes(projectId);
   const insights = useInsights(projectId);
+  const opportunities = useOpportunities(projectId);
+  const decisions = useDecisions(projectId);
 
-  // A link to a theme or insight ("#theme-…", "#insight-…") scrolls to it once it has loaded.
-  const loaded = themes.isSuccess && insights.isSuccess;
+  // A link to a card ("#theme-…", "#insight-…", "#opportunity-…", "#decision-…") scrolls to it
+  // once it has loaded.
+  const loaded =
+    themes.isSuccess && insights.isSuccess && opportunities.isSuccess && decisions.isSuccess;
   useEffect(() => {
-    if (!loaded || !/^#(theme|insight)-/.test(window.location.hash)) return;
+    if (!loaded || !/^#(theme|insight|opportunity|decision)-/.test(window.location.hash)) return;
     const el = document.getElementById(window.location.hash.slice(1));
     if (!el) return;
     el.scrollIntoView({ block: 'center', inline: 'center' });
@@ -198,6 +208,12 @@ export function ProjectResearch({ projectId, readOnly = false, overview }: Proje
             label: 'Insights',
             count: insights.data?.filter((i) => i.validationStatus === 'accepted').length,
           },
+          {
+            id: 'opportunities',
+            label: 'Opportunities',
+            count: opportunities.data?.filter((o) => o.validationStatus === 'accepted').length,
+          },
+          { id: 'decisions', label: 'Decisions', count: decisions.data?.length },
         ]}
       >
         {(selected) => (
@@ -329,6 +345,26 @@ export function ProjectResearch({ projectId, readOnly = false, overview }: Proje
                   participantLabels={new Map(participantList.map((p) => [p.id, p.label]))}
                   readOnly={readOnly}
                 />
+              </>
+            )}
+
+            {selected === 'opportunities' && (
+              <>
+                <SectionHeader
+                  title="Opportunities"
+                  description="Problems worth solving, framed as “How might we…” questions, each linked to the insights behind it."
+                />
+                <OpportunityList projectId={projectId} readOnly={readOnly} />
+              </>
+            )}
+
+            {selected === 'decisions' && (
+              <>
+                <SectionHeader
+                  title="Decisions"
+                  description="What the team decided, and the insights and opportunities each decision rests on."
+                />
+                <DecisionList projectId={projectId} readOnly={readOnly} />
               </>
             )}
 

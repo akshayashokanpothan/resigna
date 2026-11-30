@@ -18,6 +18,7 @@ import {
   suggestThemes,
   detectPatterns,
   findGaps,
+  suggestOpportunities,
 } from './rules.provider';
 import { findSignals, keywords } from './signals';
 import type { SuggestThemesInput } from '../../tasks/suggest-themes.v1';
@@ -465,5 +466,55 @@ describe('findGaps', () => {
       expect.objectContaining({ topic: 'Cancelling', theme: 'T1', supports: ['E4'] }),
     ]);
     expect(out.gaps[0]!.why).toContain('rests on 1 of 3 participants (P01)');
+  });
+});
+
+describe('suggestOpportunities (Phase 6a)', () => {
+  const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+
+  it('turns each problem into one How might we, citing the insights it comes from', () => {
+    const out = suggestOpportunities({
+      existing: [],
+      insights: [
+        {
+          id: id(1),
+          statement: 'The participant runs into trouble with “invoice”.',
+          themes: ['Invoice'],
+        },
+        {
+          id: id(2),
+          statement: 'Most participants (3 of 4) run into trouble with “invoice”.',
+          themes: ['Invoice'],
+        },
+        {
+          id: id(3),
+          statement: 'Some participants (2 of 4) want a better way to handle “reminders”.',
+          themes: ['Reminders'],
+        },
+      ],
+    });
+    expect(out.opportunities).toEqual([
+      {
+        statement: 'How might we make “invoice” less of a struggle for people?',
+        insights: ['I1', 'I2'],
+        why: 'From 2 insights about “invoice” that describe a pain point.',
+      },
+      {
+        statement: 'How might we give people a better way to handle “reminders”?',
+        insights: ['I3'],
+        why: 'From the insight “Some participants (2 of 4) want a better way to handle “reminders”.”, which describes a need.',
+      },
+    ]);
+  });
+
+  it('skips ones that already exist and insights with no topic', () => {
+    const out = suggestOpportunities({
+      existing: ['How might we make “invoice” less of a struggle for people?'],
+      insights: [
+        { id: id(1), statement: 'The participant runs into trouble with “invoice”.', themes: [] },
+        { id: id(2), statement: 'It is.', themes: [] },
+      ],
+    });
+    expect(out.opportunities).toEqual([]);
   });
 });

@@ -224,6 +224,71 @@ export interface InsightInput {
   confidenceBasis: string | null;
 }
 
+// Opportunities and decisions (Phase 6a) -----------------------------------------------
+
+export const OPPORTUNITY_KINDS = [
+  'how_might_we',
+  'opportunity',
+  'problem',
+  'recommendation',
+  'hypothesis',
+] as const;
+export type OpportunityKind = (typeof OPPORTUNITY_KINDS)[number];
+export type OpportunityPriority = 'now' | 'next' | 'later';
+
+/** A design opportunity (HMW, problem, recommendation…) and the insights it comes from. */
+export interface Opportunity {
+  id: string;
+  projectId: string;
+  kind: OpportunityKind;
+  title: string;
+  description: string | null;
+  priority: OpportunityPriority | null;
+  origin: Origin;
+  /** 'suggested' (AI, waiting for review) or 'accepted'. */
+  validationStatus: ValidationStatus;
+  aiRationale: string | null;
+  createdAt: string;
+  insightIds: string[];
+  decisionIds: string[];
+}
+
+export interface OpportunityInput {
+  kind: OpportunityKind;
+  title: string;
+  description: string | null;
+  priority: OpportunityPriority | null;
+  insightIds: string[];
+}
+
+export const DECISION_STATUSES = ['proposed', 'accepted', 'rejected', 'superseded'] as const;
+export type DecisionStatus = (typeof DECISION_STATUSES)[number];
+
+/** A product or design decision and what it rests on. Made by people only. */
+export interface Decision {
+  id: string;
+  projectId: string;
+  title: string;
+  rationale: string | null;
+  status: DecisionStatus;
+  decidedAt: string | null;
+  supersededBy: string | null;
+  createdAt: string;
+  insightIds: string[];
+  opportunityIds: string[];
+}
+
+export interface DecisionInput {
+  title: string;
+  rationale: string | null;
+  status: Exclude<DecisionStatus, 'superseded'>;
+  insightIds: string[];
+  opportunityIds: string[];
+}
+
+/** Why an insight that something rests on no longer stands on evidence. */
+export type InsightRisk = 'rejected' | 'no_evidence';
+
 // Pattern cards (Phase 4) ---------------------------------------------------------
 
 /** A quote a pattern card rests on, or one that pushes back. */
