@@ -7,6 +7,7 @@ import {
   suggestThemesV1,
   detectPatternsV1,
   findGapsV1,
+  draftPersonaV1,
 } from '../../tasks';
 import {
   RulesProvider,
@@ -19,9 +20,11 @@ import {
   detectPatterns,
   findGaps,
   suggestOpportunities,
+  draftPersona,
 } from './rules.provider';
 import { findSignals, keywords } from './signals';
 import type { SuggestThemesInput } from '../../tasks/suggest-themes.v1';
+import type { DraftPersonaInput } from '../../tasks/draft-persona.v1';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
@@ -516,5 +519,80 @@ describe('suggestOpportunities (Phase 6a)', () => {
       ],
     });
     expect(out.opportunities).toEqual([]);
+  });
+});
+
+describe('draftPersona (Phase 6b)', () => {
+  const input: DraftPersonaInput = {
+    participants: [
+      { label: 'P01', attributes: { Role: 'Freelancer', City: 'Pune' } },
+      { label: 'P02', attributes: { Role: 'Freelancer' } },
+      { label: 'P03', attributes: { Role: 'Agency owner' } },
+    ],
+    insights: [
+      {
+        id: id(1),
+        statement: 'Most participants (2 of 3) run into trouble with “invoice”.',
+        themes: ['Invoice'],
+        evidenceIds: [id(11), id(12)],
+      },
+      {
+        id: id(2),
+        statement: 'One participant (1 of 3) has a routine around “phone”.',
+        themes: [],
+        evidenceIds: [id(13)],
+      },
+      {
+        id: id(3),
+        statement: 'Reports are shared weekly with the team',
+        themes: [],
+        evidenceIds: [],
+      },
+    ],
+    evidence: [
+      {
+        id: id(11),
+        participant: 'P01',
+        text: 'The invoice reminder never arrived and that is so frustrating.',
+      },
+      { id: id(12), participant: 'P02', text: 'I always forget to send the invoice.' },
+      { id: id(13), participant: 'P01', text: 'I usually send the invoice from my phone.' },
+    ],
+  };
+
+  it('puts each insight in its section, citing it and its quotes', () => {
+    const out = draftPersona(input);
+    expect(draftPersonaV1.output.safeParse(out).success).toBe(true);
+    expect(out.painPoints).toEqual([
+      { text: 'Gets frustrated by “invoice”.', insights: ['I1'], quotes: ['E1', 'E2'] },
+    ]);
+    expect(out.goals).toEqual([
+      { text: 'Wants “invoice” to go smoothly.', insights: ['I1'], quotes: [] },
+    ]);
+    expect(out.behaviours.map((l) => l.text)).toEqual([
+      'Has a routine around “phone”.',
+      'Reports are shared weekly with the team.',
+    ]);
+    expect(out.needs).toEqual([]);
+  });
+
+  it('names it by the shared role and says who it rests on', () => {
+    const out = draftPersona(input);
+    expect(out.name).toBe('The freelancer');
+    expect(out.basedOn).toBe('P01, P02, P03 · Role: Freelancer (2 of 3)');
+    expect(out.summary).toContain('3 accepted insights and 3 participants');
+  });
+
+  it('picks up to three quotes, different people first', () => {
+    const out = draftPersona(input);
+    expect(out.quotes.map((q) => q.quote)).toEqual(['E1', 'E2', 'E3']);
+    const cited = draftPersonaV1.citedEvidenceIds(out, input);
+    expect(new Set(cited)).toEqual(new Set([id(11), id(12), id(13)]));
+  });
+
+  it('falls back to the main topic for a name', () => {
+    const out = draftPersona({ ...input, participants: [] });
+    expect(out.name).toBe('The invoice user');
+    expect(out.basedOn).toBe('No participants linked yet');
   });
 });

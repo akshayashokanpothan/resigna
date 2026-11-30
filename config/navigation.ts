@@ -75,17 +75,16 @@ const allNavItems: NavItem[] = [
   {
     id: 'artifacts',
     label: 'Artifacts',
-    href: '/artifacts',
+    href: ROUTES.artifacts,
     icon: Layers,
     description: 'Personas, journey maps, reports and research summaries',
-    disabled: true,
   },
 ];
 
 const byId = (ids: string[]) => allNavItems.filter((item) => ids.includes(item.id));
 
 export const primaryNavItems = byId(['overview', 'research']);
-export const workspaceNavItems = byId(['projects']);
+export const workspaceNavItems = byId(['projects', 'artifacts']);
 export const comingSoonNavItems = allNavItems.filter((item) => item.disabled);
 
 export const bottomNavItems: NavItem[] = [

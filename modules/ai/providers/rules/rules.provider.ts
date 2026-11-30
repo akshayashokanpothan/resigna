@@ -13,6 +13,7 @@ import type {
   SuggestOpportunitiesInput,
   SuggestOpportunitiesOutput,
 } from '../../tasks/suggest-opportunities.v1';
+import type { DraftPersonaInput, DraftPersonaOutput } from '../../tasks/draft-persona.v1';
 import { ref } from '../../tasks/refs';
 import { findPositive, findSignals, keywords, type SignalHit, type SignalKind } from './signals';
 
@@ -40,6 +41,7 @@ export class RulesProvider implements AIProvider {
     else if (key === 'find-gaps@1') output = findGaps(input as FindGapsInput);
     else if (key === 'suggest-opportunities@1')
       output = suggestOpportunities(input as SuggestOpportunitiesInput);
+    else if (key === 'draft-persona@1') output = draftPersona(input as DraftPersonaInput);
     else throw new Error(`Resigna Basic can't do ${key} yet.`);
     return { output, usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 }, model: 'basic-1' };
   }
@@ -902,4 +904,152 @@ export function suggestOpportunities(i: SuggestOpportunitiesInput): SuggestOppor
     });
   }
   return { opportunities: opportunities.slice(0, 30) };
+}
+
+// Personas (Phase 6b) -----------------------------------------------------------------
+
+type PersonaSection = 'goals' | 'needs' | 'painPoints' | 'behaviours';
+
+const PERSONA_SECTION: Record<SignalKind, PersonaSection> = {
+  goal: 'goals',
+  need: 'needs',
+  expectation: 'needs',
+  pain_point: 'painPoints',
+  emotion: 'painPoints',
+  behaviour: 'behaviours',
+  workaround: 'behaviours',
+};
+
+const PERSONA_LINE: Record<SignalKind, (topic: string) => string> = {
+  goal: (t) => `Wants to get ${t} done with as little effort as possible.`,
+  need: (t) => `Needs a better way to handle ${t}.`,
+  expectation: (t) => `Expects ${t} to just work.`,
+  pain_point: (t) => `Gets frustrated by ${t}.`,
+  emotion: (t) => `Feels strongly about ${t}.`,
+  behaviour: (t) => `Has a routine around ${t}.`,
+  workaround: (t) => `Works around ${t} on their own.`,
+};
+
+/** Attribute names that describe who someone is, for the persona's name. */
+const ROLE_KEY = /^(?:role|job|job title|title|occupation|segment|profession)$/i;
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * A persona from accepted insights: each insight becomes a line in the section
+ * its kind belongs to (pain points, needs, goals, behaviours), worded about the
+ * person and citing the insight and up to two of its quotes. A pain point also
+ * gives a goal ("wants it to go smoothly"). Insights of no clear kind become
+ * behaviours in their own words. Up to three quotes from different people
+ * bring it to life. Named by the role most participants share, or the main topic.
+ */
+export function draftPersona(i: DraftPersonaInput): DraftPersonaOutput {
+  const evidenceRef = new Map(i.evidence.map((e, n) => [e.id, ref('E', n)]));
+  const sections: Record<PersonaSection, Map<string, { insights: string[]; quotes: string[] }>> = {
+    goals: new Map(),
+    needs: new Map(),
+    painPoints: new Map(),
+    behaviours: new Map(),
+  };
+  const add = (section: PersonaSection, text: string, insightRef: string, quotes: string[]) => {
+    const line = sections[section].get(text) ?? { insights: [], quotes: [] };
+    if (!line.insights.includes(insightRef)) line.insights.push(insightRef);
+    for (const q of quotes)
+      if (!line.quotes.includes(q) && line.quotes.length < 2) line.quotes.push(q);
+    sections[section].set(text, line);
+  };
+
+  const topics: string[] = [];
+  i.insights.forEach((insight, n) => {
+    const insightRef = ref('I', n);
+    const quotes = insight.evidenceIds
+      .map((id) => evidenceRef.get(id))
+      .filter((r): r is string => !!r)
+      .slice(0, 2);
+    const kind = insightKind(insight.statement);
+    const topic = insightTopic(insight);
+    if (topic) topics.push(topic);
+    if (!kind || !topic) {
+      add('behaviours', cap(insight.statement.trim().replace(/[.!?]*$/, '.')), insightRef, quotes);
+      return;
+    }
+    const t = `“${topic}”`;
+    add(PERSONA_SECTION[kind], PERSONA_LINE[kind](t), insightRef, quotes);
+    if (kind === 'pain_point') add('goals', `Wants ${t} to go smoothly.`, insightRef, []);
+  });
+
+  const lines = (section: PersonaSection) =>
+    [...sections[section]].slice(0, 8).map(([text, l]) => ({ text, ...l }));
+
+  // Quotes: one per insight, from different people where possible, long enough to read.
+  const byId = new Map(i.evidence.map((e) => [e.id, e]));
+  const picked: string[] = [];
+  const people = new Set<string | null>();
+  for (const pass of [true, false]) {
+    for (const insight of i.insights) {
+      if (picked.length >= 3) break;
+      const quote = insight.evidenceIds
+        .map((id) => byId.get(id))
+        .find(
+          (e) =>
+            !!e &&
+            !picked.includes(e.id) &&
+            wordCount(e.text) >= 4 &&
+            (!pass || !people.has(e.participant)),
+        );
+      if (!quote) continue;
+      picked.push(quote.id);
+      people.add(quote.participant);
+    }
+  }
+
+  // Who it rests on: participant codes, and attributes most of them share.
+  const total = i.participants.length;
+  const shared: string[] = [];
+  const counts = new Map<string, { key: string; value: string; n: number }>();
+  for (const p of i.participants)
+    for (const [key, value] of Object.entries(p.attributes)) {
+      if (!value.trim()) continue;
+      const k = `${key.toLowerCase()}=${value.trim().toLowerCase()}`;
+      const c = counts.get(k) ?? { key, value: value.trim(), n: 0 };
+      c.n++;
+      counts.set(k, c);
+    }
+  for (const c of [...counts.values()].sort((a, b) => b.n - a.n))
+    if (c.n / total > 0.5 && shared.length < 4)
+      shared.push(`${cap(c.key)}: ${c.value} (${c.n} of ${total})`);
+  const role = [...counts.values()]
+    .filter((c) => ROLE_KEY.test(c.key))
+    .sort((a, b) => b.n - a.n)[0];
+
+  const mainTopic = topics[0];
+  const name = role
+    ? `The ${role.value.toLowerCase()}`
+    : mainTopic
+      ? `The ${mainTopic} user`
+      : 'Primary persona';
+  const firstLine = lines('painPoints')[0] ?? lines('needs')[0] ?? lines('goals')[0];
+  const summary = [
+    `Drafted from ${plural(i.insights.length, 'accepted insight')}${total ? ` and ${plural(total, 'participant')}` : ''}.`,
+    firstLine
+      ? `Above all, ${firstLine.text.charAt(0).toLowerCase()}${firstLine.text.slice(1)}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const basedOn = [
+    total ? i.participants.map((p) => p.label).join(', ') : 'No participants linked yet',
+    ...shared,
+  ].join(' · ');
+
+  return {
+    name: name.slice(0, 80),
+    summary: summary.slice(0, 400),
+    basedOn: basedOn.slice(0, 300),
+    goals: lines('goals'),
+    needs: lines('needs'),
+    painPoints: lines('painPoints'),
+    behaviours: lines('behaviours'),
+    quotes: picked.map((id) => ({ quote: evidenceRef.get(id)! })),
+  };
 }

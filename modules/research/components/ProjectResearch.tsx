@@ -22,6 +22,7 @@ import {
   useOpportunities,
   useThemes,
 } from '@/modules/knowledge';
+import { ArtifactList, useArtifacts } from '@/modules/artifacts';
 import { nextParticipantLabel } from '../domain/research.domain';
 import { useParticipants, useSources, useStudies } from '../hooks/use-research';
 import type { Participant } from '../types/research.types';
@@ -43,6 +44,7 @@ const TAB_IDS = [
   'insights',
   'opportunities',
   'decisions',
+  'artifacts',
 ] as const;
 type TabId = (typeof TAB_IDS)[number];
 
@@ -104,6 +106,7 @@ export function ProjectResearch({ projectId, readOnly = false, overview }: Proje
   const insights = useInsights(projectId);
   const opportunities = useOpportunities(projectId);
   const decisions = useDecisions(projectId);
+  const artifacts = useArtifacts(projectId);
 
   // A link to a card ("#theme-…", "#insight-…", "#opportunity-…", "#decision-…") scrolls to it
   // once it has loaded.
@@ -214,6 +217,7 @@ export function ProjectResearch({ projectId, readOnly = false, overview }: Proje
             count: opportunities.data?.filter((o) => o.validationStatus === 'accepted').length,
           },
           { id: 'decisions', label: 'Decisions', count: decisions.data?.length },
+          { id: 'artifacts', label: 'Artifacts', count: artifacts.data?.length },
         ]}
       >
         {(selected) => (
@@ -365,6 +369,20 @@ export function ProjectResearch({ projectId, readOnly = false, overview }: Proje
                   description="What the team decided, and the insights and opportunities each decision rests on."
                 />
                 <DecisionList projectId={projectId} readOnly={readOnly} />
+              </>
+            )}
+
+            {selected === 'artifacts' && (
+              <>
+                <SectionHeader
+                  title="Artifacts"
+                  description="Personas built from your insights. Every line cites the evidence it rests on, and each save keeps a version."
+                />
+                <ArtifactList
+                  projectId={projectId}
+                  participantLabels={new Map(participantList.map((p) => [p.id, p.label]))}
+                  readOnly={readOnly}
+                />
               </>
             )}
 
