@@ -54,6 +54,9 @@ export const SIGNALS: Signal[] = [
       'unclear',
       'complicated',
       'messy',
+      'a pain',
+      'late',
+      'overdue',
     ],
   },
   {
@@ -97,12 +100,19 @@ export const SIGNALS: Signal[] = [
       'write it down',
       'wrote it down',
       'screenshot*',
-      'called',
+      // Not bare "called": "a studio called Northlight" isn't a workaround.
+      'i called',
+      'we called',
+      'called them',
+      'called the',
+      'called back',
       'call them',
       'again',
       'double-check*',
       'double check*',
       'check again',
+      'sticky note*',
+      'reminder*',
     ],
   },
   {
@@ -222,7 +232,7 @@ export function findSignals(text: string): SignalHit[] {
 
 const STOPWORDS = new Set(
   (
-    'a about above after again all also am an and any are as at be because been before being ' +
+    'a about above every after again all also am an and any are as at be because been before being ' +
     'below between both but by can could did do does doing down during each few for from ' +
     'further had has have having he her here hers him his how i if in into is it its itself ' +
     'just me more most my myself no nor not now of off on once only or other our ours out over ' +

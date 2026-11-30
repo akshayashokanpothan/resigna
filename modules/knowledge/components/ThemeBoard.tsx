@@ -5,6 +5,9 @@ import Link from 'next/link';
 import {
   ArrowRightLeft,
   Check,
+  CopyPlus,
+  Columns3,
+  List,
   ChevronDown,
   ChevronRight,
   Layers,
@@ -84,6 +87,7 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
   const [naming, setNaming] = useState<{ theme?: Theme } | null>(null);
   const [deleting, setDeleting] = useState<Theme | null>(null);
   const [dropTarget, setDropTarget] = useState<ColumnId | undefined>(undefined);
+  const [view, setView] = useState<'board' | 'list'>('board');
 
   if (themes.isLoading || observations.isLoading) {
     return <p className="p-4 type-body-sm text-fg-secondary">Loading…</p>;
@@ -98,6 +102,12 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
   const unsorted = (observations.data ?? []).filter((o) => !grouped.has(o.id));
   const suggested = themeList.filter((t) => t.validationStatus === 'suggested');
   const accepted = themeList.filter((t) => t.validationStatus === 'accepted');
+  // An observation can sit in several themes; each card names the others.
+  const themesOf = new Map<string, Theme[]>();
+  for (const t of [...suggested, ...accepted]) {
+    for (const m of t.members)
+      themesOf.set(m.observationId, [...(themesOf.get(m.observationId) ?? []), t]);
+  }
   // Once the board has themes, the AI sorts new observations into them before suggesting new ones.
   const sorting = accepted.length > 0;
   const minUnsorted = sorting ? 1 : 2;
@@ -129,34 +139,62 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
                   : 'groups unsorted observations that share tags or words.'
               }`}
       </span>
-      {!readOnly && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            leadingIcon={Sparkles}
-            disabled={!aiOn || atCap || suggest.isPending || unsorted.length < minUnsorted}
-            title={
-              unsorted.length >= minUnsorted
-                ? undefined
-                : sorting
-                  ? 'All observations are in a theme'
-                  : 'Needs at least two unsorted observations'
-            }
-            isLoading={suggest.isPending}
-            loadingText={sorting ? 'Sorting…' : 'Grouping…'}
-            onClick={() => suggest.mutate({ sorting })}
-          >
-            {sorting
-              ? unsorted.length > 0
-                ? `Sort new observations (${unsorted.length})`
-                : 'All observations are in a theme'
-              : 'Suggest themes'}
-          </Button>
-          <Button size="sm" variant="secondary" leadingIcon={Plus} onClick={() => setNaming({})}>
-            New theme
-          </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <div
+          role="group"
+          aria-label="View"
+          className="flex rounded-control border border-border bg-surface p-0.5"
+        >
+          {(
+            [
+              { id: 'board', label: 'Board', icon: Columns3 },
+              { id: 'list', label: 'List', icon: List },
+            ] as const
+          ).map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              aria-pressed={view === v.id}
+              onClick={() => setView(v.id)}
+              className={cn(
+                'inline-flex h-7 items-center gap-1.5 rounded-xs px-2 type-label focus-ring',
+                view === v.id ? 'bg-layer-selected text-fg' : 'text-fg-secondary hover:text-fg',
+              )}
+            >
+              <v.icon size={14} aria-hidden="true" />
+              {v.label}
+            </button>
+          ))}
         </div>
-      )}
+        {!readOnly && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              leadingIcon={Sparkles}
+              disabled={!aiOn || atCap || suggest.isPending || unsorted.length < minUnsorted}
+              title={
+                unsorted.length >= minUnsorted
+                  ? undefined
+                  : sorting
+                    ? 'All observations are in a theme'
+                    : 'Needs at least two unsorted observations'
+              }
+              isLoading={suggest.isPending}
+              loadingText={sorting ? 'Sorting…' : 'Grouping…'}
+              onClick={() => suggest.mutate({ sorting })}
+            >
+              {sorting
+                ? unsorted.length > 0
+                  ? `Sort new observations (${unsorted.length})`
+                  : 'All observations are in a theme'
+                : 'Suggest themes'}
+            </Button>
+            <Button size="sm" variant="secondary" leadingIcon={Plus} onClick={() => setNaming({})}>
+              New theme
+            </Button>
+          </div>
+        )}
+      </div>
     </div>
   );
 
@@ -220,6 +258,7 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
                 )
               : undefined
           }
+          alsoIn={(themesOf.get(o.id) ?? []).filter((t) => t.id !== column).map((t) => t.name)}
           reviewing={actions.reviewMember.isPending}
           onReview={(accept) =>
             theme && actions.reviewMember.mutate({ themeId: theme.id, observationId: o.id, accept })
@@ -228,12 +267,25 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
             ...accepted
               .concat(suggested)
               .filter((t) => t.id !== column && !t.members.some((m) => m.observationId === o.id))
-              .map<MenuItem>((t) => ({
-                id: t.id,
-                label: `${column ? 'Move' : 'Add'} to “${t.name}”`,
-                icon: ArrowRightLeft,
-                onSelect: () => move(o.id, column, t.id),
-              })),
+              .flatMap<MenuItem>((t) => [
+                {
+                  id: t.id,
+                  label: `${column ? 'Move' : 'Add'} to “${t.name}”`,
+                  icon: ArrowRightLeft,
+                  onSelect: () => move(o.id, column, t.id),
+                },
+                // In a theme already: it can sit in this one too (an observation can be in several).
+                ...(column
+                  ? [
+                      {
+                        id: `also-${t.id}`,
+                        label: `Also add to “${t.name}”`,
+                        icon: CopyPlus,
+                        onSelect: () => move(o.id, null, t.id),
+                      },
+                    ]
+                  : []),
+              ]),
             ...(column
               ? [
                   {
@@ -264,122 +316,136 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
       <div className="bg-canvas">
         <AIRunSteps runKey={themesRunKey(projectId)} className="mx-3 mt-3 max-w-2xl" />
       </div>
-      <div className="flex gap-3 overflow-x-auto bg-canvas p-3" data-testid="theme-board">
-        <section
-          aria-label="Unsorted observations"
-          className={cn(
-            'flex w-72 shrink-0 flex-col rounded-card border border-border bg-surface',
-            dropTarget === null && 'ring-2 ring-accent',
-          )}
-          {...columnProps(null)}
-        >
-          <header className="border-b border-border px-3 py-2.5">
-            <h3 className="type-label text-fg">Unsorted</h3>
-            <p className="type-caption text-fg-secondary">{countLine(unsorted, total)}</p>
-          </header>
-          {renderCards(unsorted, null)}
-        </section>
+      {view === 'list' ? (
+        <ThemeListView
+          projectId={projectId}
+          themes={[...suggested, ...accepted]}
+          unsorted={unsorted}
+          membersOf={membersOf}
+          themesOf={themesOf}
+          totalParticipants={total}
+          participantLabels={participantLabels}
+        />
+      ) : (
+        <div className="flex gap-3 overflow-x-auto bg-canvas p-3" data-testid="theme-board">
+          <section
+            aria-label="Unsorted observations"
+            className={cn(
+              'flex w-72 shrink-0 flex-col rounded-card border border-border bg-surface',
+              dropTarget === null && 'ring-2 ring-accent',
+            )}
+            {...columnProps(null)}
+          >
+            <header className="border-b border-border px-3 py-2.5">
+              <h3 className="type-label text-fg">Unsorted</h3>
+              <p className="type-caption text-fg-secondary">{countLine(unsorted, total)}</p>
+            </header>
+            {renderCards(unsorted, null)}
+          </section>
 
-        {[...suggested, ...accepted].map((t) => {
-          const members = membersOf(t);
-          const isSuggestion = t.validationStatus === 'suggested';
-          // Observations AI suggested into an accepted theme count once someone adds them.
-          const pendingIds = new Set(
-            t.members.filter((m) => m.validationStatus === 'suggested').map((m) => m.observationId),
-          );
-          return (
-            <section
-              key={t.id}
-              aria-label={`Theme: ${t.name}`}
-              className={cn(
-                'flex w-72 shrink-0 flex-col rounded-card border bg-surface',
-                isSuggestion ? 'border-accent-border border-dashed' : 'border-border',
-                dropTarget === t.id && 'ring-2 ring-accent',
-              )}
-              {...columnProps(t.id)}
-            >
-              <header className="flex flex-col gap-1.5 border-b border-border px-3 py-2.5">
-                <div className="flex items-start gap-2">
-                  <div className="min-w-0 flex-1">
-                    <h3 className="type-label text-fg">{t.name}</h3>
-                    <p className="type-caption text-fg-secondary">
-                      {countLine(
-                        isSuggestion ? members : members.filter((o) => !pendingIds.has(o.id)),
-                        total,
-                      )}
-                      {!isSuggestion && pendingIds.size > 0 && (
-                        <span className="text-accent-text"> · {pendingIds.size} suggested</span>
-                      )}
-                    </p>
-                  </div>
-                  {!readOnly && (
-                    <Menu
-                      label={`Actions for theme ${t.name}`}
-                      align="end"
-                      items={[
-                        {
-                          id: 'rename',
-                          label: 'Rename',
-                          icon: Pencil,
-                          onSelect: () => setNaming({ theme: t }),
-                        },
-                        {
-                          id: 'delete',
-                          label: 'Delete theme',
-                          icon: Trash2,
-                          destructive: true,
-                          onSelect: () => setDeleting(t),
-                        },
-                      ]}
-                      trigger={(props) => (
-                        <IconButton
-                          {...props}
-                          icon={MoreHorizontal}
-                          size="sm"
-                          label={`Actions for theme ${t.name}`}
-                          tooltipSide="left"
-                        />
-                      )}
-                    />
-                  )}
-                </div>
-                {isSuggestion && (
-                  <div className="flex flex-col gap-2">
-                    <span className="flex items-center gap-1.5">
-                      <Badge tone="accent">AI suggestion</Badge>
-                    </span>
-                    {t.aiRationale && (
-                      <p className="type-caption text-fg-secondary">{t.aiRationale}</p>
-                    )}
-                    {!readOnly && (
-                      <div className="flex gap-2">
-                        <Button
-                          size="sm"
-                          leadingIcon={Check}
-                          disabled={actions.review.isPending}
-                          onClick={() => actions.review.mutate({ id: t.id, accept: true })}
-                        >
-                          Accept
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          leadingIcon={X}
-                          disabled={actions.review.isPending}
-                          onClick={() => actions.review.mutate({ id: t.id, accept: false })}
-                        >
-                          Dismiss
-                        </Button>
-                      </div>
-                    )}
-                  </div>
+          {[...suggested, ...accepted].map((t) => {
+            const members = membersOf(t);
+            const isSuggestion = t.validationStatus === 'suggested';
+            // Observations AI suggested into an accepted theme count once someone adds them.
+            const pendingIds = new Set(
+              t.members
+                .filter((m) => m.validationStatus === 'suggested')
+                .map((m) => m.observationId),
+            );
+            return (
+              <section
+                key={t.id}
+                aria-label={`Theme: ${t.name}`}
+                className={cn(
+                  'flex w-72 shrink-0 flex-col rounded-card border bg-surface',
+                  isSuggestion ? 'border-accent-border border-dashed' : 'border-border',
+                  dropTarget === t.id && 'ring-2 ring-accent',
                 )}
-              </header>
-              {renderCards(members, t.id, t)}
-            </section>
-          );
-        })}
-      </div>
+                {...columnProps(t.id)}
+              >
+                <header className="flex flex-col gap-1.5 border-b border-border px-3 py-2.5">
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="type-label text-fg">{t.name}</h3>
+                      <p className="type-caption text-fg-secondary">
+                        {countLine(
+                          isSuggestion ? members : members.filter((o) => !pendingIds.has(o.id)),
+                          total,
+                        )}
+                        {!isSuggestion && pendingIds.size > 0 && (
+                          <span className="text-accent-text"> · {pendingIds.size} suggested</span>
+                        )}
+                      </p>
+                    </div>
+                    {!readOnly && (
+                      <Menu
+                        label={`Actions for theme ${t.name}`}
+                        align="end"
+                        items={[
+                          {
+                            id: 'rename',
+                            label: 'Rename',
+                            icon: Pencil,
+                            onSelect: () => setNaming({ theme: t }),
+                          },
+                          {
+                            id: 'delete',
+                            label: 'Delete theme',
+                            icon: Trash2,
+                            destructive: true,
+                            onSelect: () => setDeleting(t),
+                          },
+                        ]}
+                        trigger={(props) => (
+                          <IconButton
+                            {...props}
+                            icon={MoreHorizontal}
+                            size="sm"
+                            label={`Actions for theme ${t.name}`}
+                            tooltipSide="left"
+                          />
+                        )}
+                      />
+                    )}
+                  </div>
+                  {isSuggestion && (
+                    <div className="flex flex-col gap-2">
+                      <span className="flex items-center gap-1.5">
+                        <Badge tone="accent">AI suggestion</Badge>
+                      </span>
+                      {t.aiRationale && (
+                        <p className="type-caption text-fg-secondary">{t.aiRationale}</p>
+                      )}
+                      {!readOnly && (
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            leadingIcon={Check}
+                            disabled={actions.review.isPending}
+                            onClick={() => actions.review.mutate({ id: t.id, accept: true })}
+                          >
+                            Accept
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            leadingIcon={X}
+                            disabled={actions.review.isPending}
+                            onClick={() => actions.review.mutate({ id: t.id, accept: false })}
+                          >
+                            Dismiss
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </header>
+                {renderCards(members, t.id, t)}
+              </section>
+            );
+          })}
+        </div>
+      )}
 
       <ThemeNameDialog
         open={!!naming}
@@ -415,6 +481,7 @@ function ThemeCard({
   readOnly,
   moveItems,
   suggestion,
+  alsoIn = [],
   reviewing,
   onReview,
 }: {
@@ -426,6 +493,8 @@ function ThemeCard({
   moveItems: MenuItem[];
   /** Set when AI suggested this observation for an accepted theme and nobody has reviewed it. */
   suggestion?: ThemeMember;
+  /** Names of the other themes this observation sits in. */
+  alsoIn?: string[];
   reviewing?: boolean;
   onReview?: (accept: boolean) => void;
 }) {
@@ -480,6 +549,11 @@ function ThemeCard({
         {o.kind && <Badge tone="neutral">{OBSERVATION_KIND_LABELS[o.kind]}</Badge>}
         {people.length > 0 && <span>{people.join(', ')}</span>}
       </div>
+      {alsoIn.length > 0 && (
+        <p className="type-caption text-fg-muted">
+          Also in {alsoIn.map((n) => `“${n}”`).join(', ')}
+        </p>
+      )}
       {o.evidence.length > 0 && (
         <>
           <button
@@ -618,5 +692,101 @@ function ThemeNameForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+/**
+ * The same themes as a list: each theme with its counts and observations,
+ * then Unsorted. Easier to scan and read aloud than columns; edits stay on
+ * the board.
+ */
+function ThemeListView({
+  projectId,
+  themes,
+  unsorted,
+  membersOf,
+  themesOf,
+  totalParticipants,
+  participantLabels,
+}: {
+  projectId: string;
+  themes: Theme[];
+  unsorted: Observation[];
+  membersOf: (t: Theme) => Observation[];
+  themesOf: Map<string, Theme[]>;
+  totalParticipants: number;
+  participantLabels: Map<string, string>;
+}) {
+  const row = (o: Observation, current: string | null) => {
+    const people = [...participantsOf([o])]
+      .map((id) => participantLabels.get(id))
+      .filter(Boolean)
+      .sort();
+    const others = (themesOf.get(o.id) ?? []).filter((t) => t.id !== current);
+    const quote = o.evidence[0];
+    return (
+      <li key={o.id} className="flex flex-col gap-1 px-4 py-2.5">
+        <p className="type-body-sm text-fg">{o.content}</p>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 type-caption text-fg-muted">
+          {o.kind && <Badge tone="neutral">{OBSERVATION_KIND_LABELS[o.kind]}</Badge>}
+          {people.length > 0 && <span>{people.join(', ')}</span>}
+          {o.evidence.length > 0 && quote && (
+            <Link
+              href={ROUTES.source(projectId, quote.sourceId, quote.evidenceId)}
+              className="rounded-xs text-accent-text hover:underline focus-ring"
+            >
+              {o.evidence.length} {o.evidence.length === 1 ? 'quote' : 'quotes'}
+            </Link>
+          )}
+          {others.length > 0 && <span>Also in {others.map((t) => `“${t.name}”`).join(', ')}</span>}
+        </div>
+      </li>
+    );
+  };
+  const block = (
+    key: string,
+    title: string,
+    list: Observation[],
+    current: string | null,
+    suggestion?: boolean,
+  ) => (
+    <section
+      key={key}
+      aria-label={current ? `Theme: ${title}` : 'Unsorted observations'}
+      className="rounded-card border border-border bg-surface"
+    >
+      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-border px-4 py-2.5">
+        <h3 className="type-label text-fg">{title}</h3>
+        {suggestion && <Badge tone="accent">AI suggestion</Badge>}
+        <p className="type-caption text-fg-secondary">{countLine(list, totalParticipants)}</p>
+      </header>
+      {list.length === 0 ? (
+        <p className="px-4 py-3 type-caption text-fg-muted">No observations</p>
+      ) : (
+        <ul role="list" className="divide-y divide-border">
+          {list.map((o) => row(o, current))}
+        </ul>
+      )}
+    </section>
+  );
+  return (
+    <div className="flex flex-col gap-3 bg-canvas p-3" data-testid="theme-list">
+      {themes.map((t) =>
+        block(
+          t.id,
+          t.name,
+          t.validationStatus === 'accepted'
+            ? membersOf(t).filter((o) =>
+                t.members.some(
+                  (m) => m.observationId === o.id && m.validationStatus === 'accepted',
+                ),
+              )
+            : membersOf(t),
+          t.id,
+          t.validationStatus === 'suggested',
+        ),
+      )}
+      {block('unsorted', 'Unsorted', unsorted, null)}
+    </div>
   );
 }

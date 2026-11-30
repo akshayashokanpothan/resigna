@@ -7,6 +7,7 @@ import type {
 import type { SuggestTagsInput, SuggestTagsOutput } from '../../tasks/suggest-tags.v1';
 import type { SuggestThemesInput, SuggestThemesOutput } from '../../tasks/suggest-themes.v1';
 import type { DraftInsightsInput, DraftInsightsOutput } from '../../tasks/draft-insights.v1';
+import type { DetectPatternsInput, DetectPatternsOutput } from '../../tasks/detect-patterns.v1';
 import { ref } from '../../tasks/refs';
 import { findPositive, findSignals, keywords, type SignalHit, type SignalKind } from './signals';
 
@@ -30,6 +31,7 @@ export class RulesProvider implements AIProvider {
     else if (key === 'suggest-tags@1') output = suggestTags(input as SuggestTagsInput);
     else if (key === 'suggest-themes@1') output = suggestThemes(input as SuggestThemesInput);
     else if (key === 'draft-insights@1') output = draftInsights(input as DraftInsightsInput);
+    else if (key === 'detect-patterns@1') output = detectPatterns(input as DetectPatternsInput);
     else throw new Error(`Resigna Basic can't do ${key} yet.`);
     return { output, usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 }, model: 'basic-1' };
   }
@@ -108,6 +110,11 @@ const NAME =
   /\b(?:[Mm]y name is|[Mm]y name['’]s|[Ii]['’]m called|[Cc]all me|[Tt]his is)\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)/g;
 const ORG =
   /\b(?:[Ww]ork(?:s|ed|ing)? (?:at|for)|[Ee]mployed by|[Jj]ob at|[Ii]['’]m at|[Jj]oined)\s+([A-Z][\w&'-]*(?:\s+(?:[A-Z][\w&'-]+|&|of)(?=[\s,.;!?]|$))*)/g;
+// "I am Meera Nair": only two capitalised words count, so "I am Indian" isn't flagged.
+const SELF_INTRO = /\bI(?:\s+am|['’]m)\s+([A-Z][a-z]+\s[A-Z][a-z]+)\b/g;
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+// Eight or more digits, with optional +, spaces, dashes, dots or brackets between them.
+const PHONE = /(?<![\w.])\+?\(?\d(?:[\d\s().-]*\d){7,}(?![\w])/g;
 const ADDRESS =
   /\b\d{1,5}[,]?\s+(?:[A-Z][a-z]+\s){1,3}(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Nagar|Marg|Drive|Dr|Close|Way)\b/g;
 
@@ -120,6 +127,31 @@ function findPersonalData(i: AnalyzeSourceInput): AnalyzeSourceOutput['personalD
         text: m[1]!,
         category: 'name',
         why: 'Someone introduces themselves by name.',
+      });
+    }
+    for (const m of seg.text.matchAll(SELF_INTRO)) {
+      out.push({
+        segment: ref('S', n),
+        text: m[1]!,
+        category: 'name',
+        why: 'Someone introduces themselves by name.',
+      });
+    }
+    for (const m of seg.text.matchAll(EMAIL)) {
+      out.push({
+        segment: ref('S', n),
+        text: m[0],
+        category: 'email',
+        why: 'An email address.',
+      });
+    }
+    for (const m of seg.text.matchAll(PHONE)) {
+      if ((m[0].match(/\d/g) ?? []).length < 8 || m[0].length > 200) continue;
+      out.push({
+        segment: ref('S', n),
+        text: m[0].trim(),
+        category: 'phone',
+        why: 'Looks like a phone number.',
       });
     }
     for (const m of seg.text.matchAll(ORG)) {
@@ -577,3 +609,104 @@ const SIGNAL_LABEL: Record<SignalKind, string> = {
   expectation: 'an expectation',
   goal: 'a goal',
 };
+
+// Patterns ---------------------------------------------------------------------------
+
+/**
+ * Topics that come up across several interviews: a tag several quotes share,
+ * or a word several quotes mention, in at least two different sources. Quotes
+ * that mention the topic but say it goes well push back. Strongest first: most
+ * interviews, then most people, then most quotes. A topic that already has a
+ * theme or a card, or that mostly repeats a stronger pattern, is skipped.
+ */
+export function detectPatterns(i: DetectPatternsInput): DetectPatternsOutput {
+  const names = properNouns(i.evidence.map((e) => e.text));
+  const study = new Set(
+    keywords([i.studyGoal ?? '', ...i.researchQuestions].join(' ')).map(singular),
+  );
+  const existing = new Set(
+    i.existingTopics.flatMap((t) => {
+      const key = t.trim().toLowerCase();
+      return [key, singular(key)];
+    }),
+  );
+  const items = i.evidence.map((e, n) => {
+    const hits = findSignals(e.text);
+    return {
+      ref: ref('E', n),
+      source: e.sourceId,
+      participant: e.participant,
+      pushesBack: !!findPositive(e.text) && !hits.some((h) => h.kind === 'pain_point'),
+      words: new Set(
+        keywords(e.text)
+          .filter((w) => !THEME_STOPWORDS.has(w) && !names.has(w))
+          .map(singular),
+      ),
+      tags: [...new Set(e.tags.map((t) => t.trim()).filter(Boolean))].filter(
+        (t) => !KIND_TAG_NAMES.has(t.toLowerCase()),
+      ),
+    };
+  });
+
+  type Candidate = { topic: string; byTag: boolean; members: typeof items };
+  const candidates = new Map<string, Candidate>();
+  const addTo = (key: string, topic: string, byTag: boolean, it: (typeof items)[number]) => {
+    const c = candidates.get(key) ?? { topic, byTag, members: [] };
+    if (!c.members.includes(it)) c.members.push(it);
+    candidates.set(key, c);
+  };
+  for (const it of items) {
+    for (const t of it.tags) addTo(`tag:${t.toLowerCase()}`, t, true, it);
+    for (const w of it.words) addTo(`word:${w}`, w, false, it);
+  }
+
+  const scored = [...candidates.values()]
+    .filter(
+      (c) => !existing.has(c.topic.toLowerCase()) && !existing.has(singular(c.topic.toLowerCase())),
+    )
+    .map((c) => {
+      const supports = c.members.filter((m) => !m.pushesBack);
+      const against = c.members.filter((m) => m.pushesBack);
+      const sources = new Set(supports.map((m) => m.source)).size;
+      const people = new Set(supports.map((m) => m.participant).filter(Boolean)).size;
+      return { ...c, supports, against, sources, people };
+    })
+    .filter((c) => c.sources >= 2)
+    .sort(
+      (a, b) =>
+        b.sources - a.sources ||
+        b.people - a.people ||
+        b.supports.length - a.supports.length ||
+        Number(b.byTag) - Number(a.byTag) ||
+        Number(study.has(b.topic)) - Number(study.has(a.topic)) ||
+        Number(verbLike(a.topic)) - Number(verbLike(b.topic)) ||
+        b.topic.length - a.topic.length ||
+        a.topic.localeCompare(b.topic),
+    );
+
+  const patterns: DetectPatternsOutput['patterns'] = [];
+  const chosen: Set<string>[] = [];
+  for (const c of scored) {
+    if (patterns.length >= 6) break;
+    const refs = new Set(c.supports.map((m) => m.ref));
+    // Mostly the same quotes as a stronger pattern: one card is enough.
+    if (chosen.some((set) => [...refs].filter((r) => set.has(r)).length / refs.size >= 0.8))
+      continue;
+    chosen.push(refs);
+    const who = [
+      ...new Set(c.supports.map((m) => m.participant).filter((p): p is string => !!p)),
+    ].sort();
+    const quotes = `${c.supports.length} ${c.supports.length === 1 ? 'quote' : 'quotes'}${
+      who.length ? ` from ${who.join(', ')}` : ''
+    }`;
+    patterns.push({
+      topic: c.topic,
+      why: c.byTag
+        ? `${quotes} across ${c.sources} interviews are tagged “${c.topic}”.`
+        : `${quotes} across ${c.sources} interviews mention “${c.topic}”.`,
+      supports: c.supports.map((m) => m.ref).slice(0, 30),
+      contradicts: c.against.map((m) => m.ref).slice(0, 10),
+    });
+  }
+  return { patterns };
+}
