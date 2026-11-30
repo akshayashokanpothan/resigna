@@ -9,7 +9,14 @@ import { NetworkError } from '@/shared/components/ErrorPage';
 import { Skeleton } from '@/shared/components/Skeleton';
 import { Tabs } from '@/shared/components/Tabs';
 import { ROUTES } from '@/shared/constants/routes';
-import { ObservationList, ThemeBoard, useObservations, useThemes } from '@/modules/knowledge';
+import {
+  InsightList,
+  ObservationList,
+  ThemeBoard,
+  useInsights,
+  useObservations,
+  useThemes,
+} from '@/modules/knowledge';
 import { nextParticipantLabel } from '../domain/research.domain';
 import { useParticipants, useSources, useStudies } from '../hooks/use-research';
 import type { Participant } from '../types/research.types';
@@ -21,7 +28,14 @@ import { SourceList } from './SourceList';
 import { StudyFormDialog } from './StudyFormDialog';
 import { StudyList } from './StudyList';
 
-const TAB_IDS = ['studies', 'sources', 'participants', 'observations', 'themes'] as const;
+const TAB_IDS = [
+  'studies',
+  'sources',
+  'participants',
+  'observations',
+  'themes',
+  'insights',
+] as const;
 type TabId = (typeof TAB_IDS)[number];
 
 interface ProjectResearchProps {
@@ -83,6 +97,7 @@ export function ProjectResearch({ projectId, readOnly = false }: ProjectResearch
   const participants = useParticipants(projectId);
   const observations = useObservations(projectId);
   const themes = useThemes(projectId);
+  const insights = useInsights(projectId);
 
   const [isStudyOpen, setStudyOpen] = useState(false);
   const [isSourceOpen, setSourceOpen] = useState(false);
@@ -146,6 +161,11 @@ export function ProjectResearch({ projectId, readOnly = false }: ProjectResearch
             id: 'themes',
             label: 'Themes',
             count: themes.data?.filter((t) => t.validationStatus === 'accepted').length,
+          },
+          {
+            id: 'insights',
+            label: 'Insights',
+            count: insights.data?.filter((i) => i.validationStatus === 'accepted').length,
           },
         ]}
       >
@@ -261,6 +281,20 @@ export function ProjectResearch({ projectId, readOnly = false }: ProjectResearch
                   description="What you noticed in the data, each linked to the evidence it rests on. Not insights yet."
                 />
                 <ObservationList
+                  projectId={projectId}
+                  participantLabels={new Map(participantList.map((p) => [p.id, p.label]))}
+                  readOnly={readOnly}
+                />
+              </>
+            )}
+
+            {selected === 'insights' && (
+              <>
+                <SectionHeader
+                  title="Insights"
+                  description="Findings drafted from your themes, each with how sure it is and the quotes for and against it."
+                />
+                <InsightList
                   projectId={projectId}
                   participantLabels={new Map(participantList.map((p) => [p.id, p.label]))}
                   readOnly={readOnly}

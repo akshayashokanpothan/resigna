@@ -181,3 +181,40 @@ export interface Theme {
   createdAt: string;
   members: ThemeMember[];
 }
+
+// Insights (Phase 4b) -----------------------------------------------------------
+
+export type InsightConfidence = 'low' | 'medium' | 'high';
+
+/** A quote an insight rests on, or one that pushes back on it. */
+export interface InsightQuote {
+  linkId: string;
+  evidenceId: string;
+  content: string;
+  sourceId: string;
+  sourceTitle: string;
+  participantId: string | null;
+}
+
+/** An interpreted finding, drafted from a theme and tied to the quotes behind it. */
+export interface Insight {
+  id: string;
+  projectId: string;
+  statement: string;
+  confidence: InsightConfidence | null;
+  confidenceBasis: string | null;
+  origin: Origin;
+  validationStatus: ValidationStatus;
+  aiRationale: string | null;
+  createdAt: string;
+  themes: { id: string; name: string }[];
+  supports: InsightQuote[];
+  /** Quotes that push back on the finding (contradicting evidence). */
+  contradicts: InsightQuote[];
+}
+
+export interface InsightInput {
+  statement: string;
+  confidence: InsightConfidence | null;
+  confidenceBasis: string | null;
+}

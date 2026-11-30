@@ -1,4 +1,5 @@
 import { analyzeSourceV1 } from './analyze-source.v1';
+import { draftInsightsV1 } from './draft-insights.v1';
 import { extractObservationsV1 } from './extract-observations.v1';
 import { extractObservationsV2 } from './extract-observations.v2';
 import { suggestTagsV1 } from './suggest-tags.v1';
@@ -11,10 +12,12 @@ export const AI_TASKS = {
   [`${extractObservationsV2.id}@${extractObservationsV2.version}`]: extractObservationsV2,
   [`${suggestTagsV1.id}@${suggestTagsV1.version}`]: suggestTagsV1,
   [`${suggestThemesV1.id}@${suggestThemesV1.version}`]: suggestThemesV1,
+  [`${draftInsightsV1.id}@${draftInsightsV1.version}`]: draftInsightsV1,
 };
 
 export {
   analyzeSourceV1,
+  draftInsightsV1,
   extractObservationsV1,
   extractObservationsV2,
   suggestTagsV1,

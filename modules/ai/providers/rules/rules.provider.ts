@@ -6,8 +6,9 @@ import type {
 } from '../../tasks/extract-observations.v2';
 import type { SuggestTagsInput, SuggestTagsOutput } from '../../tasks/suggest-tags.v1';
 import type { SuggestThemesInput, SuggestThemesOutput } from '../../tasks/suggest-themes.v1';
+import type { DraftInsightsInput, DraftInsightsOutput } from '../../tasks/draft-insights.v1';
 import { ref } from '../../tasks/refs';
-import { findSignals, keywords, type SignalHit, type SignalKind } from './signals';
+import { findPositive, findSignals, keywords, type SignalHit, type SignalKind } from './signals';
 
 /**
  * Resigna Basic: the free suggestion engine. It calls no model and costs
@@ -28,6 +29,7 @@ export class RulesProvider implements AIProvider {
       output = extractObservations(input as ExtractObservationsV2Input);
     else if (key === 'suggest-tags@1') output = suggestTags(input as SuggestTagsInput);
     else if (key === 'suggest-themes@1') output = suggestThemes(input as SuggestThemesInput);
+    else if (key === 'draft-insights@1') output = draftInsights(input as DraftInsightsInput);
     else throw new Error(`Resigna Basic can't do ${key} yet.`);
     return { output, usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 }, model: 'basic-1' };
   }
@@ -387,3 +389,133 @@ export function suggestThemes(i: SuggestThemesInput): SuggestThemesOutput {
 
   return { themes: themes.slice(0, 12) };
 }
+
+// Insights ---------------------------------------------------------------------------
+
+/** What most of a theme's quotes describe, as the rest of "N of M participants …". */
+const FINDING: Record<SignalKind, (topic: string, one: boolean) => string> = {
+  pain_point: (t, one) => `${one ? 'runs' : 'run'} into trouble with ${t}`,
+  need: (t, one) => `${one ? 'wants' : 'want'} a better way to handle ${t}`,
+  workaround: (t, one) => `${one ? 'works' : 'work'} around ${t} on their own`,
+  behaviour: (t, one) => `${one ? 'has' : 'have'} a routine around ${t}`,
+  emotion: (t, one) => `${one ? 'feels' : 'feel'} strongly about ${t}`,
+  expectation: (t, one) => `${one ? 'expects' : 'expect'} ${t} to work differently`,
+  goal: (t, one) => `${one ? 'is' : 'are'} trying to get ${t} done`,
+};
+
+/** Kinds of finding that a "this works fine for me" quote pushes back on. */
+const PUSHED_BACK_BY_POSITIVE = new Set<SignalKind>([
+  'pain_point',
+  'need',
+  'workaround',
+  'expectation',
+  'emotion',
+]);
+
+function share(n: number, total: number): string {
+  if (total <= 0) return n === 1 ? 'One participant' : `${n} participants`;
+  if (n >= total) return total === 1 ? 'The participant' : `All ${total} participants`;
+  if (n / total > 0.5) return `Most participants (${n} of ${total})`;
+  if (n === 1) return `One participant (1 of ${total})`;
+  return `Some participants (${n} of ${total})`;
+}
+
+/**
+ * One draft per theme: what most of its quotes describe, how many people it
+ * rests on, the quotes that support it, and quotes elsewhere in the project
+ * that mention the same topic but say it goes well (they push back).
+ */
+export function draftInsights(i: DraftInsightsInput): DraftInsightsOutput {
+  const refOf = new Map(i.evidence.map((e, n) => [e.id, ref('E', n)]));
+  const byId = new Map(i.evidence.map((e) => [e.id, e]));
+  const existing = new Set(i.existing.map((s) => s.trim().toLowerCase()));
+  const insights: DraftInsightsOutput['insights'] = [];
+
+  i.themes.forEach((t, n) => {
+    const quotes = t.evidenceIds
+      .map((id) => byId.get(id))
+      .filter((e): e is NonNullable<typeof e> => !!e);
+    if (quotes.length === 0) return;
+    // The kind most of the theme's quotes share.
+    const kinds = new Map<SignalKind, typeof quotes>();
+    for (const q of quotes) {
+      const kind = findSignals(q.text)[0]?.kind;
+      if (kind) kinds.set(kind, [...(kinds.get(kind) ?? []), q]);
+    }
+    const [kind, backing] = [...kinds.entries()].sort((a, b) => b[1].length - a[1].length)[0] ?? [
+      null,
+      quotes,
+    ];
+    const supports = backing.length ? backing : quotes;
+    const people = [
+      ...new Set(supports.map((q) => q.participant).filter((p): p is string => !!p)),
+    ].sort();
+    const topic = `“${t.name.toLowerCase()}”`;
+    const count = Math.max(people.length, 1);
+    const one = count === 1;
+    const statement = `${share(count, i.totalParticipants)} ${
+      kind ? FINDING[kind](topic, one) : `${one ? 'talks' : 'talk'} about ${topic}`
+    }.`;
+    if (existing.has(statement.toLowerCase())) return;
+
+    // Push-back: quotes in the project that name the topic (or sit in the theme) and say it goes well.
+    const words = new Set(keywords(t.name).map(singular));
+    const inTheme = new Set(t.evidenceIds);
+    const against =
+      kind && PUSHED_BACK_BY_POSITIVE.has(kind)
+        ? i.evidence.filter((e) => {
+            if (supports.some((s) => s.id === e.id)) return false;
+            const positive = findPositive(e.text);
+            if (!positive || findSignals(e.text).some((h) => h.kind === 'pain_point')) return false;
+            return (
+              inTheme.has(e.id) ||
+              keywords(e.text)
+                .map(singular)
+                .some((w) => words.has(w))
+            );
+          })
+        : [];
+    const againstPeople = [
+      ...new Set(against.map((q) => q.participant).filter((p): p is string => !!p)),
+    ].sort();
+
+    const ratio = i.totalParticipants > 0 ? people.length / i.totalParticipants : 0;
+    let level =
+      ratio >= 0.6 && supports.length >= 4 ? 2 : people.length >= 2 || supports.length >= 3 ? 1 : 0;
+    if (against.length) level = Math.max(0, level - 1);
+    const confidence = (['low', 'medium', 'high'] as const)[level]!;
+    const confidenceBasis =
+      [
+        i.totalParticipants > 0
+          ? `${people.length} of ${i.totalParticipants} ${i.totalParticipants === 1 ? 'participant' : 'participants'}`
+          : `${people.length} ${people.length === 1 ? 'participant' : 'participants'}`,
+        `${supports.length} supporting ${supports.length === 1 ? 'quote' : 'quotes'}`,
+        against.length
+          ? `${against.length} ${against.length === 1 ? 'quote pushes' : 'quotes push'} back${againstPeople.length ? ` (${againstPeople.join(', ')})` : ''}`
+          : 'nothing pushes back',
+      ].join(', ') + '.';
+
+    insights.push({
+      statement,
+      themes: [ref('T', n)],
+      supports: supports.map((q) => refOf.get(q.id)!).slice(0, 20),
+      contradicts: against.map((q) => refOf.get(q.id)!).slice(0, 10),
+      confidence,
+      confidenceBasis,
+      why: `From the theme “${t.name}”: ${supports.length} of its ${quotes.length} ${
+        quotes.length === 1 ? 'quote' : 'quotes'
+      } ${kind ? `describe ${SIGNAL_LABEL[kind]}` : 'mention it'}${people.length ? `, from ${people.join(', ')}` : ''}.`,
+    });
+  });
+  return { insights: insights.slice(0, 20) };
+}
+
+const SIGNAL_LABEL: Record<SignalKind, string> = {
+  pain_point: 'a pain point',
+  need: 'a need',
+  workaround: 'a workaround',
+  behaviour: 'a habit',
+  emotion: 'a strong feeling',
+  expectation: 'an expectation',
+  goal: 'a goal',
+};

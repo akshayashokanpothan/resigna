@@ -36,6 +36,7 @@ export async function loadEligibleEvidence(
     startOffset: (r['start_offset'] as number | null) ?? null,
     endOffset: (r['end_offset'] as number | null) ?? null,
     speaker: (r['speaker'] as string | null) ?? null,
+    validationStatus: (r['validation_status'] as string | undefined) ?? 'accepted',
   }));
 }
 
