@@ -5,11 +5,12 @@ import { Archive, ArchiveRestore, Pencil } from 'lucide-react';
 import { EditProjectDialog, useProject, useProjectActions } from '@/modules/projects';
 import { ProjectResearch, usePrefetchProjectResearch } from '@/modules/research';
 import Link from 'next/link';
-import { Badge } from '@/shared/components/Badge';
-import { Button, buttonVariants } from '@/shared/components/Button';
+import { buttonVariants } from '@/shared/components/Button';
 import { Notification } from '@/shared/components/Notification';
 import { ROUTES } from '@/shared/constants/routes';
-import { PageHeader } from '@/shared/components/PageHeader';
+import { IconButton } from '@/shared/components/IconButton';
+import { PageActions } from '@/modules/shell';
+import { ProjectOverview } from './ProjectOverview';
 import { Skeleton } from '@/shared/components/Skeleton';
 import { NetworkError, NotFound } from '@/shared/components/ErrorPage';
 
@@ -28,7 +29,7 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-5xl px-8 py-8" role="status" aria-live="polite">
+      <div className="px-6 py-8 lg:px-12" role="status" aria-live="polite">
         <span className="sr-only">Loading project</span>
         <Skeleton className="mb-3 h-7 w-64" />
         <Skeleton className="mb-8 h-4 w-96" />
@@ -57,45 +58,39 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
   const isArchived = project.status === 'archived';
 
   return (
-    <div className="mx-auto max-w-5xl px-8 py-8">
-      <PageHeader
-        title={project.name}
-        eyebrow="Project"
-        description={project.description ?? undefined}
-        meta={isArchived ? <Badge>Archived</Badge> : undefined}
-        action={
-          <>
-            <Button
-              variant="secondary"
-              leadingIcon={Pencil}
-              onClick={() => setIsEditing(true)}
-              disabled={isPending}
-            >
-              Edit
-            </Button>
-            <Button
-              variant="secondary"
-              leadingIcon={isArchived ? ArchiveRestore : Archive}
-              onClick={() => setArchived(!isArchived)}
-              disabled={isPending}
-            >
-              {isArchived ? 'Restore' : 'Archive'}
-            </Button>
-          </>
-        }
-      />
+    <>
+      <PageActions>
+        <IconButton
+          icon={Pencil}
+          label="Edit project"
+          size="sm"
+          onClick={() => setIsEditing(true)}
+          disabled={isPending}
+        />
+        <IconButton
+          icon={isArchived ? ArchiveRestore : Archive}
+          label={isArchived ? 'Restore project' : 'Archive project'}
+          size="sm"
+          onClick={() => setArchived(!isArchived)}
+          disabled={isPending}
+        />
+      </PageActions>
 
       {isArchived && (
-        <Notification tone="info" title="This project is archived" className="mb-6">
+        <Notification tone="info" title="This project is archived" className="m-4 mb-0">
           It is read-only and hidden from your active projects. Restore it to keep working on it.
         </Notification>
       )}
 
       <Suspense>
-        <ProjectResearch projectId={project.id} readOnly={isArchived} />
+        <ProjectResearch
+          projectId={project.id}
+          readOnly={isArchived}
+          overview={({ newStudy }) => <ProjectOverview project={project} onNewStudy={newStudy} />}
+        />
       </Suspense>
 
       <EditProjectDialog project={project} open={isEditing} onClose={() => setIsEditing(false)} />
-    </div>
+    </>
   );
 }

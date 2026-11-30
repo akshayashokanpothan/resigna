@@ -34,49 +34,46 @@ export function StudyList({ studies, sources }: StudyListProps) {
         const range = studyDateRange(study);
         const count = sourceCount(study.id);
         return (
-          <li key={study.id} className="border-b border-border last:border-b-0">
+          <li key={study.id} className="border-b border-border">
             <Link
               href={ROUTES.study(study.projectId, study.id)}
               onPointerEnter={() => prefetchStudy(study.projectId, study.id)}
               onFocus={() => prefetchStudy(study.projectId, study.id)}
               className={cn(
-                'flex items-start gap-4 px-4 py-3.5 transition-colors duration-fast ease-standard',
+                'flex h-11 items-center gap-3 px-4 transition-colors duration-fast ease-standard',
                 'hover:bg-layer-hover focus-ring-inset',
               )}
             >
-              <div
-                aria-hidden="true"
-                className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-control border border-border bg-surface-raised text-fg-secondary"
-              >
-                <FlaskConical size={16} />
-              </div>
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="truncate text-sm font-medium text-fg">{study.title}</span>
-                  <Badge tone={status.tone} dot>
-                    {status.label}
-                  </Badge>
+              <FlaskConical size={15} aria-hidden="true" className="shrink-0 text-fg-secondary" />
+              <span className="min-w-32 shrink-0 truncate text-[13px] font-medium text-fg">
+                {study.title}
+              </span>
+              {study.goal && (
+                <span className="hidden min-w-0 truncate text-[13px] text-fg-secondary lg:block">
+                  {study.goal}
                 </span>
-                {study.goal && (
-                  <span className="line-clamp-1 type-body-sm text-fg-secondary">{study.goal}</span>
-                )}
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 type-caption text-fg-secondary">
-                  <span>
-                    {count} {count === 1 ? 'source' : 'sources'}
+              )}
+              <span className="ml-auto flex shrink-0 items-center gap-3 text-xs text-fg-secondary">
+                {study.methods.length > 0 && (
+                  <span className="max-md:hidden">
+                    {study.methods.map((m) => STUDY_METHOD_LABELS[m]).join(', ')}
                   </span>
-                  {study.methods.length > 0 && (
-                    <span>{study.methods.map((m) => STUDY_METHOD_LABELS[m]).join(', ')}</span>
-                  )}
-                  {range && (
-                    <span className="inline-flex items-center gap-1">
-                      <CalendarRange size={12} aria-hidden="true" />
-                      {range}
-                    </span>
-                  )}
+                )}
+                {range && (
+                  <span className="inline-flex items-center gap-1 max-lg:hidden">
+                    <CalendarRange size={12} aria-hidden="true" />
+                    {range}
+                  </span>
+                )}
+                <span className="w-16 text-right tabular-nums">
+                  {count} {count === 1 ? 'source' : 'sources'}
                 </span>
-              </div>
-              <span className="shrink-0 type-caption text-fg-secondary">
-                {formatRelativeDate(study.updatedAt)}
+                <Badge tone={status.tone} dot>
+                  {status.label}
+                </Badge>
+                <span className="w-20 text-right max-sm:hidden">
+                  {formatRelativeDate(study.updatedAt)}
+                </span>
               </span>
             </Link>
           </li>

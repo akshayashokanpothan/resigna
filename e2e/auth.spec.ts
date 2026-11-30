@@ -15,7 +15,7 @@ test.describe('authentication', () => {
 
     await expect(page).toHaveURL(/\/projects$/);
     await expect(page.getByText('No projects yet')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'User menu' })).toContainText(user.name);
+    await expect(page.getByRole('button', { name: /workspace menu$/ })).toContainText(user.name);
   });
 
   test('an existing user signs in and out', async ({ page }) => {
@@ -24,7 +24,7 @@ test.describe('authentication', () => {
     await signIn(page, user);
     await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();
 
-    await page.getByRole('button', { name: 'User menu' }).click();
+    await page.getByRole('button', { name: /workspace menu$/ }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/login/);
   });

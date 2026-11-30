@@ -34,17 +34,18 @@ test.describe('projects', () => {
     await page.getByRole('button', { name: 'Create project' }).click();
     await expect(page.getByRole('heading', { name: 'Onboarding study' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Edit' }).click();
+    await page.getByRole('button', { name: 'Edit project' }).click();
     await page.getByLabel('Name').fill('Onboarding diary study');
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByRole('heading', { name: 'Onboarding diary study' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Archive' }).click();
+    await page.getByRole('button', { name: 'Archive project' }).click();
     await expect(page.getByText('This project is archived')).toBeVisible();
 
     await page.goto('/projects');
+    await page.getByRole('tab', { name: /Archived/ }).click();
     await expect(
-      page.getByRole('list', { name: 'Archived projects' }).getByText('Onboarding diary study'),
+      page.getByRole('list', { name: 'Projects' }).getByText('Onboarding diary study'),
     ).toBeVisible();
   });
 });

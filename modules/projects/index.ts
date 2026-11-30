@@ -8,6 +8,7 @@ export { partitionProjectsByStatus } from './domain/project.domain';
 export { useCreateProjectFlow, useProjectActions } from './hooks/use-project-actions';
 export { ProjectCard } from './components/ProjectCard';
 export { ProjectList } from './components/ProjectList';
+export type { ProjectFilter } from './components/ProjectList';
 export { ProjectListSkeleton } from './components/ProjectListSkeleton';
 export { CreateProjectDialog } from './components/CreateProjectDialog';
 export { EditProjectDialog } from './components/EditProjectDialog';

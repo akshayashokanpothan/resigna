@@ -191,13 +191,10 @@ export function SourceWorkspace({
   const totalEvidence = accepted.length;
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <section
-        aria-labelledby="source-text-heading"
-        className="min-w-0 overflow-hidden rounded-card border border-border bg-surface"
-      >
-        <div className="flex items-center justify-between border-b border-border px-5 py-3">
-          <h2 id="source-text-heading" className="type-label text-fg-secondary">
+    <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <section aria-labelledby="source-text-heading" className="min-w-0 border-border lg:border-r">
+        <div className="flex h-10 items-center justify-between border-b border-border px-5">
+          <h2 id="source-text-heading" className="text-xs font-medium text-fg-secondary">
             Source text
           </h2>
           {headerMeta}
@@ -264,9 +261,14 @@ export function SourceWorkspace({
         )}
       </section>
 
-      <aside aria-label="Organise this source" className="flex min-w-0 flex-col gap-4">
+      <aside
+        aria-label="Organise this source"
+        className="flex min-w-0 flex-col gap-4 self-start max-lg:border-t max-lg:border-border lg:sticky lg:top-0"
+      >
         <Tabs
           label="Source panels"
+          variant="pill"
+          listClassName="px-3"
           value={tab}
           onValueChange={setTab}
           items={[
@@ -276,7 +278,7 @@ export function SourceWorkspace({
           ]}
         >
           {(selected) => (
-            <div className="pt-3">
+            <div className="p-3">
               {selected === 'evidence' && (
                 <div className="max-h-[70vh] overflow-y-auto pr-1">
                   <EvidencePanel
@@ -318,7 +320,7 @@ export function SourceWorkspace({
             </div>
           )}
         </Tabs>
-        {details}
+        {details && <div className="px-3 pb-3">{details}</div>}
       </aside>
 
       <ObservationDialog

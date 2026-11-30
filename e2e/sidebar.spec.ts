@@ -25,19 +25,19 @@ test.describe('Sidebar', () => {
       if (m.type() === 'error' && /hydrat/i.test(m.text())) errors.push(m.text());
     });
 
-    await expect.poll(() => sidebarWidth(page)).toBe(240);
+    await expect.poll(() => sidebarWidth(page)).toBe(228);
     await page.getByRole('button', { name: 'Collapse sidebar' }).click();
-    await expect.poll(() => sidebarWidth(page)).toBe(56);
+    await expect.poll(() => sidebarWidth(page)).toBe(52);
 
     await page.reload();
     await expect(page.getByRole('button', { name: 'Expand sidebar' })).toBeVisible();
-    await expect.poll(() => sidebarWidth(page)).toBe(56);
+    await expect.poll(() => sidebarWidth(page)).toBe(52);
 
     await page.getByRole('button', { name: 'Expand sidebar' }).click();
-    await expect.poll(() => sidebarWidth(page)).toBe(240);
+    await expect.poll(() => sidebarWidth(page)).toBe(228);
     await page.reload();
     await expect(page.getByRole('button', { name: 'Collapse sidebar' })).toBeVisible();
-    await expect.poll(() => sidebarWidth(page)).toBe(240);
+    await expect.poll(() => sidebarWidth(page)).toBe(228);
     const sidebar = page.getByRole('complementary', { name: 'Application sidebar' });
     await expect(sidebar.getByRole('link', { name: 'Projects', exact: true })).toHaveText(
       /Projects/,

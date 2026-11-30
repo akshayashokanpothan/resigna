@@ -35,12 +35,12 @@ export function EmptyState({
     <div
       className={cn(
         'flex flex-col items-center justify-center text-center',
-        size === 'page' ? 'gap-4 px-8 py-14' : 'gap-3 px-6 py-10',
+        size === 'page' ? 'gap-4 px-8 py-12' : 'gap-3 px-6 py-8',
         className,
       )}
     >
       {illustration ? (
-        <Illustration name={illustration} width={size === 'page' ? 200 : 144} />
+        <Illustration name={illustration} width={size === 'page' ? 168 : 128} />
       ) : (
         Icon && (
           <div className="flex size-10 items-center justify-center rounded-control border border-border bg-surface-raised">
@@ -54,7 +54,7 @@ export function EmptyState({
         >
           {title}
         </h2>
-        {description && <p className="mt-1 type-body text-fg-secondary">{description}</p>}
+        {description && <p className="mt-1 type-body-sm text-fg-secondary">{description}</p>}
       </div>
       {(action || secondaryAction) && (
         <div className="mt-1 flex flex-wrap items-center justify-center gap-2">

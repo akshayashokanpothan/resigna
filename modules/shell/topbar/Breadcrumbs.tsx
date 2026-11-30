@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
 import { useProject } from '@/modules/projects';
-import { useSource, useStudy } from '@/modules/research';
+import { useParticipants, useSource, useStudy } from '@/modules/research';
 import { ROUTES } from '@/shared/constants/routes';
 
 const routeLabels: Record<string, string> = {
@@ -28,13 +28,22 @@ export function Breadcrumbs() {
   const { data: study } = useStudy(projectId ?? '', child === 'studies' ? childId : undefined);
   const { data: source } = useSource(projectId ?? '', child === 'sources' ? childId : undefined);
   const { data: sourceStudy } = useStudy(projectId ?? '', source?.studyId);
+  const { data: participants } = useParticipants(
+    child === 'participants' && projectId ? projectId : '',
+  );
+  const participant = participants?.find((p) => p.id === childId);
 
-  if (pathname === ROUTES.home || pathname === ROUTES.projects) {
+  if (pathname === ROUTES.home) {
     return null;
   }
 
   const crumbs: { href: string; label: string }[] = [];
-  if (projectId && (child === 'studies' || child === 'sources') && childId) {
+  if (projectId && child === 'participants' && childId) {
+    crumbs.push({ href: ROUTES.projects, label: 'Projects' });
+    crumbs.push({ href: ROUTES.project(projectId), label: project?.name ?? 'Project' });
+    crumbs.push({ href: ROUTES.project(projectId, 'participants'), label: 'Participants' });
+    crumbs.push({ href: pathname, label: participant?.label ?? 'Participant' });
+  } else if (projectId && (child === 'studies' || child === 'sources') && childId) {
     crumbs.push({ href: ROUTES.projects, label: 'Projects' });
     crumbs.push({ href: ROUTES.project(projectId), label: project?.name ?? 'Project' });
     if (child === 'studies') {
@@ -68,13 +77,13 @@ export function Breadcrumbs() {
                 <ChevronRight size={12} className="shrink-0 text-fg-secondary" aria-hidden="true" />
               )}
               {isLast ? (
-                <span aria-current="page" className="truncate text-sm font-medium text-fg">
+                <span aria-current="page" className="truncate text-[13px] font-medium text-fg">
                   {crumb.label}
                 </span>
               ) : (
                 <Link
                   href={crumb.href}
-                  className="truncate text-sm text-fg-secondary hover:text-fg transition-colors"
+                  className="truncate rounded-xs text-[13px] text-fg-secondary transition-colors hover:text-fg focus-ring"
                 >
                   {crumb.label}
                 </Link>

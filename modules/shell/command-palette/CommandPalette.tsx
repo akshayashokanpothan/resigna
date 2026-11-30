@@ -76,7 +76,7 @@ export function CommandPalette() {
             aria-label="Command palette"
             className={cn(
               'fixed left-1/2 top-[20%] z-50 w-full max-w-[560px] -translate-x-1/2',
-              'rounded-dialog border border-border bg-surface',
+              'rounded-card border border-border bg-surface-raised',
               'shadow-overlay overflow-hidden',
             )}
           >
@@ -124,7 +124,7 @@ export function CommandPalette() {
                           key={item.id}
                           onClick={() => handleSelect(item)}
                           className={cn(
-                            'flex w-full items-center gap-3 rounded-control px-3 py-2 text-sm',
+                            'flex w-full items-center gap-3 rounded-sm px-3 py-1.5 text-[13px]',
                             'text-fg transition-colors',
                             'hover:bg-layer-hover focus-visible:bg-layer-selected focus-ring-inset',
                           )}
