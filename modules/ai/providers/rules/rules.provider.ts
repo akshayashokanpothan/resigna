@@ -9,6 +9,10 @@ import type { SuggestThemesInput, SuggestThemesOutput } from '../../tasks/sugges
 import type { DraftInsightsInput, DraftInsightsOutput } from '../../tasks/draft-insights.v1';
 import type { DetectPatternsInput, DetectPatternsOutput } from '../../tasks/detect-patterns.v1';
 import type { FindGapsInput, FindGapsOutput } from '../../tasks/find-gaps.v1';
+import type {
+  SuggestOpportunitiesInput,
+  SuggestOpportunitiesOutput,
+} from '../../tasks/suggest-opportunities.v1';
 import { ref } from '../../tasks/refs';
 import { findPositive, findSignals, keywords, type SignalHit, type SignalKind } from './signals';
 
@@ -34,6 +38,8 @@ export class RulesProvider implements AIProvider {
     else if (key === 'draft-insights@1') output = draftInsights(input as DraftInsightsInput);
     else if (key === 'detect-patterns@1') output = detectPatterns(input as DetectPatternsInput);
     else if (key === 'find-gaps@1') output = findGaps(input as FindGapsInput);
+    else if (key === 'suggest-opportunities@1')
+      output = suggestOpportunities(input as SuggestOpportunitiesInput);
     else throw new Error(`Resigna Basic can't do ${key} yet.`);
     return { output, usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 }, model: 'basic-1' };
   }
@@ -819,4 +825,81 @@ export function findGaps(i: FindGapsInput): FindGapsOutput {
   });
 
   return { gaps: gaps.slice(0, 12), contradictions: contradictions.slice(0, 12) };
+}
+
+// Opportunities (Phase 6a) ------------------------------------------------------------
+
+/** The finding phrases draftInsights writes, so its own insights map back to their kind. */
+const FINDING_KIND: [RegExp, SignalKind][] = [
+  [/\b(?:runs?|ran) into trouble with\b/i, 'pain_point'],
+  [/\bwants? a better way to handle\b/i, 'need'],
+  [/\bworks? around\b/i, 'workaround'],
+  [/\bha(?:s|ve) a routine around\b/i, 'behaviour'],
+  [/\bfeels? strongly about\b/i, 'emotion'],
+  [/\bexpects? .+ to work differently\b/i, 'expectation'],
+  [/\b(?:is|are) trying to get\b/i, 'goal'],
+];
+
+const HMW: Record<SignalKind, (topic: string) => string> = {
+  pain_point: (t) => `How might we make ${t} less of a struggle for people?`,
+  need: (t) => `How might we give people a better way to handle ${t}?`,
+  workaround: (t) => `How might we make ${t} work so people don't need workarounds?`,
+  behaviour: (t) => `How might we fit ${t} into the routines people already have?`,
+  emotion: (t) => `How might we help people feel more confident about ${t}?`,
+  expectation: (t) => `How might we make ${t} work the way people expect?`,
+  goal: (t) => `How might we help people get ${t} done with less effort?`,
+};
+
+function insightKind(statement: string): SignalKind | null {
+  for (const [pattern, kind] of FINDING_KIND) if (pattern.test(statement)) return kind;
+  return findSignals(statement)[0]?.kind ?? null;
+}
+
+/** What the insight is about: its first theme, a quoted topic, or its main words. */
+function insightTopic(i: SuggestOpportunitiesInput['insights'][number]): string | null {
+  const theme = i.themes[0]?.trim();
+  if (theme) return theme.toLowerCase();
+  const quoted = /[“"]([^”"]{2,60})[”"]/.exec(i.statement)?.[1];
+  if (quoted) return quoted.toLowerCase();
+  const words = keywords(i.statement).filter((w) => !THEME_STOPWORDS.has(w));
+  return words.length ? words.slice(0, 2).join(' ') : null;
+}
+
+/**
+ * One "How might we" per problem: insights that share a topic and kind become
+ * one opportunity citing all of them. Insights that describe no problem
+ * (nothing to solve) and ones without a topic are skipped.
+ */
+export function suggestOpportunities(i: SuggestOpportunitiesInput): SuggestOpportunitiesOutput {
+  const existing = new Set(i.existing.map((s) => s.trim().toLowerCase()));
+  const groups = new Map<
+    string,
+    { topic: string; kind: SignalKind | null; refs: string[]; statements: string[] }
+  >();
+  i.insights.forEach((insight, n) => {
+    const topic = insightTopic(insight);
+    if (!topic) return;
+    const kind = insightKind(insight.statement);
+    const key = `${kind ?? 'any'}:${topic}`;
+    const group = groups.get(key) ?? { topic, kind, refs: [], statements: [] };
+    group.refs.push(ref('I', n));
+    group.statements.push(insight.statement);
+    groups.set(key, group);
+  });
+
+  const opportunities: SuggestOpportunitiesOutput['opportunities'] = [];
+  for (const g of groups.values()) {
+    const topic = `“${g.topic}”`;
+    const statement = g.kind ? HMW[g.kind](topic) : `How might we improve ${topic} for people?`;
+    if (existing.has(statement.toLowerCase())) continue;
+    opportunities.push({
+      statement,
+      insights: g.refs,
+      why:
+        g.statements.length === 1
+          ? `From the insight “${g.statements[0]}”${g.kind ? `, which describes ${SIGNAL_LABEL[g.kind]}` : ''}.`
+          : `From ${g.statements.length} insights about ${topic}${g.kind ? ` that describe ${SIGNAL_LABEL[g.kind]}` : ''}.`,
+    });
+  }
+  return { opportunities: opportunities.slice(0, 30) };
 }

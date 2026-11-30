@@ -18,7 +18,17 @@ import type {
   Theme,
   PatternQuote,
   ProjectOverview,
+  Decision,
+  DecisionInput,
+  DecisionStatus,
+  InsightRisk,
   KnowledgeSearchResults,
+  Opportunity,
+  OpportunityInput,
+  OpportunityKind,
+  OpportunityPriority,
+  Origin,
+  ValidationStatus,
   RelatedItem,
   WorkspaceSignal,
   ResearchSignal,
@@ -968,6 +978,304 @@ export class SupabaseKnowledgeRepository {
       .update(this.reviewFields(userId, false))
       .eq('id', linkId);
     if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  // Opportunities and decisions (Phase 6a) --------------------------------------------
+
+  async listOpportunities(projectId: string): Promise<Opportunity[]> {
+    const { data, error } = await this.supabase
+      .from('opportunities')
+      .select(
+        'id, project_id, kind, title, description, priority, origin, validation_status, ai_rationale, created_at, opportunity_insights(insight_id), decision_opportunities(decision_id)',
+      )
+      .eq('project_id', projectId)
+      .in('validation_status', ['accepted', 'suggested'])
+      .order('created_at', { ascending: false });
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    return ((data ?? []) as Row[])
+      .map((r) => ({
+        id: r.id as string,
+        projectId: r.project_id as string,
+        kind: r.kind as OpportunityKind,
+        title: r.title as string,
+        description: (r.description as string | null) ?? null,
+        priority: (r.priority as OpportunityPriority | null) ?? null,
+        origin: r.origin as Origin,
+        validationStatus: r.validation_status as ValidationStatus,
+        aiRationale: (r.ai_rationale as string | null) ?? null,
+        createdAt: r.created_at as string,
+        insightIds: ((r.opportunity_insights as Row[] | null) ?? []).map(
+          (l) => l.insight_id as string,
+        ),
+        decisionIds: ((r.decision_opportunities as Row[] | null) ?? []).map(
+          (l) => l.decision_id as string,
+        ),
+      }))
+      .sort(
+        (a, b) =>
+          Number(b.validationStatus === 'suggested') - Number(a.validationStatus === 'suggested'),
+      );
+  }
+
+  /** Replaces an item's links in a join table with the given set. */
+  private async setLinks(
+    table: 'opportunity_insights' | 'decision_insights' | 'decision_opportunities',
+    owner: { column: string; id: string },
+    target: string,
+    ids: string[],
+    projectId: string,
+    userId: string,
+  ): Promise<void> {
+    const { data, error } = await this.supabase
+      .from(table)
+      .select(target)
+      .eq(owner.column, owner.id);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+    const current = new Set(((data ?? []) as unknown as Row[]).map((r) => r[target] as string));
+    const wanted = new Set(ids);
+    const removed = [...current].filter((id) => !wanted.has(id));
+    const added = [...wanted].filter((id) => !current.has(id));
+    if (removed.length) {
+      const { error: delError } = await this.supabase
+        .from(table)
+        .delete()
+        .eq(owner.column, owner.id)
+        .in(target, removed);
+      if (delError) fail(ErrorCode.RESEARCH_SAVE_FAILED, delError);
+    }
+    if (added.length) {
+      const { error: insError } = await this.supabase.from(table).insert(
+        added.map((id) => ({
+          [owner.column]: owner.id,
+          [target]: id,
+          project_id: projectId,
+          created_by: userId,
+        })),
+      );
+      if (insError) fail(ErrorCode.RESEARCH_SAVE_FAILED, insError);
+    }
+  }
+
+  private opportunityFields(input: OpportunityInput) {
+    return {
+      kind: input.kind,
+      title: input.title,
+      description: input.description,
+      priority: input.priority,
+    };
+  }
+
+  async createOpportunity(
+    projectId: string,
+    userId: string,
+    input: OpportunityInput,
+  ): Promise<string> {
+    const id = crypto.randomUUID();
+    const { error } = await this.supabase.from('opportunities').insert({
+      id,
+      project_id: projectId,
+      ...this.opportunityFields(input),
+      created_by: userId,
+    });
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+    await this.setLinks(
+      'opportunity_insights',
+      { column: 'opportunity_id', id },
+      'insight_id',
+      input.insightIds,
+      projectId,
+      userId,
+    );
+    return id;
+  }
+
+  async updateOpportunity(
+    id: string,
+    projectId: string,
+    userId: string,
+    input: OpportunityInput,
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .from('opportunities')
+      .update(this.opportunityFields(input))
+      .eq('id', id);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+    await this.setLinks(
+      'opportunity_insights',
+      { column: 'opportunity_id', id },
+      'insight_id',
+      input.insightIds,
+      projectId,
+      userId,
+    );
+  }
+
+  async setOpportunityPriority(id: string, priority: OpportunityPriority | null): Promise<void> {
+    const { error } = await this.supabase.from('opportunities').update({ priority }).eq('id', id);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  /** Accepts an AI suggestion (with optional edits) or dismisses it so it isn't suggested again. */
+  async reviewOpportunity(
+    id: string,
+    projectId: string,
+    userId: string,
+    accept: boolean,
+    edits?: OpportunityInput,
+  ): Promise<void> {
+    if (accept && edits) {
+      await this.setLinks(
+        'opportunity_insights',
+        { column: 'opportunity_id', id },
+        'insight_id',
+        edits.insightIds,
+        projectId,
+        userId,
+      );
+    }
+    const { error } = await this.supabase
+      .from('opportunities')
+      .update({
+        ...this.reviewFields(userId, accept),
+        ...(accept && edits ? this.opportunityFields(edits) : {}),
+      })
+      .eq('id', id)
+      .eq('validation_status', 'suggested');
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  async deleteOpportunity(id: string): Promise<void> {
+    const { error } = await this.supabase.from('opportunities').delete().eq('id', id);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  async listDecisions(projectId: string): Promise<Decision[]> {
+    const { data, error } = await this.supabase
+      .from('decisions')
+      .select(
+        'id, project_id, title, rationale, status, decided_at, superseded_by, created_at, decision_insights(insight_id), decision_opportunities(opportunity_id)',
+      )
+      .eq('project_id', projectId)
+      .order('created_at', { ascending: false });
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    return ((data ?? []) as Row[]).map((r) => ({
+      id: r.id as string,
+      projectId: r.project_id as string,
+      title: r.title as string,
+      rationale: (r.rationale as string | null) ?? null,
+      status: r.status as DecisionStatus,
+      decidedAt: (r.decided_at as string | null) ?? null,
+      supersededBy: (r.superseded_by as string | null) ?? null,
+      createdAt: r.created_at as string,
+      insightIds: ((r.decision_insights as Row[] | null) ?? []).map((l) => l.insight_id as string),
+      opportunityIds: ((r.decision_opportunities as Row[] | null) ?? []).map(
+        (l) => l.opportunity_id as string,
+      ),
+    }));
+  }
+
+  /** Accepting or rejecting records who decided and when; back to proposed clears it. */
+  private decisionStatusFields(status: DecisionInput['status'], userId: string) {
+    return status === 'proposed'
+      ? { status, decided_by: null, decided_at: null, superseded_by: null }
+      : {
+          status,
+          decided_by: userId,
+          decided_at: new Date().toISOString(),
+          superseded_by: null,
+        };
+  }
+
+  private async setDecisionLinks(
+    id: string,
+    projectId: string,
+    userId: string,
+    input: DecisionInput,
+  ): Promise<void> {
+    await this.setLinks(
+      'decision_insights',
+      { column: 'decision_id', id },
+      'insight_id',
+      input.insightIds,
+      projectId,
+      userId,
+    );
+    await this.setLinks(
+      'decision_opportunities',
+      { column: 'decision_id', id },
+      'opportunity_id',
+      input.opportunityIds,
+      projectId,
+      userId,
+    );
+  }
+
+  async createDecision(projectId: string, userId: string, input: DecisionInput): Promise<string> {
+    const id = crypto.randomUUID();
+    const { error } = await this.supabase.from('decisions').insert({
+      id,
+      project_id: projectId,
+      title: input.title,
+      rationale: input.rationale,
+      ...this.decisionStatusFields(input.status, userId),
+      created_by: userId,
+    });
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+    await this.setDecisionLinks(id, projectId, userId, input);
+    return id;
+  }
+
+  /** Saves edits; the decided time only changes when the status does. */
+  async updateDecision(decision: Decision, userId: string, input: DecisionInput): Promise<void> {
+    const { error } = await this.supabase
+      .from('decisions')
+      .update({
+        title: input.title,
+        rationale: input.rationale,
+        ...(input.status !== decision.status
+          ? this.decisionStatusFields(input.status, userId)
+          : {}),
+      })
+      .eq('id', decision.id);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+    await this.setDecisionLinks(decision.id, decision.projectId, userId, input);
+  }
+
+  async setDecisionStatus(
+    id: string,
+    userId: string,
+    status: DecisionInput['status'],
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .from('decisions')
+      .update(this.decisionStatusFields(status, userId))
+      .eq('id', id);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  /** Marks a decision as replaced by a newer one; the newer one keeps its own status. */
+  async supersedeDecision(id: string, byId: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('decisions')
+      .update({ status: 'superseded', superseded_by: byId })
+      .eq('id', id);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  async deleteDecision(id: string): Promise<void> {
+    const { error } = await this.supabase.from('decisions').delete().eq('id', id);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  /** Insights that opportunities or decisions rest on and that lost their evidence (0020). */
+  async listInsightRisks(projectId: string): Promise<Map<string, InsightRisk>> {
+    const { data, error } = await this.supabase.rpc('insight_support_risks', {
+      p_project_id: projectId,
+    });
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    return new Map(
+      ((data ?? []) as Row[]).map((r) => [r.insight_id as string, r.reason as InsightRisk]),
+    );
   }
 
   // Pattern cards (Phase 4) ------------------------------------------------------
