@@ -13,7 +13,15 @@ export const ROUTES = {
   project: (
     id: string,
     tab?:
-      'overview' | 'studies' | 'sources' | 'participants' | 'observations' | 'themes' | 'insights',
+      | 'overview'
+      | 'studies'
+      | 'sources'
+      | 'participants'
+      | 'observations'
+      | 'themes'
+      | 'insights'
+      | 'opportunities'
+      | 'decisions',
   ) => (tab ? `/projects/${id}?tab=${tab}` : `/projects/${id}`),
   study: (projectId: string, studyId: string) => `/projects/${projectId}/studies/${studyId}`,
   source: (projectId: string, sourceId: string, evidenceId?: string) =>

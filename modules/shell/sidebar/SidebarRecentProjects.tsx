@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { ChevronRight, FileText, FlaskConical, Lightbulb, Users } from 'lucide-react';
+import { ChevronRight, FileText, FlaskConical, Gavel, Lightbulb, Users } from 'lucide-react';
 import { useSidebarStore } from '@/stores/sidebar.store';
 import { partitionProjectsByStatus, usePrefetchProject, useProjects } from '@/modules/projects';
 import type { Project } from '@/modules/projects';
@@ -18,6 +18,7 @@ const PROJECT_VIEWS = [
   { tab: 'sources', label: 'Sources', icon: FileText },
   { tab: 'participants', label: 'Participants', icon: Users },
   { tab: 'insights', label: 'Insights', icon: Lightbulb },
+  { tab: 'decisions', label: 'Decisions', icon: Gavel },
 ] as const;
 
 const rowClass = cn(

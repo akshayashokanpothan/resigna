@@ -34,6 +34,8 @@ import {
   useInsightActions,
   useInsights,
 } from '../hooks/use-insights';
+import { usageByInsight } from '../domain/opportunities.domain';
+import { useDecisions, useOpportunities } from '../hooks/use-opportunities';
 import { useThemes } from '../hooks/use-themes';
 import { InsightTrace } from './InsightTrace';
 import { RelatedDisclosure } from './RelatedKnowledge';
@@ -69,6 +71,8 @@ export function InsightList({ projectId, participantLabels, readOnly }: InsightL
   const insights = useInsights(projectId);
   const themes = useThemes(projectId);
   const draft = useDraftInsights(projectId);
+  const opportunities = useOpportunities(projectId);
+  const decisions = useDecisions(projectId);
   const actions = useInsightActions(projectId, user?.id);
   const status = useAIStatus();
   const [editing, setEditing] = useState<Insight | null>(null);
@@ -80,6 +84,8 @@ export function InsightList({ projectId, participantLabels, readOnly }: InsightL
     status.data?.plan === 'paid' && !!status.data && status.data.spend >= status.data.monthlyCapUsd;
   const acceptedThemes = (themes.data ?? []).filter((t) => t.validationStatus === 'accepted');
   const list = insights.data ?? [];
+  const usage = usageByInsight(opportunities.data ?? [], decisions.data ?? []);
+  const deletingUsage = deleting ? usage.get(deleting.id) : undefined;
 
   const toolbar = (
     <div
@@ -138,6 +144,7 @@ export function InsightList({ projectId, participantLabels, readOnly }: InsightL
               projectId={projectId}
               insight={insight}
               participantLabels={participantLabels}
+              usage={usage.get(insight.id)}
               readOnly={readOnly}
               busy={actions.review.isPending}
               onAccept={() => actions.review.mutate({ id: insight.id, accept: true })}
@@ -166,7 +173,22 @@ export function InsightList({ projectId, participantLabels, readOnly }: InsightL
       <ConfirmDeleteDialog
         open={!!deleting}
         title="Delete this insight?"
-        description="Its themes and quotes stay. You can't undo this."
+        description={
+          deletingUsage && deletingUsage.opportunities.length + deletingUsage.decisions.length > 0
+            ? `${[
+                deletingUsage.decisions.length
+                  ? `${deletingUsage.decisions.length} ${deletingUsage.decisions.length === 1 ? 'decision rests' : 'decisions rest'} on it`
+                  : null,
+                deletingUsage.opportunities.length
+                  ? `${deletingUsage.opportunities.length} ${deletingUsage.opportunities.length === 1 ? 'opportunity comes' : 'opportunities come'} from it`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(
+                  ' and ',
+                )}, and will lose this link. Its themes and quotes stay. You can't undo this.`
+            : "Its themes and quotes stay. You can't undo this."
+        }
         confirmLabel="Delete insight"
         isPending={actions.remove.isPending}
         onClose={() => setDeleting(null)}
@@ -183,6 +205,7 @@ function InsightCard({
   projectId,
   insight: i,
   participantLabels,
+  usage,
   readOnly,
   busy,
   onAccept,
@@ -194,6 +217,7 @@ function InsightCard({
   projectId: string;
   insight: Insight;
   participantLabels: Map<string, string>;
+  usage?: ReturnType<typeof usageByInsight> extends Map<string, infer U> ? U : never;
   readOnly?: boolean;
   busy: boolean;
   onAccept: () => void;
@@ -282,6 +306,51 @@ function InsightCard({
           participantLabels={participantLabels}
           onDismiss={readOnly ? undefined : onDismissQuote}
         />
+      )}
+
+      {usage && usage.opportunities.length + usage.decisions.length > 0 && (
+        <div className="flex flex-col gap-1 type-caption text-fg-secondary">
+          {usage.opportunities.length > 0 && (
+            <p>
+              <span className="text-fg">
+                {usage.opportunities.length === 1
+                  ? 'Opportunity:'
+                  : `${usage.opportunities.length} opportunities:`}
+              </span>{' '}
+              {usage.opportunities.map((o, n) => (
+                <span key={o.id}>
+                  {n > 0 && ' · '}
+                  <Link
+                    href={`${ROUTES.project(projectId, 'opportunities')}#opportunity-${o.id}`}
+                    className="rounded-xs text-accent-text hover:underline focus-ring"
+                  >
+                    {o.title}
+                  </Link>
+                </span>
+              ))}
+            </p>
+          )}
+          {usage.decisions.length > 0 && (
+            <p>
+              <span className="text-fg">
+                {usage.decisions.length === 1
+                  ? 'Decision resting on it:'
+                  : `${usage.decisions.length} decisions resting on it:`}
+              </span>{' '}
+              {usage.decisions.map((d, n) => (
+                <span key={d.id}>
+                  {n > 0 && ' · '}
+                  <Link
+                    href={`${ROUTES.project(projectId, 'decisions')}#decision-${d.id}`}
+                    className="rounded-xs text-accent-text hover:underline focus-ring"
+                  >
+                    {d.title}
+                  </Link>
+                </span>
+              ))}
+            </p>
+          )}
+        </div>
       )}
 
       <InsightTrace insight={i} projectId={projectId} participantLabels={participantLabels} />
