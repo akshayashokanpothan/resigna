@@ -257,6 +257,9 @@ export function AddSourceDialog({
                   <span className="type-caption text-fg-secondary">
                     .txt, .md, .vtt, .srt, .csv, .pdf or .docx, up to 25 MB
                   </span>
+                  <span className="type-caption text-fg-muted">
+                    Zoom, Google Meet, Teams and Otter transcripts keep their speakers and times
+                  </span>
                   <input
                     ref={fileInputRef}
                     id="source-file"

@@ -179,3 +179,92 @@ export function normalizeWhitespace(text: string): string {
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
+
+/** "Akshay Ashokan   0:03" or "Speaker 1 (00:01:02)": a name, then a time, alone on a line (Teams, Otter). */
+const HEADER_LINE =
+  /^[ \t]*([A-Z][\p{L}\p{N} .'’_-]{0,39}?|P\d{1,4})[ \t]*(?:[|·-][ \t]*)?\(?(\d{1,2}:\d{2}(?::\d{2})?)\)?[ \t]*$/u;
+/** A time alone on a line (Google Meet writes one every few minutes). */
+const TIME_LINE = /^[ \t]*\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?[ \t]*$/;
+/** "Name: words" (Google Meet, Zoom text exports). */
+const NAMED_LINE = /^[ \t]*([A-Z][\p{L}\p{N} .'’()_-]{0,39}|P\d{1,4}):[ \t]+(\S.*)$/u;
+
+/**
+ * Meeting transcripts saved as text or Word from Teams, Otter or Google Meet.
+ * Teams and Otter put "Name  0:03" on its own line above what was said;
+ * Meet puts a time on its own line every few minutes above "Name: words" lines.
+ * Returns null unless the text clearly has one of these layouts.
+ */
+export function parseMeetingTranscript(raw: string): Cue[] | null {
+  const lines = raw.replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n');
+  const headers = lines.filter((l) => HEADER_LINE.test(l)).length;
+  const times = lines.filter((l) => TIME_LINE.test(l)).length;
+  const named = lines.filter((l) => NAMED_LINE.test(l)).length;
+
+  const cues: Cue[] = [];
+  const finish = () => {
+    const last = cues[cues.length - 1];
+    if (last && !last.text.trim()) cues.pop();
+  };
+
+  if (headers >= 2) {
+    // Teams / Otter: a header line opens a turn, the lines under it are what was said.
+    let preamble = '';
+    for (const line of lines) {
+      const h = HEADER_LINE.exec(line);
+      if (h) {
+        finish();
+        cues.push({
+          startMs: parseTimestampMs(h[2]!),
+          endMs: null,
+          speaker: h[1]!.trim(),
+          text: '',
+        });
+        continue;
+      }
+      const t = line.trim();
+      if (!t) continue;
+      const last = cues[cues.length - 1];
+      if (last) last.text = last.text ? `${last.text} ${t}` : t;
+      else preamble = preamble ? `${preamble} ${t}` : t;
+    }
+    finish();
+    if (preamble) cues.unshift({ startMs: null, endMs: null, speaker: null, text: preamble });
+  } else if (times >= 1 && named >= 2) {
+    // Google Meet: time lines mark the clock; "Name: words" lines are the turns.
+    let clock: number | null = null;
+    for (const line of lines) {
+      const tm = TIME_LINE.exec(line);
+      if (tm) {
+        clock = parseTimestampMs(tm[1]!);
+        continue;
+      }
+      const t = line.trim();
+      if (!t) continue;
+      const n = NAMED_LINE.exec(line);
+      if (n) {
+        cues.push({ startMs: clock, endMs: null, speaker: n[1]!.trim(), text: n[2]!.trim() });
+        clock = null;
+        continue;
+      }
+      const last = cues[cues.length - 1];
+      if (last) last.text = `${last.text} ${t}`;
+      else cues.push({ startMs: null, endMs: null, speaker: null, text: t });
+    }
+  } else {
+    return null;
+  }
+
+  const turns = cues.filter((c) => c.speaker);
+  if (turns.length < 2) return null;
+  // A handful of names, as in a conversation, not a list of headings.
+  const distinct = new Set(turns.map((c) => c.speaker!.toLowerCase()));
+  if (distinct.size > Math.max(8, turns.length / 2)) return null;
+  // Each turn ends when the next one with a time starts.
+  for (let i = 0; i < cues.length; i++) {
+    const next = cues.slice(i + 1).find((c) => c.startMs != null);
+    const start = cues[i]!.startMs;
+    if (start != null && next?.startMs != null && next.startMs >= start)
+      cues[i]!.endMs = next.startMs;
+  }
+  return cues;
+}

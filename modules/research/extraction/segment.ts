@@ -177,18 +177,41 @@ export function segmentPlainText(text: string): Segment[] {
   return finalizeSegments(text, findTurns(text) ?? findParagraphs(text));
 }
 
-export function summarizeSpeakers(segments: Segment[]): SpeakerSummary[] {
+/**
+ * Each speaker and how many turns they have. Labels like "Interviewer" mark the
+ * researcher. When no label does (meeting tools write real names), and a
+ * transcript has two or more speakers, the one who clearly asks the questions
+ * is taken to be the researcher; the text is needed for that.
+ */
+export function summarizeSpeakers(segments: Segment[], text?: string): SpeakerSummary[] {
   const counts = new Map<string, number>();
+  const questions = new Map<string, number>();
+  const cps = text ? [...text] : null;
   for (const s of segments) {
-    if (s.speaker) counts.set(s.speaker, (counts.get(s.speaker) ?? 0) + 1);
+    if (!s.speaker) continue;
+    counts.set(s.speaker, (counts.get(s.speaker) ?? 0) + 1);
+    if (cps && cps.slice(s.startOffset, s.endOffset).join('').includes('?')) {
+      questions.set(s.speaker, (questions.get(s.speaker) ?? 0) + 1);
+    }
   }
-  return [...counts.entries()]
+  const summaries = [...counts.entries()]
     .map(([speaker, segmentCount]) => ({
       speaker,
       segmentCount,
       isResearcher: isResearcherLabel(speaker),
     }))
     .sort((a, b) => b.segmentCount - a.segmentCount || a.speaker.localeCompare(b.speaker));
+  if (cps && summaries.length >= 2 && !summaries.some((s) => s.isResearcher)) {
+    const share = (s: SpeakerSummary) => (questions.get(s.speaker) ?? 0) / s.segmentCount;
+    const ranked = [...summaries].sort((a, b) => share(b) - share(a));
+    const top = ranked[0]!;
+    const next = ranked[1]!;
+    // Asks in at least half their turns, at least twice as often as anyone else.
+    if (top.segmentCount >= 2 && share(top) >= 0.5 && share(top) >= 2 * share(next)) {
+      top.isResearcher = true;
+    }
+  }
+  return summaries;
 }
 
 /**
