@@ -22,5 +22,6 @@ export const ROUTES = {
     `/projects/${projectId}/participants/${participantId}`,
   research: (query?: string) => (query ? `/research?q=${encodeURIComponent(query)}` : '/research'),
   settings: '/settings',
+  settingsSection: (tab: string) => `/settings?tab=${tab}`,
   designSystem: '/design-system',
 } as const;

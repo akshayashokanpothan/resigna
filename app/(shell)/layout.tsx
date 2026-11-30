@@ -1,6 +1,7 @@
 'use client';
 
 import { useLayoutEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import { Sidebar, Topbar, CommandPalette } from '@/modules/shell';
 import { CreateProjectDialog } from '@/modules/projects';
 import { useFirstWorkspace } from '@/modules/workspace';
@@ -8,11 +9,14 @@ import { ErrorBoundary } from '@/shared/components/ErrorBoundary';
 import { AppSplash } from '@/shared/components/AppSplash';
 import { useAppearanceStore } from '@/stores/appearance.store';
 import { cn } from '@/shared/utils/cn';
+import { ROUTES } from '@/shared/constants/routes';
 
 export default function ShellLayout({ children }: { children: React.ReactNode }) {
   const { workspace } = useFirstWorkspace();
   const layout = useAppearanceStore((s) => s.layout);
   const compact = layout === 'compact';
+  // Settings has its own sidebar and a large page title, so no header bar (Linear pattern).
+  const inSettings = usePathname().startsWith(ROUTES.settings);
 
   // Restore the saved layout before the first paint after hydration.
   useLayoutEffect(() => {
@@ -37,7 +41,7 @@ export default function ShellLayout({ children }: { children: React.ReactNode })
               : 'rounded-card border border-border bg-surface',
           )}
         >
-          <Topbar />
+          {!inSettings && <Topbar />}
           <main
             id="main-content"
             className="flex min-h-0 flex-1 flex-col overflow-y-auto"

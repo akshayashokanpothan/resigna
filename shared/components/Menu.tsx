@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { LucideIcon } from 'lucide-react';
@@ -19,6 +19,8 @@ export interface MenuItem {
   destructive?: boolean;
   disabled?: boolean;
   shortcut?: string;
+  /** Draw a divider above this item, to group related items. */
+  separatorBefore?: boolean;
 }
 
 interface TriggerProps {
@@ -42,6 +44,8 @@ interface MenuProps {
   align?: 'start' | 'end';
   side?: 'top' | 'bottom';
   className?: string;
+  /** Extra classes for the menu panel, e.g. a wider min-width. */
+  menuClassName?: string;
 }
 
 /**
@@ -57,6 +61,7 @@ export function Menu({
   align = 'end',
   side = 'bottom',
   className,
+  menuClassName,
 }: MenuProps) {
   const menuId = useId();
   const triggerId = useId();
@@ -175,49 +180,59 @@ export function Menu({
               'absolute z-30 min-w-52 overflow-hidden rounded-control border border-border bg-surface-raised p-1 shadow-overlay',
               align === 'end' ? 'right-0' : 'left-0',
               side === 'bottom' ? 'top-full mt-1.5' : 'bottom-full mb-1.5',
+              menuClassName,
             )}
           >
             {header && <div className="mb-1 border-b border-border px-2.5 py-2">{header}</div>}
             {items.map((item) => {
+              const divider = item.separatorBefore && (
+                <div role="separator" className="-mx-1 my-1 h-px bg-border" />
+              );
               const content = (
                 <>
                   {item.icon && <item.icon size={16} aria-hidden="true" className="shrink-0" />}
                   <span className="flex-1 truncate">{item.label}</span>
                   {item.shortcut && (
-                    <span className="font-mono text-2xs text-fg-secondary">{item.shortcut}</span>
+                    <span className="shrink-0 font-mono text-2xs text-fg-secondary">
+                      {item.shortcut}
+                    </span>
                   )}
                 </>
               );
               if (item.href && !item.disabled) {
                 return (
-                  <Link
-                    key={item.id}
-                    href={item.href}
-                    role="menuitem"
-                    tabIndex={-1}
-                    onClick={() => close(false)}
-                    className={itemClass(item)}
-                  >
-                    {content}
-                  </Link>
+                  <Fragment key={item.id}>
+                    {divider}
+                    <Link
+                      href={item.href}
+                      role="menuitem"
+                      tabIndex={-1}
+                      onClick={() => close(false)}
+                      className={itemClass(item)}
+                    >
+                      {content}
+                    </Link>
+                  </Fragment>
                 );
               }
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="menuitem"
-                  tabIndex={-1}
-                  aria-disabled={item.disabled || undefined}
-                  onClick={() => {
-                    if (item.disabled) return;
-                    close(true);
-                    item.onSelect?.();
-                  }}
-                  className={itemClass(item)}
-                >
-                  {content}
-                </button>
+                <Fragment key={item.id}>
+                  {divider}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    tabIndex={-1}
+                    aria-disabled={item.disabled || undefined}
+                    onClick={() => {
+                      if (item.disabled) return;
+                      close(true);
+                      item.onSelect?.();
+                    }}
+                    className={itemClass(item)}
+                  >
+                    {content}
+                  </button>
+                </Fragment>
               );
             })}
           </motion.div>

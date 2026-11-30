@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useLayoutEffect, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { PanelLeftClose, PanelLeftOpen, Search, SquarePen } from 'lucide-react';
 import { sidebarWidth, useSidebarStore } from '@/stores/sidebar.store';
@@ -10,11 +11,15 @@ import { useKeyboardShortcut } from '@/shared/hooks/use-keyboard-shortcut';
 import { SidebarNav } from './SidebarNav';
 import { SidebarRecentProjects } from './SidebarRecentProjects';
 import { SidebarFooter } from './SidebarFooter';
+import { SettingsSidebarNav } from './SettingsSidebarNav';
+import { WhatsNewCard } from './WhatsNew';
 import { UserMenu } from '../topbar/UserMenu';
 import { cn } from '@/shared/utils/cn';
 import { transition } from '@/shared/theme/motion';
 import { IconButton } from '@/shared/components/IconButton';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
+import { useKeySequence } from '@/shared/hooks/use-key-sequence';
+import { ROUTES } from '@/shared/constants/routes';
 
 /**
  * App sidebar, Linear-style: it sits on the canvas with no border, and the page content
@@ -28,7 +33,12 @@ export function Sidebar() {
   // Width only animates on a toggle, never when the saved state is restored.
   const [restored, setRestored] = useState(false);
 
+  const router = useRouter();
+  const inSettings = usePathname().startsWith(ROUTES.settings);
+
   useKeyboardShortcut({ key: 'k', meta: true }, openPalette);
+  // G then S opens Settings (Linear's shortcut), shown in the workspace menu.
+  useKeySequence(['g', 's'], () => router.push(ROUTES.settings));
 
   // Restore the saved state before the first paint after hydration.
   useLayoutEffect(() => {
@@ -45,52 +55,68 @@ export function Sidebar() {
       animate={{ width: sidebarWidth(isCollapsed) }}
       initial={false}
       transition={restored ? transition.default : { duration: 0 }}
-      className="relative flex h-full shrink-0 flex-col overflow-hidden bg-canvas"
+      // Overflow stays visible so the workspace menu can open wider than the sidebar.
+      className="relative z-20 flex h-full shrink-0 flex-col bg-canvas"
       aria-label="Application sidebar"
     >
-      {/* Workspace + quick actions */}
-      <div
-        className={cn(
-          'flex shrink-0 items-center gap-0.5 pt-2',
-          isCollapsed ? 'flex-col px-1.5' : 'pl-2 pr-1.5',
-        )}
-      >
-        <div className={cn('min-w-0', !isCollapsed && 'flex-1')}>
-          <UserMenu collapsed={isCollapsed} />
+      {inSettings ? (
+        <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-2 pt-2 pb-3">
+          <Suspense>
+            <SettingsSidebarNav />
+          </Suspense>
         </div>
-        <IconButton
-          icon={Search}
-          label="Search"
-          shortcut="⌘K"
-          size="sm"
-          tooltipSide={isCollapsed ? 'right' : 'bottom'}
-          onClick={openPalette}
-          aria-keyshortcuts="Meta+K"
-        />
-        <IconButton
-          icon={SquarePen}
-          label="New project"
-          size="sm"
-          variant="secondary"
-          tooltipSide={isCollapsed ? 'right' : 'bottom'}
-          onClick={openCreateProject}
-          className="border-border"
-        />
-      </div>
+      ) : (
+        <>
+          {/* Workspace + quick actions */}
+          <div
+            className={cn(
+              'flex shrink-0 items-center gap-0.5 pt-2',
+              isCollapsed ? 'flex-col px-1.5' : 'pl-2 pr-1.5',
+            )}
+          >
+            <div className={cn('min-w-0', !isCollapsed && 'flex-1')}>
+              <UserMenu collapsed={isCollapsed} />
+            </div>
+            <IconButton
+              icon={Search}
+              label="Search"
+              shortcut="⌘K"
+              size="sm"
+              tooltipSide={isCollapsed ? 'right' : 'bottom'}
+              onClick={openPalette}
+              aria-keyshortcuts="Meta+K"
+            />
+            <IconButton
+              icon={SquarePen}
+              label="New project"
+              size="sm"
+              variant="secondary"
+              tooltipSide={isCollapsed ? 'right' : 'bottom'}
+              onClick={openCreateProject}
+              className="border-border"
+            />
+          </div>
 
-      {/* Nav content */}
-      <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-2 py-3">
-        <SidebarNav />
-        <Suspense>
-          <SidebarRecentProjects />
-        </Suspense>
-      </div>
+          {/* Nav content */}
+          <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-2 py-3">
+            <SidebarNav />
+            <Suspense>
+              <SidebarRecentProjects />
+            </Suspense>
+          </div>
+        </>
+      )}
+
+      {/* Latest release, Linear's "What's new" */}
+      {!isCollapsed && (
+        <div className="px-2">
+          <WhatsNewCard />
+        </div>
+      )}
 
       {/* Footer */}
       <div className={cn('flex items-center gap-1 px-2 pb-2', isCollapsed && 'flex-col')}>
-        <div className="min-w-0 flex-1">
-          <SidebarFooter />
-        </div>
+        <div className="min-w-0 flex-1">{!inSettings && <SidebarFooter />}</div>
         <IconButton
           icon={isCollapsed ? PanelLeftOpen : PanelLeftClose}
           label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}

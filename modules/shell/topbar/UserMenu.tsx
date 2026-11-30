@@ -1,6 +1,6 @@
 'use client';
 
-import { BookOpen, ChevronDown, LogOut, Settings } from 'lucide-react';
+import { ChevronDown, LogOut, Settings, UserPlus } from 'lucide-react';
 import { useCurrentUser, useSignOut } from '@/modules/auth';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { ROUTES } from '@/shared/constants/routes';
@@ -8,10 +8,11 @@ import { APP_NAME } from '@/shared/constants/app.constants';
 import { cn } from '@/shared/utils/cn';
 import { LogoSymbol } from '@/shared/components/Logo';
 import { Menu } from '@/shared/components/Menu';
+import { useKeyboardShortcut } from '@/shared/hooks/use-keyboard-shortcut';
 
 /**
- * Workspace switcher at the top of the sidebar (Linear pattern). Holds the account:
- * who is signed in, settings, the design system and sign out.
+ * Workspace menu at the top of the sidebar (Linear pattern): who is signed in, settings,
+ * the team (a placeholder for now) and log out, with their keyboard shortcuts.
  */
 export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
   const { user } = useCurrentUser();
@@ -19,11 +20,17 @@ export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
   const signOut = useSignOut();
   const workspaceName = workspace?.name ?? APP_NAME;
 
+  // Alt+Shift+Q logs out (Linear's shortcut), shown in the menu.
+  useKeyboardShortcut({ key: 'q', alt: true, shift: true }, () => {
+    if (user && !signOut.isPending) signOut.mutate();
+  });
+
   return (
     <Menu
       label="Workspace and account"
       align="start"
       className="min-w-0"
+      menuClassName="min-w-64"
       header={
         user && (
           <>
@@ -33,19 +40,27 @@ export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
         )
       }
       items={[
-        { id: 'settings', label: 'Settings', icon: Settings, href: ROUTES.settings },
         {
-          id: 'design-system',
-          label: 'Design system',
-          icon: BookOpen,
-          href: ROUTES.designSystem,
+          id: 'settings',
+          label: 'Settings',
+          icon: Settings,
+          href: ROUTES.settings,
+          shortcut: 'G then S',
+        },
+        {
+          id: 'members',
+          label: 'Invite and manage team',
+          icon: UserPlus,
+          href: ROUTES.settingsSection('members'),
         },
         {
           id: 'sign-out',
-          label: signOut.isPending ? 'Signing out…' : 'Sign out',
+          label: signOut.isPending ? 'Logging out…' : 'Log out',
           icon: LogOut,
           disabled: signOut.isPending || !user,
           onSelect: () => signOut.mutate(),
+          shortcut: 'Alt ⇧ Q',
+          separatorBefore: true,
         },
       ]}
       trigger={(props) => (
