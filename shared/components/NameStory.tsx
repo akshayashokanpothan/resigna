@@ -74,12 +74,18 @@ interface NameStoryProps {
   size?: 'standard' | 'large';
   /** Announced to screen readers; the animation itself is hidden from them. */
   srLabel?: string;
+  /**
+   * Server-rendered on a full page load, the CSS starts at first paint, before React hydrates.
+   * Set this to time the lockup from the page load (performance.now()) instead of from mount.
+   */
+  timedFromPageLoad?: boolean;
   className?: string;
 }
 
 export function NameStory({
   size = 'large',
   srLabel = 'Loading Resigna',
+  timedFromPageLoad = false,
   className,
 }: NameStoryProps) {
   const [resolved, setResolved] = useState(false);
@@ -102,9 +108,11 @@ export function NameStory({
   useEffect(() => {
     // Reduced motion skips straight to the lockup (the CSS hides the words).
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const t = window.setTimeout(() => setResolved(true), reduce ? 0 : RESOLVE_AT_MS);
+    const elapsed = timedFromPageLoad ? performance.now() : 0;
+    const wait = reduce ? 0 : Math.max(0, RESOLVE_AT_MS - elapsed);
+    const t = window.setTimeout(() => setResolved(true), wait);
     return () => window.clearTimeout(t);
-  }, []);
+  }, [timedFromPageLoad]);
 
   return (
     <div role="status" aria-live="polite" className={className}>
