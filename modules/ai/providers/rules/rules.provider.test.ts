@@ -16,6 +16,7 @@ import {
   suggestThemes,
 } from './rules.provider';
 import { findSignals, keywords } from './signals';
+import type { SuggestThemesInput } from '../../tasks/suggest-themes.v1';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
@@ -196,7 +197,8 @@ describe('Resigna Basic', () => {
     const themesInput = {
       studyGoal: 'Understand how patients book appointments',
       researchQuestions: [],
-      existingThemes: [],
+      existingThemes: [] as string[],
+      themes: [] as SuggestThemesInput['themes'],
       observations: [
         obs(
           1,
@@ -239,6 +241,57 @@ describe('Resigna Basic', () => {
     // An existing theme isn't suggested again.
     const again = suggestThemes({ ...themesInput, existingThemes: ['trust'] });
     expect(again.themes.some((t) => t.name === 'Trust')).toBe(false);
+  });
+
+  it('sorts new observations into the themes a board already has, the rest into new themes', () => {
+    const obs = (n: number, text: string, tags: string[], quote: string) => ({
+      id: id(n),
+      kind: 'pain_point',
+      text,
+      tags,
+      participants: [`P0${n}`],
+      evidence: [{ id: id(100 + n), text: quote }],
+    });
+    const out = suggestThemesV1.output.parse(
+      suggestThemes({
+        studyGoal: null,
+        researchQuestions: [],
+        existingThemes: ['Late payments', 'Invoice tools'],
+        themes: [
+          {
+            id: id(50),
+            name: 'Late payments',
+            observations: [
+              { text: 'Clients pay 60 days late.', tags: ['Cash flow', 'Pain point'] },
+              { text: 'Chasing payment takes hours.', tags: ['Cash flow'] },
+            ],
+          },
+          { id: id(51), name: 'Invoice tools', observations: [{ text: 'Uses Excel.', tags: [] }] },
+        ],
+        observations: [
+          obs(1, 'Rent is due before clients pay.', ['Cash flow'], 'My rent is due first.'),
+          obs(2, 'Wants better invoice tools.', [], 'The invoice tools I tried are clunky.'),
+          obs(3, 'Taxes are confusing.', ['Taxes'], 'GST confuses me.'),
+          obs(4, 'Forgets quarterly taxes.', ['Taxes'], 'I forgot the tax deadline.'),
+          obs(5, 'Likes the colour of the app.', [], 'Nice colours.'),
+        ],
+      }),
+    );
+    expect(out.additions).toEqual([
+      {
+        observation: 'O1',
+        theme: 'T1',
+        why: 'Shares the tag “Cash flow” with 2 observations in this theme.',
+      },
+      {
+        observation: 'O2',
+        theme: 'T2',
+        why: 'Mentions “invoice tool”, which the theme is named after.',
+      },
+    ]);
+    expect(out.themes.map((t) => [t.name, t.observations])).toEqual([['Taxes', ['O3', 'O4']]]);
+    // An observation that fits nowhere stays unsorted.
+    expect(JSON.stringify(out)).not.toContain('O5');
   });
 
   it('drafts an insight per theme with N of M, confidence and push-back', () => {

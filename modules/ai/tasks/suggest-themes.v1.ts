@@ -5,7 +5,9 @@ import { ref, resolveRef } from './refs';
 /**
  * Suggests themes: groups of accepted observations that share a pattern
  * (roadmap Phase 4b). Each theme names the observations it groups (O1, O2…)
- * and says why. A person accepts, renames, reshapes or dismisses it.
+ * and says why. When the board already has themes, new observations are first
+ * suggested into the theme they fit (T1, T2…); only the rest form new themes.
+ * A person accepts, renames, reshapes or dismisses each suggestion.
  */
 
 const input = z.object({
@@ -13,6 +15,16 @@ const input = z.object({
   researchQuestions: z.array(z.string()),
   /** Theme names that already exist, so they aren't suggested again. */
   existingThemes: z.array(z.string()).max(200),
+  /** Accepted themes new observations can join, with what's in them (refs T1, T2…). */
+  themes: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        name: z.string().min(1),
+        observations: z.array(z.object({ text: z.string().min(1), tags: z.array(z.string()) })),
+      }),
+    )
+    .max(200),
   observations: z
     .array(
       z.object({
@@ -25,7 +37,7 @@ const input = z.object({
         evidence: z.array(z.object({ id: z.string().uuid(), text: z.string().min(1) })).min(1),
       }),
     )
-    .min(2)
+    .min(1)
     .max(300),
 });
 
@@ -46,6 +58,16 @@ const output = z.object({
       }),
     )
     .max(20),
+  additions: z
+    .array(
+      z.object({
+        observation: z.string().describe('Ref of a new observation, e.g. "O3".'),
+        theme: z.string().describe('Ref of the existing theme it fits, e.g. "T2".'),
+        why: z.string().min(1).max(400),
+      }),
+    )
+    .max(300)
+    .default([]),
 });
 
 export type SuggestThemesInput = z.infer<typeof input>;
@@ -65,6 +87,16 @@ export function themeObservationIds(
   ];
 }
 
+/** An addition's observation and theme ids, or null when a ref isn't one the input had. */
+export function additionIds(
+  a: SuggestThemesOutput['additions'][number],
+  i: SuggestThemesInput,
+): { observationId: string; themeId: string } | null {
+  const observationId = resolveRef('O', i.observations, a.observation);
+  const themeId = resolveRef('T', i.themes, a.theme);
+  return observationId && themeId ? { observationId, themeId } : null;
+}
+
 export const suggestThemesV1: AITask<SuggestThemesInput, SuggestThemesOutput> = {
   id: 'suggest-themes',
   version: 1,
@@ -81,6 +113,8 @@ export const suggestThemesV1: AITask<SuggestThemesInput, SuggestThemesOutput> = 
     'Say why the observations belong together. Cite only refs you were given. An',
     'observation goes in at most one theme; leave out observations that fit nowhere.',
     'Do not repeat existing themes. Participants are pseudonyms; never guess who they are.',
+    'When existing themes (T1, T2…) are listed, first add each new observation that clearly',
+    'fits one of them to "additions", saying why; group only the rest into new themes.',
   ].join('\n'),
   buildPrompt: (i) =>
     [
@@ -88,8 +122,18 @@ export const suggestThemesV1: AITask<SuggestThemesInput, SuggestThemesOutput> = 
       i.researchQuestions.length
         ? `Research questions:\n- ${i.researchQuestions.join('\n- ')}`
         : null,
+      i.themes.length
+        ? `Existing themes new observations can join:\n${i.themes
+            .map((t, n) =>
+              [
+                `[${ref('T', n)}] ${t.name}`,
+                ...t.observations.slice(0, 5).map((o) => `  has: ${o.text}`),
+              ].join('\n'),
+            )
+            .join('\n')}`
+        : null,
       i.existingThemes.length ? `Existing themes:\n- ${i.existingThemes.join('\n- ')}` : null,
-      'Observations:',
+      i.themes.length ? 'New observations:' : 'Observations:',
       i.observations
         .map((o, n) =>
           [

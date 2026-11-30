@@ -167,6 +167,8 @@ export interface ThemeMember {
   origin: Origin;
   /** 'suggested' while the theme (or the move) is an AI suggestion. */
   validationStatus: ValidationStatus;
+  /** Why AI suggested this observation for the theme. */
+  aiRationale: string | null;
 }
 
 /** A recurring pattern across observations: a column on the Themes board. */
