@@ -49,3 +49,7 @@ supabase/.branches
 /test-results/
 /playwright-report/
 /blob-report/
+
+# on-device transcription runtime and test model (copied or downloaded, not committed)
+/public/transcriber/
+/public/models/
