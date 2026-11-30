@@ -189,14 +189,20 @@ test.describe('structured research', () => {
 
   test('Settings: AI is off by default and can be turned on', async ({ page }) => {
     await page.goto('/settings');
-    await page.getByRole('tab', { name: 'AI' }).click();
+    await page
+      .getByRole('navigation', { name: 'Settings' })
+      .getByRole('link', { name: 'AI' })
+      .click();
     const toggle = page.getByRole('switch', { name: 'Allow AI in this workspace' });
     await expect(toggle).toHaveAttribute('aria-checked', 'false');
     await toggle.click();
     await page.getByRole('button', { name: 'Save AI settings' }).click();
     await expect(page.getByText('AI settings saved')).toBeVisible();
     await page.reload();
-    await page.getByRole('tab', { name: 'AI' }).click();
+    await page
+      .getByRole('navigation', { name: 'Settings' })
+      .getByRole('link', { name: 'AI' })
+      .click();
     await expect(page.getByRole('switch', { name: 'Allow AI in this workspace' })).toHaveAttribute(
       'aria-checked',
       'true',

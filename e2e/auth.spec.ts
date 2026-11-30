@@ -25,7 +25,7 @@ test.describe('authentication', () => {
     await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();
 
     await page.getByRole('button', { name: /workspace menu$/ }).click();
-    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await page.getByRole('menuitem', { name: 'Log out' }).click();
     await expect(page).toHaveURL(/\/login/);
   });
 

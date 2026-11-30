@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { SettingsTabs } from './SettingsTabs';
+import { SettingsView } from './SettingsView';
 
 export const metadata: Metadata = {
   title: 'Settings',
@@ -8,11 +8,8 @@ export const metadata: Metadata = {
 
 export default function SettingsPage() {
   return (
-    <>
-      <h1 className="sr-only">Settings</h1>
-      <Suspense>
-        <SettingsTabs />
-      </Suspense>
-    </>
+    <Suspense>
+      <SettingsView />
+    </Suspense>
   );
 }
