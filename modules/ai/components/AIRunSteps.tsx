@@ -9,11 +9,11 @@ import { useAIRun, useAIRunStore } from '../hooks/use-ai-run';
 /**
  * What the AI is doing, step by step, while a run streams in: what it may
  * read, what it reads, how it checks its work, and what waits for review.
- * A finished run closes itself after 10 seconds (paused while the pointer or
+ * A finished run closes itself after 5 seconds (held, showing "Reading", while the pointer or
  * focus is on the card) or with the close button; a failed run stays until closed.
  */
 
-const AUTO_CLOSE_SECONDS = 10;
+const AUTO_CLOSE_SECONDS = 5;
 export function AIRunSteps({ runKey, className }: { runKey: string; className?: string }) {
   const run = useAIRun(runKey);
   const clear = useAIRunStore((s) => s.set);
@@ -106,7 +106,7 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
   );
 }
 
-/** "Closes in 10s", counting down; calls onClose at zero. */
+/** "Closes in 5s", counting down ("Reading" while held); calls onClose at zero. */
 function AutoClose({ paused, onClose }: { paused: boolean; onClose: () => void }) {
   const [left, setLeft] = useState(AUTO_CLOSE_SECONDS);
   useEffect(() => {
@@ -119,7 +119,7 @@ function AutoClose({ paused, onClose }: { paused: boolean; onClose: () => void }
   }, [left, onClose]);
   return (
     <span className="shrink-0 type-caption text-fg-muted" aria-hidden="true">
-      {paused ? 'Paused' : `Closes in ${left}s`}
+      {paused ? 'Reading' : `Closes in ${left}s`}
     </span>
   );
 }
