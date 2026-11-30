@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { useSidebarStore } from '@/stores/sidebar.store';
+import { sidebarWidth, useSidebarStore } from '@/stores/sidebar.store';
 import { SidebarNav } from './SidebarNav';
 import { SidebarRecentProjects } from './SidebarRecentProjects';
 import { SidebarFooter } from './SidebarFooter';
@@ -16,8 +16,15 @@ import { Logo, LogoSymbol } from '@/shared/components/Logo';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
 
 export function Sidebar() {
-  const { isCollapsed, toggle, collapse, width } = useSidebarStore();
+  const { isCollapsed, toggle, collapse } = useSidebarStore();
   const isNarrow = useMediaQuery('(max-width: 767px)');
+  // Width only animates on a toggle, never when the saved state is restored.
+  const [restored, setRestored] = useState(false);
+
+  // Restore the saved state before the first paint after hydration.
+  useLayoutEffect(() => {
+    void Promise.resolve(useSidebarStore.persist.rehydrate()).then(() => setRestored(true));
+  }, []);
 
   // On small screens the full sidebar would take most of the width, so start collapsed.
   useEffect(() => {
@@ -26,9 +33,9 @@ export function Sidebar() {
 
   return (
     <motion.aside
-      animate={{ width }}
+      animate={{ width: sidebarWidth(isCollapsed) }}
       initial={false}
-      transition={transition.default}
+      transition={restored ? transition.default : { duration: 0 }}
       className="relative flex h-full shrink-0 flex-col overflow-hidden border-r border-border bg-surface"
       aria-label="Application sidebar"
     >
