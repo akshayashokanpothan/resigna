@@ -1,0 +1,228 @@
+/*
+ * "Research, Signal & Design → Resigna": the name story, for start-up moments.
+ *
+ *   RE│SEARCH        Fragments: the three words appear on a shared guide line.
+ *     │SIGNAL        Signal: SIGN lights up in both Signal and Design.
+ *   DE│SIGN          Merge: RE drops down, Design's SIGN rises into Signal's.
+ *                    The rest dissolves, leaving RESIGNA, which resolves into the lockup.
+ *
+ * Rows share a line height, so every move is a whole number of rows: no measuring.
+ * The resting state of the lockup is visible; reduced motion shows only the lockup.
+ */
+
+.root {
+  --row: 1.25em;
+  --ink: var(--resigna-text-primary);
+  --dim: var(--resigna-text-secondary);
+  --signal: var(--resigna-accent-light);
+  --ease: var(--ease-standard);
+  display: grid;
+  place-items: center;
+}
+
+.standard {
+  font-size: 18px;
+}
+
+.large {
+  font-size: 30px;
+}
+
+.layer {
+  grid-area: 1 / 1;
+}
+
+/* ── The words ─────────────────────────────────────────────────────────────── */
+
+.words {
+  display: grid;
+  grid-template-columns: auto auto;
+  line-height: var(--row);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--ink);
+  animation:
+    center 900ms var(--ease) 1300ms both,
+    words-out 360ms var(--ease) 2300ms both;
+}
+
+/* While the words merge, the whole group glides so RESIGNA lands centred. */
+@keyframes center {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateX(var(--shift, 0px));
+  }
+}
+
+.left {
+  text-align: right;
+}
+
+.right {
+  text-align: left;
+}
+
+.word {
+  display: contents;
+}
+
+.part {
+  display: inline-block;
+  white-space: pre;
+}
+
+/* Each row fades in, a beat apart. */
+.row1 {
+  animation: appear 420ms var(--ease) 0ms both;
+}
+.row2 {
+  animation: appear 420ms var(--ease) 140ms both;
+}
+.row3 {
+  animation: appear 420ms var(--ease) 280ms both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(0.2em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Letters that aren't part of the name dim, then dissolve. */
+.drop {
+  animation: drop 1500ms var(--ease) 700ms both;
+}
+
+@keyframes drop {
+  0% {
+    opacity: 1;
+    color: var(--ink);
+  }
+  30% {
+    opacity: 0.5;
+    color: var(--dim);
+  }
+  60%,
+  100% {
+    opacity: 0;
+    color: var(--dim);
+  }
+}
+
+/* SIGN, the signal hidden in Signal and in Design, lights up. */
+.sign {
+  animation: sign 1600ms var(--ease) 700ms both;
+}
+
+@keyframes sign {
+  0% {
+    color: var(--ink);
+  }
+  25%,
+  60% {
+    color: var(--signal);
+  }
+  100% {
+    color: var(--ink);
+  }
+}
+
+/* Design's SIGN rises into Signal's and becomes one with it. */
+.rise {
+  animation: rise 1600ms var(--ease) 700ms both;
+}
+
+@keyframes rise {
+  0% {
+    color: var(--ink);
+    transform: none;
+    opacity: 1;
+  }
+  25% {
+    color: var(--signal);
+    transform: none;
+    opacity: 1;
+  }
+  55% {
+    color: var(--signal);
+    transform: translateY(calc(-1 * var(--row)));
+    opacity: 1;
+  }
+  70%,
+  100% {
+    color: var(--signal);
+    transform: translateY(calc(-1 * var(--row)));
+    opacity: 0;
+  }
+}
+
+/* RE drops from Research to meet SIGNA. */
+.fall {
+  animation: fall 1600ms var(--ease) 700ms both;
+}
+
+@keyframes fall {
+  0%,
+  30% {
+    transform: none;
+  }
+  65%,
+  100% {
+    transform: translateY(var(--row));
+  }
+}
+
+@keyframes words-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* ── The lockup ────────────────────────────────────────────────────────────── */
+
+.lockup {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  animation: lockup-in 420ms var(--ease) 2450ms both;
+}
+
+.wordmark {
+  font-size: 1.35em;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+  line-height: 1;
+}
+
+@keyframes lockup-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .words {
+    display: none;
+  }
+  .root *,
+  .root *::before,
+  .root *::after {
+    animation: none !important;
+  }
+}

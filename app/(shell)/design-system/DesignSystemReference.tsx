@@ -30,6 +30,7 @@ import { Logo, LogoSymbol } from '@/shared/components/Logo';
 import { Menu } from '@/shared/components/Menu';
 import { Notification } from '@/shared/components/Notification';
 import { PageHeader } from '@/shared/components/PageHeader';
+import { NameStory } from '@/shared/components/NameStory';
 import { SignalLoader } from '@/shared/components/SignalLoader';
 import { Skeleton, SkeletonCard, SkeletonRow } from '@/shared/components/Skeleton';
 import { Tabs } from '@/shared/components/Tabs';
@@ -788,7 +789,7 @@ export function DesignSystemReference() {
         >
           <Specimen
             title="Signal loader · From Fragments to Signal"
-            note="Fragments → gathering → connection → signal → the Resigna mark. Story (3.2 s) for research work, short (1 s) for general loading and inline use. After resolving, a pulse keeps the mark alive; the story never restarts. Reduced motion shows the static mark."
+            note="Fragments → gathering → connection → signal → the Resigna mark. Story (3.2 s) for research work, short (1 s) for general loading and inline use. After resolving, a pulse keeps the mark alive; the story never restarts. Reduced motion shows the static mark. The name story (Research, Signal & Design → Resigna) is for start-up moments."
           >
             <div className="flex flex-col gap-6">
               <div key={loaderRun} className="grid items-end gap-6 sm:grid-cols-4">
@@ -796,6 +797,12 @@ export function DesignSystemReference() {
                 <SignalLoader size="standard" label="Making sense of the research…" />
                 <SignalLoader size="standard" variant="short" label="Loading workspace…" />
                 <SignalLoader size="inline" label="Reading the text…" />
+              </div>
+              <div
+                key={`name-${loaderRun}`}
+                className="flex min-h-40 items-center justify-center rounded-control border border-border bg-canvas"
+              >
+                <NameStory size="large" />
               </div>
               <div>
                 <Button variant="secondary" size="sm" onClick={() => setLoaderRun((n) => n + 1)}>

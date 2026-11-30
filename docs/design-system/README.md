@@ -152,6 +152,11 @@ un-animated state is the mark itself, which is what reduced-motion users see.
 - Use a context-specific label ("Finding the signal…", "Reading the text…"), not rotating phrases.
 - Page and list loading stays a skeleton shaped like the content.
 
+**Name story** (`NameStory.tsx`), for start-up moments: RESEARCH, SIGNAL and DESIGN hang from
+one guide line. SIGN, the signal hidden in both Signal and Design, lights up; RE drops from
+Research, Design's SIGN rises into Signal's, the rest dissolves, and RESIGNA resolves into the
+lockup, whose mark then plays the short signal loader. Reduced motion shows only the lockup.
+
 ## Navigation
 
 The sidebar follows the vision's information architecture (§12): Overview, Projects, Research,
