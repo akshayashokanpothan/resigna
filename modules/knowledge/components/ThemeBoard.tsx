@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
+import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
 import { Badge } from '@/shared/components/Badge';
@@ -31,7 +32,7 @@ import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
 import { OBSERVATION_KIND_LABELS } from '../domain/knowledge.domain';
 import { useObservations } from '../hooks/use-knowledge';
-import { useSuggestThemes, useThemeActions, useThemes } from '../hooks/use-themes';
+import { themesRunKey, useSuggestThemes, useThemeActions, useThemes } from '../hooks/use-themes';
 import type { Observation, Theme } from '../types/knowledge.types';
 
 interface ThemeBoardProps {
@@ -146,6 +147,7 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
     return (
       <>
         {toolbar}
+        <AIRunSteps runKey={themesRunKey(projectId)} className="m-3 mb-0" />
         <EmptyState
           size="compact"
           icon={Layers}
@@ -231,6 +233,9 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
   return (
     <>
       {toolbar}
+      <div className="bg-canvas">
+        <AIRunSteps runKey={themesRunKey(projectId)} className="mx-3 mt-3 max-w-2xl" />
+      </div>
       <div className="flex gap-3 overflow-x-auto bg-canvas p-3" data-testid="theme-board">
         <section
           aria-label="Unsorted observations"

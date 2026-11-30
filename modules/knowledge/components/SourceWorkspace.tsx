@@ -11,6 +11,7 @@ import { ConfirmDeleteDialog as ConfirmDialog } from '@/shared/components/Confir
 import {
   useCreateEvidence,
   useCreateObservation,
+  sourceRunKey,
   useDeleteEvidence,
   useObservations,
   usePiiFlags,
@@ -22,6 +23,7 @@ import {
 } from '../hooks/use-knowledge';
 import { stripSpeakerLabel } from '../domain/knowledge.domain';
 import type { Evidence, Observation } from '../types/knowledge.types';
+import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
 import { AIActionBar } from './AIActionBar';
 import { AISuggestionsPanel } from './AISuggestionsPanel';
 import { createOffsetMap } from '@/shared/utils/text-offsets';
@@ -291,7 +293,8 @@ export function SourceWorkspace({
                 </div>
               )}
               {selected === 'ai' && (
-                <div className="max-h-[70vh] overflow-y-auto pr-1">
+                <div className="flex max-h-[70vh] flex-col gap-4 overflow-y-auto pr-1">
+                  <AIRunSteps runKey={sourceRunKey(source.id)} />
                   <AISuggestionsPanel
                     projectId={projectId}
                     sourceId={source.id}
