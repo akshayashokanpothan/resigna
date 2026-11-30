@@ -1,8 +1,9 @@
 'use client';
 
-import { FileSearch, Loader2, RotateCw } from 'lucide-react';
+import { FileSearch, RotateCw } from 'lucide-react';
 import { Button } from '@/shared/components/Button';
 import { Notification } from '@/shared/components/Notification';
+import { SignalLoader } from '@/shared/components/SignalLoader';
 import type { SourceStatus } from '../types/research.types';
 
 interface ExtractionStatusProps {
@@ -51,7 +52,7 @@ export function ExtractionStatus({
         aria-live="polite"
         className="flex items-center gap-3 type-body-sm text-fg-secondary"
       >
-        <Loader2 size={16} className="animate-spin text-accent-text" aria-hidden="true" />
+        <SignalLoader size="inline" decorative />
         {status === 'normalizing' ? 'Finding speakers and sections…' : 'Reading the text…'}
       </div>
     );

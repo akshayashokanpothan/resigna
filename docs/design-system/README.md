@@ -14,7 +14,7 @@ tokens, every state covered, WCAG 2.2 AA, full keyboard support, and documentati
 
 1. **Calm, dark-first, evidence first.** Neutral layers; indigo only for actions, focus and signals.
 2. **Borders before shadows.** Shadows are only for things that float (menus, dialogs, toasts).
-3. **Every screen has loading, empty and error states.** Loading is a skeleton, never a spinner.
+3. **Every screen has loading, empty and error states.** Loading is a skeleton, never a spinner. When Resigna is making sense of research (AI synthesis, analysis, imports, reading a document), use the signal loader instead.
 4. **Accessible by default.** AA contrast, visible focus, keyboard operable, correct semantics.
 5. **Fast, quiet motion.** 150 / 200 / 300 ms, opacity and small translations, no bounce.
    `prefers-reduced-motion` is honoured globally.
@@ -102,26 +102,27 @@ marketing-only and never appears in the product.
 
 ## Components
 
-| Component                                       | File                                | States covered                                                                                           | Keyboard / a11y                                                                  |
-| ----------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Button                                          | `Button.tsx`                        | primary, secondary, tertiary, ghost, danger × default, hover, active, focus, pending, disabled; sm/md/lg | Native button; `type="button"` default; pending sets `aria-busy`                 |
-| IconButton                                      | `IconButton.tsx`                    | ghost, secondary, primary, selected, disabled                                                            | Required `label` → `aria-label` and tooltip                                      |
-| Field + Input/Textarea/Select                   | `Field.tsx`, `Input.tsx`            | default, hover, focus, invalid, disabled, read-only, with icon                                           | Label, helper and error wired with `htmlFor`, `aria-describedby`, `aria-invalid` |
-| Checkbox, Radio, Switch                         | `Choice.tsx`                        | checked, unchecked, mixed, disabled, hover, focus                                                        | Native inputs; RadioGroup is a fieldset; Switch is `role="switch"`               |
-| Badge, Tag                                      | `Badge.tsx`                         | 6 tones, dot; tag toggle, selected, removable, disabled                                                  | Filter tags are `aria-pressed` toggles; remove buttons are named                 |
-| Card                                            | `Card.tsx`                          | surface, raised, interactive, selected                                                                   | Put a real link/button inside; no clickable divs                                 |
-| Tabs                                            | `Tabs.tsx`                          | selected, hover, focus, disabled, count                                                                  | ←/→, Home/End; roving tabindex; labelled panel                                   |
-| Menu                                            | `Menu.tsx`                          | items with icons, shortcut, disabled, destructive, header                                                | Enter/Space/↓/↑ open, ↑/↓ move, Home/End, Escape returns focus                   |
-| Tooltip                                         | `Tooltip.tsx`                       | hover (400 ms), focus (instant)                                                                          | Escape dismisses; portal, so it is never clipped                                 |
-| Dialog                                          | `Dialog.tsx`                        | sm/md/lg                                                                                                 | Focus trap, Escape, returns focus, `aria-modal`, labelled and described          |
-| Notification                                    | `Notification.tsx`                  | info, success, warning, danger, with action, dismissible                                                 | `role="alert"` for warning/danger, `role="status"` otherwise                     |
-| Toast                                           | `providers/ToastProvider.tsx`       | success, error, warning, info, with action                                                               | Call through `shared/utils/toast.ts`                                             |
-| Avatar, Kbd, Logo, LogoSymbol                   | `Avatar.tsx`, `Kbd.tsx`, `Logo.tsx` | sizes, full-colour and mono logo                                                                         | Logo is `role="img"` named "Resigna"; decorative symbol is hidden                |
-| Skeleton, LoadingState                          | `Skeleton.tsx`, `LoadingState.tsx`  | line, row, card                                                                                          | Loading regions are `role="status"` with a visually hidden label                 |
-| EmptyState                                      | `EmptyState.tsx`                    | page (illustration) and compact (icon)                                                                   | Heading + description + next action                                              |
-| ErrorPage, NotFound, NetworkError, Unauthorized | `ErrorPage.tsx`                     | with illustration, retry, extra action                                                                   | `role="alert"`                                                                   |
-| Illustration                                    | `Illustration.tsx`                  | 17 kit illustrations                                                                                     | Always decorative (`alt=""`)                                                     |
-| PageHeader                                      | `PageHeader.tsx`                    | eyebrow, meta badges, actions                                                                            | One `h1` per page                                                                |
+| Component                                       | File                                | States covered                                                                                           | Keyboard / a11y                                                                                                              |
+| ----------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Button                                          | `Button.tsx`                        | primary, secondary, tertiary, ghost, danger × default, hover, active, focus, pending, disabled; sm/md/lg | Native button; `type="button"` default; pending sets `aria-busy`                                                             |
+| IconButton                                      | `IconButton.tsx`                    | ghost, secondary, primary, selected, disabled                                                            | Required `label` → `aria-label` and tooltip                                                                                  |
+| Field + Input/Textarea/Select                   | `Field.tsx`, `Input.tsx`            | default, hover, focus, invalid, disabled, read-only, with icon                                           | Label, helper and error wired with `htmlFor`, `aria-describedby`, `aria-invalid`                                             |
+| Checkbox, Radio, Switch                         | `Choice.tsx`                        | checked, unchecked, mixed, disabled, hover, focus                                                        | Native inputs; RadioGroup is a fieldset; Switch is `role="switch"`                                                           |
+| Badge, Tag                                      | `Badge.tsx`                         | 6 tones, dot; tag toggle, selected, removable, disabled                                                  | Filter tags are `aria-pressed` toggles; remove buttons are named                                                             |
+| Card                                            | `Card.tsx`                          | surface, raised, interactive, selected                                                                   | Put a real link/button inside; no clickable divs                                                                             |
+| Tabs                                            | `Tabs.tsx`                          | selected, hover, focus, disabled, count                                                                  | ←/→, Home/End; roving tabindex; labelled panel                                                                               |
+| Menu                                            | `Menu.tsx`                          | items with icons, shortcut, disabled, destructive, header                                                | Enter/Space/↓/↑ open, ↑/↓ move, Home/End, Escape returns focus                                                               |
+| Tooltip                                         | `Tooltip.tsx`                       | hover (400 ms), focus (instant)                                                                          | Escape dismisses; portal, so it is never clipped                                                                             |
+| Dialog                                          | `Dialog.tsx`                        | sm/md/lg                                                                                                 | Focus trap, Escape, returns focus, `aria-modal`, labelled and described                                                      |
+| Notification                                    | `Notification.tsx`                  | info, success, warning, danger, with action, dismissible                                                 | `role="alert"` for warning/danger, `role="status"` otherwise                                                                 |
+| Toast                                           | `providers/ToastProvider.tsx`       | success, error, warning, info, with action                                                               | Call through `shared/utils/toast.ts`                                                                                         |
+| Avatar, Kbd, Logo, LogoSymbol                   | `Avatar.tsx`, `Kbd.tsx`, `Logo.tsx` | sizes, full-colour and mono logo                                                                         | Logo is `role="img"` named "Resigna"; decorative symbol is hidden                                                            |
+| Skeleton, LoadingState                          | `Skeleton.tsx`, `LoadingState.tsx`  | line, row, card                                                                                          | Loading regions are `role="status"` with a visually hidden label                                                             |
+| SignalLoader                                    | `SignalLoader.tsx`                  | story (3.2 s), short (1 s); inline 20, standard 48, large 96 px; `animated={false}` static               | `role="status"` with a visible or hidden label; `decorative` inside an existing status; reduced motion shows the static mark |
+| EmptyState                                      | `EmptyState.tsx`                    | page (illustration) and compact (icon)                                                                   | Heading + description + next action                                                                                          |
+| ErrorPage, NotFound, NetworkError, Unauthorized | `ErrorPage.tsx`                     | with illustration, retry, extra action                                                                   | `role="alert"`                                                                                                               |
+| Illustration                                    | `Illustration.tsx`                  | 17 kit illustrations                                                                                     | Always decorative (`alt=""`)                                                                                                 |
+| PageHeader                                      | `PageHeader.tsx`                    | eyebrow, meta badges, actions                                                                            | One `h1` per page                                                                                                            |
 
 ## Brand assets
 
@@ -136,6 +137,20 @@ The assets were imported once from the kit. What changed on the way in:
 - **Icons:** favicon (16/32/48 ICO), `icon.png` 32, `apple-icon.png` 180, PWA 192/512 and maskable
   512 from `02_App_Icons` (dark variant). Social images from `04_Social_Previews`.
 - **Pattern:** `research-grid-pattern.svg` behind the sign-in and sign-up pages, faded at the edges.
+
+### Signal loader: From Fragments to Signal
+
+Resigna's loading animation tells the product's story in about three seconds: scattered
+**fragments** of research appear, **gather** into one space, **connect**, the two signal nodes
+light up (**signal**), and the approved mark resolves (**clarity**). It uses the logo's own
+geometry (`LOGO_NODES`, `LOGO_EDGES` from `Logo.tsx`) and never alters it: the resting,
+un-animated state is the mark itself, which is what reduced-motion users see.
+
+- `story` for research work: AI synthesis, analysis, imports, document processing.
+- `short` for general loading (app start-up, `app/loading.tsx`) and the inline size.
+- Long waits: the story plays once, then a pulse travels the mark every 2.8 s. It never restarts.
+- Use a context-specific label ("Finding the signal…", "Reading the text…"), not rotating phrases.
+- Page and list loading stays a skeleton shaped like the content.
 
 ## Navigation
 
