@@ -81,10 +81,14 @@ test.describe('Themes', () => {
     const progress = page.getByRole('region', { name: 'AI progress' });
     await expect(progress).toContainText('Checking each theme groups real observations');
     await expect(progress).toContainText('done', { timeout: 15_000 });
-    // It closes itself after 10 seconds, counting down (paused while the pointer is on it).
+    // It holds while the pointer is on it, showing "Reading".
+    await progress.hover();
+    await expect(progress).toContainText('Reading');
+    await expect(progress).not.toContainText(/Closes in/);
+    // Then it closes itself after 5 seconds, counting down.
     await page.mouse.move(0, 0);
-    await expect(progress).toContainText(/Closes in \d+s/);
-    await expect(progress).toBeHidden({ timeout: 15_000 });
+    await expect(progress).toContainText(/Closes in [1-5]s/);
+    await expect(progress).toBeHidden({ timeout: 8_000 });
     await expect(theme.getByText('AI suggestion')).toBeVisible();
     await expect(theme).toContainText('3 observations from P01 mention “reminder”.');
     await expect(theme).toContainText('3 observations · 3 quotes · 1 of 1 participants');
