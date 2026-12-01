@@ -25,9 +25,24 @@ export const OPENROUTER_DEFAULT_MODELS: Record<ModelTier, string> = {
 /** Tried when the tier's model is busy or down (free models are rate limited). Override with OPENROUTER_MODEL_BACKUP. */
 export const OPENROUTER_DEFAULT_BACKUP = 'google/gemma-4-31b-it:free';
 
+/**
+ * Small, quick free model tried after the backup, before falling through to the
+ * large model. Hosted by NVIDIA, so it isn't held up when Google's free Gemma
+ * endpoints are rate limited. Override with OPENROUTER_MODEL_QUICK.
+ */
+export const OPENROUTER_DEFAULT_QUICK = 'nvidia/nemotron-3-nano-30b-a3b:free';
+
+/** Thinking depth per tier, like the Claude adapter: less thinking answers sooner. */
+const EFFORT: Record<ModelTier, 'low' | 'medium' | 'high'> = {
+  fast: 'low',
+  balanced: 'medium',
+  deep: 'high',
+};
+
 export interface OpenRouterOptions {
   models?: Partial<Record<ModelTier, string>>;
   backup?: string | null;
+  quick?: string | null;
   /** For tests. */
   fetch?: typeof fetch;
   /** Sent as HTTP-Referer so runs show up under the app on openrouter.ai. */
@@ -56,13 +71,14 @@ export class OpenRouterProvider implements AIProvider {
     return this.options.models?.[tier] ?? OPENROUTER_DEFAULT_MODELS[tier];
   }
 
-  /** The models to try in order: the tier's, the backup, then the other free defaults. */
+  /** The models to try in order: the tier's, the backup, the quick one, then the other free defaults. */
   candidatesFor(tier: ModelTier): string[] {
     const backup =
       this.options.backup === undefined ? OPENROUTER_DEFAULT_BACKUP : this.options.backup;
+    const quick = this.options.quick === undefined ? OPENROUTER_DEFAULT_QUICK : this.options.quick;
     return [
       ...new Set(
-        [this.modelFor(tier), backup, ...Object.values(OPENROUTER_DEFAULT_MODELS)].filter(
+        [this.modelFor(tier), backup, quick, ...Object.values(OPENROUTER_DEFAULT_MODELS)].filter(
           (m): m is string => !!m,
         ),
       ),
@@ -121,6 +137,7 @@ export class OpenRouterProvider implements AIProvider {
           model,
           max_tokens: task.maxOutputTokens ?? 8000,
           temperature: 0.2,
+          reasoning: { effort: EFFORT[task.tier] },
           messages,
           response_format: {
             type: 'json_schema',

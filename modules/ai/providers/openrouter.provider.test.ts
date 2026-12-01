@@ -8,6 +8,7 @@ import { isOpenRouterOn } from '../test-engine';
 import {
   OPENROUTER_DEFAULT_BACKUP,
   OPENROUTER_DEFAULT_MODELS,
+  OPENROUTER_DEFAULT_QUICK,
   OpenRouterProvider,
   parseJson,
 } from './openrouter.provider';
@@ -73,8 +74,10 @@ describe('OpenRouterProvider', () => {
     expect(provider.candidatesFor('fast')).toEqual([
       OPENROUTER_DEFAULT_MODELS.fast,
       OPENROUTER_DEFAULT_BACKUP,
+      OPENROUTER_DEFAULT_QUICK,
       OPENROUTER_DEFAULT_MODELS.balanced,
     ]);
+    expect(body.reasoning).toEqual({ effort: 'low' });
     expect(body.response_format.type).toBe('json_schema');
     expect(body.response_format.json_schema.schema.properties).toHaveProperty('quotes');
     expect(body.messages[1].content).toContain('change the dates by hand');
@@ -82,7 +85,11 @@ describe('OpenRouterProvider', () => {
   });
 
   it('only uses free models by default and costs nothing', async () => {
-    for (const m of [...Object.values(OPENROUTER_DEFAULT_MODELS), OPENROUTER_DEFAULT_BACKUP]) {
+    for (const m of [
+      ...Object.values(OPENROUTER_DEFAULT_MODELS),
+      OPENROUTER_DEFAULT_BACKUP,
+      OPENROUTER_DEFAULT_QUICK,
+    ]) {
       expect(m.endsWith(':free')).toBe(true);
     }
     const { provider } = providerReturning('{"quotes":[],"personalData":[]}');
@@ -124,7 +131,7 @@ describe('OpenRouterProvider', () => {
     const error = await new OpenRouterProvider('k', { fetch: allBusy })
       .runTask(analyzeSourceV1, sourceInput)
       .catch((e: Error) => e);
-    expect(allBusy).toHaveBeenCalledTimes(3);
+    expect(allBusy).toHaveBeenCalledTimes(4);
     expect(String(error)).toMatch(/Every free model is busy.*upstream busy/);
   });
 
