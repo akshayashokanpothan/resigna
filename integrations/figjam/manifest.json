@@ -1,0 +1,17 @@
+{
+  "name": "Resigna",
+  "id": "REPLACE_WITH_FIGMA_PLUGIN_ID",
+  "api": "1.0.0",
+  "editorType": ["figjam"],
+  "main": "dist/code.js",
+  "ui": "dist/ui.html",
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": [
+      "https://app.resigna.akshayashokanpothan.com",
+      "https://appbeta.resigna.akshayashokanpothan.com"
+    ],
+    "devAllowedDomains": ["http://localhost:3000"],
+    "reasoning": "Reads the signed-in person's research from Resigna and saves the board layout back to it."
+  }
+}

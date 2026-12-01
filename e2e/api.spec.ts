@@ -194,4 +194,61 @@ test.describe('API and plugin sign-in', () => {
     await expect(page.getByText('No plugins connected')).toBeVisible();
     expect((await request.get('/api/v1/me', { headers: auth(accessToken) })).status()).toBe(401);
   });
+
+  test('the FigJam plugin links a board and saves which sticky is which', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(120_000);
+    await createProjectWithStudy(page, 'Onboarding');
+    const reader = await createToken(page, 'Board reader', 'Read only');
+    const writer = await createToken(page, 'Board plugin', 'Read and write');
+    const { projects } = await getJson(request, '/api/v1/projects', reader);
+    const base = `/api/v1/projects/${projects[0].id}`;
+
+    // A new project's board is empty; drafts from outside tools are not placed.
+    const theme: string = (
+      await (
+        await request.post(`${base}/themes`, { headers: auth(writer), data: { name: 'Draft' } })
+      ).json()
+    ).theme.id;
+    const { board } = await getJson(request, `${base}/board`, reader);
+    expect(board).toMatchObject({ themes: [], observations: [], quotes: [] });
+    expect(typeof board.cursor).toBe('number');
+
+    // Linking needs write; linking the same file again gives the same board.
+    const link = (token: string, name: string) =>
+      request.post(`${base}/canvases`, {
+        headers: auth(token),
+        data: { fileKey: 'figjam-file-1', name },
+      });
+    expect((await link(reader, 'Board')).status()).toBe(403);
+    const first = await link(writer, 'Board');
+    expect(first.status()).toBe(200);
+    const canvasId: string = (await first.json()).canvas.id;
+    expect((await (await link(writer, 'Board renamed')).json()).canvas.id).toBe(canvasId);
+
+    // Saving the layout: invalid cards are skipped; what the board no longer has is dropped.
+    const nodes = `${base}/canvases/${canvasId}/nodes`;
+    // The plugin runs in a browser frame, so its PUT needs CORS to allow it.
+    const preflight = await request.fetch(nodes, { method: 'OPTIONS' });
+    expect(preflight.headers()['access-control-allow-methods']).toContain('PUT');
+    const save = async (list: unknown[]) => {
+      const res = await request.put(nodes, { headers: auth(writer), data: { nodes: list } });
+      expect(res.status()).toBe(200);
+      return (await res.json()).cards;
+    };
+    const section = { externalNodeId: '1:2', type: 'theme', itemId: theme, x: 0, y: 0 };
+    expect(await save([section, { externalNodeId: '1:3', type: 'note', itemId: theme }])).toBe(1);
+    expect(await save([{ ...section, x: 40 }])).toBe(1);
+    expect(await save([])).toBe(0);
+    expect(
+      (
+        await request.put(`${base}/canvases/00000000-0000-4000-8000-000000000000/nodes`, {
+          headers: auth(writer),
+          data: { nodes: [] },
+        })
+      ).status(),
+    ).toBe(404);
+  });
 });
