@@ -135,7 +135,7 @@ export async function runSuggestions(
     userId: args.userId,
     result,
     step: stepper(args.onStep),
-    engine: provider.free ? 'Resigna Basic' : 'Claude',
+    engine: provider.name,
   };
   if (args.kind === 'evidence') await suggestEvidence(ctx);
   else if (args.kind === 'observations') await suggestObservations(ctx);

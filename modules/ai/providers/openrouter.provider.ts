@@ -25,9 +25,33 @@ export const OPENROUTER_DEFAULT_MODELS: Record<ModelTier, string> = {
 /** Tried when the tier's model is busy or down (free models are rate limited). Override with OPENROUTER_MODEL_BACKUP. */
 export const OPENROUTER_DEFAULT_BACKUP = 'google/gemma-4-31b-it:free';
 
+/**
+ * Quicker free models tried after the backup, before falling through to the
+ * large model. NVIDIA-hosted, so they aren't held up when Google's free Gemma
+ * endpoints are busy. Free models come and go: one that stops being free
+ * answers 404 at once and is skipped. Override with OPENROUTER_MODEL_QUICK
+ * (comma-separated; empty turns them off). Checked 1 Dec 2026: Nemotron 3 Nano
+ * stopped being free, so it was replaced.
+ */
+export const OPENROUTER_DEFAULT_QUICK = [
+  'nvidia/nemotron-3.5-lightning:free',
+  'nvidia/nemotron-3-super-120b-a12b:free',
+];
+
+/** Last resort: OpenRouter's router picks any free model that is up. */
+export const OPENROUTER_ANY_FREE = 'openrouter/free';
+
+/** Thinking depth per tier, like the Claude adapter: less thinking answers sooner. */
+const EFFORT: Record<ModelTier, 'low' | 'medium' | 'high'> = {
+  fast: 'low',
+  balanced: 'medium',
+  deep: 'high',
+};
+
 export interface OpenRouterOptions {
   models?: Partial<Record<ModelTier, string>>;
   backup?: string | null;
+  quick?: string[];
   /** For tests. */
   fetch?: typeof fetch;
   /** Sent as HTTP-Referer so runs show up under the app on openrouter.ai. */
@@ -38,11 +62,12 @@ interface ChatCompletion {
   model?: string;
   choices?: { finish_reason?: string | null; message?: { content?: string | null } }[];
   usage?: { prompt_tokens?: number; completion_tokens?: number };
-  error?: { message?: string; code?: number };
+  error?: { message?: string; code?: number; metadata?: { raw?: unknown } };
 }
 
 export class OpenRouterProvider implements AIProvider {
   readonly id = 'openrouter';
+  readonly name = 'OpenRouter (test)';
   /** Only :free models are used, so runs cost nothing and skip the monthly cap. */
   readonly free = true;
 
@@ -55,13 +80,61 @@ export class OpenRouterProvider implements AIProvider {
     return this.options.models?.[tier] ?? OPENROUTER_DEFAULT_MODELS[tier];
   }
 
-  async runTask<I, O>(task: AITask<I, O>, input: I): Promise<AIProviderResult> {
-    const model = this.modelFor(task.tier);
+  /** The models to try in order: the tier's, the backup, the quick ones, the other defaults, then any free model. */
+  candidatesFor(tier: ModelTier): string[] {
     const backup =
       this.options.backup === undefined ? OPENROUTER_DEFAULT_BACKUP : this.options.backup;
-    const models = [model, ...(backup && backup !== model ? [backup] : [])];
-    const schema = z.toJSONSchema(task.output as z.ZodType, { target: 'draft-7' });
+    const quick = this.options.quick ?? OPENROUTER_DEFAULT_QUICK;
+    return [
+      ...new Set(
+        [
+          this.modelFor(tier),
+          backup,
+          ...quick,
+          ...Object.values(OPENROUTER_DEFAULT_MODELS),
+          OPENROUTER_ANY_FREE,
+        ].filter((m): m is string => !!m),
+      ),
+    ];
+  }
 
+  async runTask<I, O>(task: AITask<I, O>, input: I): Promise<AIProviderResult> {
+    const schema = z.toJSONSchema(task.output as z.ZodType, { target: 'draft-7' });
+    const messages = [
+      {
+        role: 'system',
+        // Not every free endpoint enforces response_format, so the schema is in the prompt too.
+        content: `${task.system}\n\nReply with one JSON object only, no prose and no code fences. It must match this JSON schema:\n${JSON.stringify(schema)}`,
+      },
+      { role: 'user', content: task.buildPrompt(input) },
+    ];
+
+    // Free models are often rate limited upstream. Try each candidate in turn
+    // and only give up when every one is busy.
+    const busy: string[] = [];
+    for (const model of this.candidatesFor(task.tier)) {
+      const attempt = await this.call(task, model, messages, schema);
+      if (attempt.kind === 'busy') {
+        busy.push(`${model}: ${attempt.detail}`);
+        console.warn(`[openrouter] ${model} skipped: ${attempt.detail}`);
+        continue;
+      }
+      return attempt.result;
+    }
+    throw new Error(
+      `No free model could answer right now (busy, over the free daily limit, or not valid JSON). Try again in a few minutes. (${busy.join('; ')})`.slice(
+        0,
+        900,
+      ),
+    );
+  }
+
+  private async call<I, O>(
+    task: AITask<I, O>,
+    model: string,
+    messages: { role: string; content: string }[],
+    schema: unknown,
+  ): Promise<{ kind: 'busy'; detail: string } | { kind: 'done'; result: AIProviderResult }> {
     const doFetch = this.options.fetch ?? fetch;
     let response: Response;
     try {
@@ -75,18 +148,10 @@ export class OpenRouterProvider implements AIProvider {
         },
         body: JSON.stringify({
           model,
-          // OpenRouter tries these in order when one is rate limited or down.
-          models,
           max_tokens: task.maxOutputTokens ?? 8000,
           temperature: 0.2,
-          messages: [
-            {
-              role: 'system',
-              // Not every free endpoint enforces response_format, so the schema is in the prompt too.
-              content: `${task.system}\n\nReply with one JSON object only, no prose and no code fences. It must match this JSON schema:\n${JSON.stringify(schema)}`,
-            },
-            { role: 'user', content: task.buildPrompt(input) },
-          ],
+          reasoning: { effort: EFFORT[task.tier] },
+          messages,
           response_format: {
             type: 'json_schema',
             json_schema: { name: task.id.replace(/[^a-zA-Z0-9_-]/g, '_'), strict: false, schema },
@@ -103,13 +168,14 @@ export class OpenRouterProvider implements AIProvider {
     const body = (await response.json().catch(() => ({}))) as ChatCompletion;
     if (!response.ok || body.error) {
       const status = body.error?.code ?? response.status;
-      if (status === 429) {
-        throw new Error(
-          'The free model is busy or the daily free limit is used up. Try again in a minute.',
-        );
-      }
+      const detail = errorDetail(status, body);
       if (status === 401) throw new Error('OpenRouter rejected the API key (OPENROUTER_API_KEY).');
-      throw new Error(`OpenRouter error ${status}: ${body.error?.message ?? 'no details'}`);
+      if (status === 402) {
+        throw new Error(`OpenRouter wants credits for ${model}. Use a ":free" model. (${detail})`);
+      }
+      // Rate limited, overloaded, or no free endpoint right now: try the next model.
+      if (status === 429 || status === 404 || status >= 500) return { kind: 'busy', detail };
+      throw new Error(`OpenRouter error with ${model}: ${detail}`);
     }
 
     const usedModel = body.model ?? model;
@@ -122,13 +188,19 @@ export class OpenRouterProvider implements AIProvider {
     if (choice?.finish_reason === 'length') {
       throw new Error('The reply was too long and was cut off. Try a shorter source.');
     }
-    const text = choice?.message?.content ?? '';
-    const output = parseJson(text);
-    if (output === undefined) {
-      throw new Error(`${usedModel} returned something that was not JSON.`);
-    }
-    return { output, usage, model: usedModel };
+    const output = parseJson(choice?.message?.content ?? '');
+    // Free models sometimes ramble instead of answering in JSON: try the next one.
+    if (output === undefined)
+      return { kind: 'busy', detail: 'replied with something that was not JSON' };
+    return { kind: 'done', result: { output, usage, model: usedModel } };
   }
+}
+
+/** OpenRouter's reason, including the upstream provider's message when it gives one. */
+function errorDetail(status: number, body: ChatCompletion): string {
+  const raw = body.error?.metadata?.raw;
+  const upstream = typeof raw === 'string' ? raw : raw ? JSON.stringify(raw) : '';
+  return [`${status}`, body.error?.message, upstream].filter(Boolean).join(' ').slice(0, 300);
 }
 
 /** The JSON object in a reply, tolerating code fences or a sentence around it. */

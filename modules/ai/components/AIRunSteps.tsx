@@ -51,8 +51,12 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
       )}
     >
       <header className="flex h-10 items-center gap-2 pr-1.5 pl-3">
-        {/* Fragments → signal while the run works; the resolved mark once it stops. */}
-        <SignalLoader size="inline" decorative animated={running} />
+        {/* The loading logo (signal trace) loops while the run works; the still mark once it stops. */}
+        {running ? (
+          <SignalTrace size="inherit" decorative className="size-5 shrink-0 text-accent-text" />
+        ) : (
+          <SignalLoader size="inline" decorative animated={false} />
+        )}
         <h3 className="shrink-0 type-label text-fg">
           {run.title}
           <span className="sr-only">
@@ -82,6 +86,9 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
             <span className="text-fg-muted">Starting…</span>
           )}
         </p>
+        {running && run.startedAt && (
+          <WaitTime key={run.id} startedAt={run.startedAt} estimateMs={run.estimateMs} />
+        )}
         <StepDots steps={run.steps} running={running} />
         {run.steps.length > 0 && (
           <button
@@ -120,7 +127,8 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
               className={cn(
                 'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border',
                 s.state === 'done' && 'border-transparent bg-success-subtle text-success-text',
-                s.state === 'running' && 'border-accent-border text-accent-text',
+                // The loading logo fills the whole spot, so the dots and the signal are visible.
+                s.state === 'running' && 'border-transparent text-accent-text',
                 s.state === 'failed' && 'border-transparent bg-danger-subtle text-danger-text',
               )}
               aria-hidden="true"
@@ -128,7 +136,7 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
               {s.state === 'done' ? (
                 <Check size={10} />
               ) : s.state === 'running' ? (
-                <SignalTrace size="inherit" decorative className="size-2.5" />
+                <SignalTrace size="inherit" decorative className="size-4" />
               ) : (
                 <X size={10} />
               )}
@@ -191,6 +199,45 @@ function AutoClose({ paused, onClose }: { paused: boolean; onClose: () => void }
   return (
     <span className="shrink-0 type-caption text-fg-muted tabular-nums" aria-hidden="true">
       {paused ? 'Reading' : `Closes in ${left}s`}
+    </span>
+  );
+}
+
+/** "1:05" style for long waits, "25 s" for short ones. */
+export function formatWait(ms: number): string {
+  const total = Math.max(0, Math.round(ms / 1000));
+  if (total < 60) return `${total} s`;
+  const m = Math.floor(total / 60);
+  const sec = total % 60;
+  return sec ? `${m} min ${sec} s` : `${m} min`;
+}
+
+/**
+ * Time so far, and how long this kind of run usually takes in this browser
+ * (average of the last few). Says so when a run is well past the usual time.
+ */
+function WaitTime({ startedAt, estimateMs }: { startedAt: number; estimateMs?: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const elapsed = now - startedAt;
+  const slow =
+    estimateMs !== undefined && elapsed > estimateMs * 1.5 && elapsed - estimateMs > 5000;
+  const usual = estimateMs !== undefined ? `usually about ${formatWait(estimateMs)}` : null;
+  return (
+    <span
+      className="shrink-0 type-caption text-fg-muted tabular-nums"
+      title={usual ? `This usually takes about ${formatWait(estimateMs!)} here` : undefined}
+    >
+      {formatWait(elapsed)}
+      {usual && (
+        <span className={cn('max-sm:hidden', slow && 'text-warning-text')}>
+          {' · '}
+          {slow ? `longer than usual (${formatWait(estimateMs!)})` : usual}
+        </span>
+      )}
     </span>
   );
 }

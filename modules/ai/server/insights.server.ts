@@ -155,9 +155,9 @@ export async function runInsightDrafts(
   const provider = getAIProvider(settings);
   const run = await step(
     'read',
-    provider.free
+    provider.id === 'resigna-basic'
       ? 'Drafting a finding for each theme with Resigna Basic'
-      : 'Drafting insights with Claude',
+      : `Drafting insights with ${provider.name}`,
     () =>
       runAITask(supabase, {
         projectId: args.projectId,

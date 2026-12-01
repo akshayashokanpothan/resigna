@@ -54,6 +54,8 @@ export interface AIProviderResult {
 export interface AIProvider {
   /** Stored in ai_runs.provider. */
   readonly id: string;
+  /** Shown in progress steps, e.g. "Reading 25 parts with Claude". */
+  readonly name: string;
   /** True for engines that call no paid model (Resigna Basic): the monthly cap doesn't apply. */
   readonly free?: boolean;
   runTask<I, O>(task: AITask<I, O>, input: I): Promise<AIProviderResult>;

@@ -106,9 +106,9 @@ export async function runOpportunitySuggestions(
   const provider = getAIProvider(settings);
   const run = await step(
     'read',
-    provider.free
+    provider.id === 'resigna-basic'
       ? 'Framing a “How might we” for each problem with Resigna Basic'
-      : 'Framing opportunities with Claude',
+      : `Framing opportunities with ${provider.name}`,
     () =>
       runAITask(supabase, {
         projectId: args.projectId,

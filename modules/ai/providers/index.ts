@@ -26,6 +26,13 @@ export function getAIProvider(
       ...(env.OPENROUTER_MODEL_BACKUP !== undefined
         ? { backup: env.OPENROUTER_MODEL_BACKUP || null }
         : {}),
+      ...(env.OPENROUTER_MODEL_QUICK !== undefined
+        ? {
+            quick: env.OPENROUTER_MODEL_QUICK.split(',')
+              .map((m) => m.trim())
+              .filter(Boolean),
+          }
+        : {}),
       ...(env.NEXT_PUBLIC_APP_URL ? { appUrl: env.NEXT_PUBLIC_APP_URL } : {}),
     });
   }

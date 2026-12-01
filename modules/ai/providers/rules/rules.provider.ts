@@ -27,6 +27,7 @@ import { findPositive, findSignals, keywords, type SignalHit, type SignalKind } 
  */
 export class RulesProvider implements AIProvider {
   readonly id = 'resigna-basic';
+  readonly name = 'Resigna Basic';
   readonly free = true;
 
   async runTask<I, O>(task: AITask<I, O>, input: I): Promise<AIProviderResult> {

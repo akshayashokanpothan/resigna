@@ -204,9 +204,9 @@ export async function runThemeSuggestions(
   const provider = getAIProvider(settings);
   const run = await step(
     'read',
-    provider.free
+    provider.id === 'resigna-basic'
       ? 'Grouping by shared tags and words with Resigna Basic'
-      : 'Looking for patterns with Claude',
+      : `Looking for patterns with ${provider.name}`,
     () =>
       runAITask(supabase, {
         projectId: args.projectId,

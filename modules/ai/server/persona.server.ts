@@ -149,9 +149,9 @@ export async function runPersonaDraft(
   const provider = getAIProvider(settings);
   const run = await step(
     'read',
-    provider.free
+    provider.id === 'resigna-basic'
       ? 'Sorting insights into goals, needs, pain points and behaviours with Resigna Basic'
-      : 'Drafting the persona with Claude',
+      : `Drafting the persona with ${provider.name}`,
     () =>
       runAITask(supabase, {
         projectId: args.projectId,

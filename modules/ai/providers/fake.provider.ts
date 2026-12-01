@@ -7,6 +7,7 @@ import type { AIProvider, AIProviderResult, AITask } from '../types';
  */
 export class FakeAIProvider implements AIProvider {
   readonly id = 'fake';
+  readonly name = 'Fake AI';
   readonly calls: { taskId: string; prompt: string }[] = [];
 
   constructor(
