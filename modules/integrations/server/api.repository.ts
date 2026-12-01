@@ -373,6 +373,98 @@ export class ApiRepository {
     return { changed: data === true };
   }
 
+  /**
+   * Everything a board shows (7b): accepted themes, accepted observations with
+   * the themes they sit in and the quotes they link to, and those quotes
+   * (consent-safe), plus the change-feed cursor to refresh from.
+   */
+  async board(projectId: string, studyId: string | null) {
+    const cursor = await this.latestChange(projectId);
+    const themes = (await this.listThemes(projectId, studyId)).filter(
+      (t) => t.status === 'accepted',
+    );
+    const observations: Awaited<ReturnType<ApiRepository['listObservations']>> = [];
+    for (let offset = 0; offset < 5000; offset += 500) {
+      const page = await this.listObservations(
+        projectId,
+        { studyId, themeId: null },
+        { limit: 500, offset },
+      );
+      observations.push(...page);
+      if (page.length < 500) break;
+    }
+    const quotes: Awaited<ReturnType<ApiRepository['listQuotes']>> = [];
+    for (let offset = 0; offset < 10000; offset += 500) {
+      const page = await this.listQuotes(projectId, studyId, { limit: 500, offset });
+      quotes.push(...page);
+      if (page.length < 500) break;
+    }
+    const themeIds = new Set(themes.map((t) => t.id));
+    const accepted = observations.filter((o) => o.status === 'accepted');
+    const quoteById = new Map(quotes.map((q) => [q.id, q]));
+    const boardObservations = accepted.map((o) => ({
+      id: o.id,
+      content: o.content,
+      kind: o.kind,
+      themeIds: o.themeIds.filter((id) => themeIds.has(id)),
+      // Only quotes that may leave Resigna; the rest are left out entirely.
+      quoteIds: o.quotes.map((q) => q.quoteId).filter((id) => quoteById.has(id)),
+    }));
+    const linked = new Set(boardObservations.flatMap((o) => o.quoteIds));
+    return {
+      cursor,
+      themes: themes.map((t) => ({
+        id: t.id,
+        name: t.name,
+        description: t.description,
+      })),
+      observations: boardObservations,
+      quotes: quotes
+        .filter((q) => linked.has(q.id))
+        .map((q) => ({
+          id: q.id,
+          content: q.content,
+          participant: q.participant,
+          sourceId: q.sourceId,
+          sourceTitle: q.sourceTitle,
+        })),
+    };
+  }
+
+  /** Finds or makes the canvas for a FigJam (or Figma) file. */
+  async linkCanvas(
+    projectId: string,
+    input: { tool: 'figjam' | 'figma'; fileKey: string; name: string; studyId: string | null },
+  ) {
+    const { data, error } = await this.supabase.rpc('api_link_canvas', {
+      p_project_id: projectId,
+      p_study_id: input.studyId,
+      p_tool: input.tool,
+      p_file_key: input.fileKey,
+      p_name: input.name,
+    });
+    check(error);
+    return { id: data as string };
+  }
+
+  /** Saves which sticky is which, as the board has it now (0024). */
+  async syncCanvasNodes(projectId: string, canvasId: string, nodes: unknown[]) {
+    const { data: canvas, error: canvasError } = await this.supabase
+      .from('canvases')
+      .select('id')
+      .eq('project_id', projectId)
+      .eq('id', canvasId)
+      .maybeSingle();
+    check(canvasError);
+    if (!canvas) throw new ApiFailure('not_found', 'Board not found.');
+    const { data, error } = await this.supabase.rpc('api_sync_canvas_nodes', {
+      p_canvas_id: canvasId,
+      p_nodes: nodes,
+    });
+    check(error);
+    return { cards: data as number };
+  }
+
   async revokeToken(tokenId: string) {
     const { error } = await this.supabase.rpc('api_revoke_token', { p_id: tokenId });
     check(error);
