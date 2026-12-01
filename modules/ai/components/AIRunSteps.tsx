@@ -127,7 +127,8 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
               className={cn(
                 'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border',
                 s.state === 'done' && 'border-transparent bg-success-subtle text-success-text',
-                s.state === 'running' && 'border-accent-border text-accent-text',
+                // The loading logo fills the whole spot, so the dots and the signal are visible.
+                s.state === 'running' && 'border-transparent text-accent-text',
                 s.state === 'failed' && 'border-transparent bg-danger-subtle text-danger-text',
               )}
               aria-hidden="true"
@@ -135,7 +136,7 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
               {s.state === 'done' ? (
                 <Check size={10} />
               ) : s.state === 'running' ? (
-                <SignalTrace size="inherit" decorative className="size-2.5" />
+                <SignalTrace size="inherit" decorative className="size-4" />
               ) : (
                 <X size={10} />
               )}
