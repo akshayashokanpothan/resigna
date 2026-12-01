@@ -4,14 +4,9 @@ import Link from 'next/link';
 import { AlertTriangle, Quote, X } from 'lucide-react';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
-import {
-  CITE_KIND_LABELS,
-  CITE_RISK_LABELS,
-  PERSONA_SECTION_HINTS,
-  PERSONA_SECTION_LABELS,
-  lineSupport,
-} from '../domain/persona.domain';
-import type { Cite, PersonaDoc, PersonaLine, PersonaSectionId } from '../types/artifacts.types';
+import { CITE_KIND_LABELS, CITE_RISK_LABELS, lineSupport } from '../domain/artifact.domain';
+import { templateOf, type SectionDef } from '../domain/templates';
+import type { ArtifactDoc, ArtifactLine, Cite, Stage } from '../types/artifacts.types';
 
 /** Where a citation opens: the card it names, or the quote in its source. */
 export function citeHref(projectId: string, cite: Cite): string | null {
@@ -92,8 +87,8 @@ export function CiteChip({
 }
 
 /** Says when a line no longer stands on what it cites. */
-export function LineFlag({ line }: { line: PersonaLine }) {
-  const support = lineSupport(line);
+export function LineFlag({ line, section }: { line: ArtifactLine; section?: SectionDef }) {
+  const support = lineSupport(line, section);
   if (support === 'supported') return null;
   return (
     <p role="note" className="flex items-center gap-1.5 type-caption text-warning-text">
@@ -107,7 +102,7 @@ export function LineFlag({ line }: { line: PersonaLine }) {
   );
 }
 
-function QuoteLine({ projectId, line }: { projectId: string; line: PersonaLine }) {
+function QuoteLine({ projectId, line }: { projectId: string; line: ArtifactLine }) {
   const quote = line.cites.find((c) => c.kind === 'evidence');
   const hidden = !quote || !quote.id || quote.risk === 'consent_withdrawn' || !quote.label;
   return (
@@ -150,63 +145,152 @@ function QuoteLine({ projectId, line }: { projectId: string; line: PersonaLine }
   );
 }
 
+function Line({
+  projectId,
+  line,
+  section,
+}: {
+  projectId: string;
+  line: ArtifactLine;
+  section: SectionDef;
+}) {
+  if (section.quotes) return <QuoteLine projectId={projectId} line={line} />;
+  return (
+    <li aria-label={line.text} className="flex flex-col gap-1.5">
+      <p className="type-body-sm text-fg">{line.text}</p>
+      {line.cites.length > 0 && (
+        <div className="flex flex-wrap gap-1">
+          {line.cites.map((c, n) => (
+            <CiteChip key={`${c.kind}-${c.id}-${n}`} projectId={projectId} cite={c} />
+          ))}
+        </div>
+      )}
+      <LineFlag line={line} section={section} />
+    </li>
+  );
+}
+
 function Section({
   projectId,
   section,
   lines,
+  wide,
 }: {
   projectId: string;
-  section: PersonaSectionId;
-  lines: PersonaLine[];
+  section: SectionDef;
+  lines: ArtifactLine[];
+  wide?: boolean;
 }) {
   return (
     <section
-      aria-label={PERSONA_SECTION_LABELS[section]}
+      aria-label={section.label}
       className={cn(
         'flex flex-col gap-3 rounded-card border border-border bg-surface-raised p-4',
-        section === 'quotes' && 'md:col-span-2',
+        wide && 'md:col-span-2',
       )}
     >
       <header>
-        <h3 className="type-heading-sm text-fg">{PERSONA_SECTION_LABELS[section]}</h3>
-        <p className="type-caption text-fg-secondary">{PERSONA_SECTION_HINTS[section]}</p>
+        <h3 className="type-heading-sm text-fg">{section.label}</h3>
+        <p className="type-caption text-fg-secondary">{section.hint}</p>
       </header>
       {lines.length === 0 ? (
         <p className="type-caption text-fg-secondary">Nothing here yet.</p>
       ) : (
         <ul role="list" className="flex flex-col gap-3">
-          {section === 'quotes'
-            ? lines.map((l) => <QuoteLine key={l.id} projectId={projectId} line={l} />)
-            : lines.map((l) => (
-                <li key={l.id} aria-label={l.text} className="flex flex-col gap-1.5">
-                  <p className="type-body-sm text-fg">{l.text}</p>
-                  <div className="flex flex-wrap gap-1">
-                    {l.cites.map((c, n) => (
-                      <CiteChip key={`${c.kind}-${c.id}-${n}`} projectId={projectId} cite={c} />
-                    ))}
-                  </div>
-                  <LineFlag line={l} />
-                </li>
-              ))}
+          {lines.map((l) => (
+            <Line key={l.id} projectId={projectId} line={l} section={section} />
+          ))}
         </ul>
       )}
     </section>
   );
 }
 
-/** A persona as people read it: who it is, then each section with what every line rests on. */
-export function PersonaView({
+/** The stages a journey map shows, plus a column for lines not placed in one. */
+export function journeyColumns(doc: ArtifactDoc): (Stage | null)[] {
+  const ids = new Set(doc.stages.map((s) => s.id));
+  const unplaced = Object.values(doc.sections).some((lines) =>
+    lines.some((l) => !l.stage || !ids.has(l.stage)),
+  );
+  return [...doc.stages, ...(unplaced ? [null] : [])];
+}
+
+/** A journey map: stages across, lanes down; each cell lists its lines and what they cite. */
+function JourneyGrid({ projectId, doc }: { projectId: string; doc: ArtifactDoc }) {
+  const t = templateOf(doc.type);
+  const columns = journeyColumns(doc);
+  const ids = new Set(doc.stages.map((s) => s.id));
+  const inColumn = (l: ArtifactLine, col: Stage | null) =>
+    col ? l.stage === col.id : !l.stage || !ids.has(l.stage);
+  return (
+    <div className="overflow-x-auto rounded-card border border-border">
+      <table className="w-full min-w-[720px] table-fixed border-collapse text-left">
+        <caption className="sr-only">Journey map: stages across, lanes down</caption>
+        <thead>
+          <tr className="bg-layer-hover">
+            <th scope="col" className="w-36 p-3 type-label text-fg-secondary">
+              <span className="sr-only">Lane</span>
+            </th>
+            {columns.map((c) => (
+              <th
+                key={c?.id ?? 'unplaced'}
+                scope="col"
+                className={cn('p-3 type-heading-sm', c ? 'text-fg' : 'text-fg-secondary')}
+              >
+                {c?.name ?? 'No stage yet'}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {t.sections.map((section) => (
+            <tr key={section.id} className="border-t border-border align-top">
+              <th scope="row" className="p-3">
+                <span className="block type-label text-fg">{section.label}</span>
+                <span className="block type-caption font-normal text-fg-secondary">
+                  {section.hint}
+                </span>
+              </th>
+              {columns.map((c) => {
+                const lines = (doc.sections[section.id] ?? []).filter((l) => inColumn(l, c));
+                return (
+                  <td
+                    key={c?.id ?? 'unplaced'}
+                    aria-label={`${section.label}, ${c?.name ?? 'no stage yet'}`}
+                    className="border-l border-border p-3"
+                  >
+                    {lines.length > 0 && (
+                      <ul role="list" className="flex flex-col gap-3">
+                        {lines.map((l) => (
+                          <Line key={l.id} projectId={projectId} line={l} section={section} />
+                        ))}
+                      </ul>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** An artifact as people read it: its name and summary, then its sections with what every line rests on. */
+export function ArtifactView({
   projectId,
   doc,
   showName = true,
 }: {
   projectId: string;
-  doc: PersonaDoc;
+  doc: ArtifactDoc;
   /** Off when the page title already shows the name. */
   showName?: boolean;
 }) {
+  const t = templateOf(doc.type);
   return (
-    <article aria-label={`Persona: ${doc.name}`} className="flex flex-col gap-4">
+    <article aria-label={`${t.label}: ${doc.name}`} className="flex flex-col gap-4">
       <header className="flex flex-col gap-1.5">
         <h2 className={showName ? 'type-heading-md text-fg' : 'sr-only'}>{doc.name}</h2>
         {doc.summary && <p className="max-w-3xl type-body text-fg">{doc.summary}</p>}
@@ -216,11 +300,24 @@ export function PersonaView({
           </p>
         )}
       </header>
-      <div className="grid gap-3 md:grid-cols-2">
-        {(['goals', 'needs', 'painPoints', 'behaviours', 'quotes'] as const).map((s) => (
-          <Section key={s} projectId={projectId} section={s} lines={doc.sections[s]} />
-        ))}
-      </div>
+      {t.layout === 'journey' ? (
+        <JourneyGrid projectId={projectId} doc={doc} />
+      ) : (
+        <div className={cn('grid gap-3', t.layout === 'grid' && 'md:grid-cols-2')}>
+          {t.sections.map((s, n) => (
+            <Section
+              key={s.id}
+              projectId={projectId}
+              section={s}
+              lines={doc.sections[s.id] ?? []}
+              wide={
+                t.layout === 'grid' &&
+                (s.quotes || (n === t.sections.length - 1 && t.sections.length % 2 === 1))
+              }
+            />
+          ))}
+        </div>
+      )}
     </article>
   );
 }

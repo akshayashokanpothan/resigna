@@ -5,12 +5,18 @@ import { runAIStream } from '@/modules/ai/hooks/use-ai-run';
 import { queryKeys } from '@/shared/constants/query-keys';
 import { toast } from '@/shared/utils/toast';
 import { artifactsService } from '../services/artifacts.service';
-import type { PersonaDoc, PersonaDraftResult } from '../types/artifacts.types';
+import { templateOf } from '../domain/templates';
+import type {
+  ArtifactDoc,
+  ArtifactDraftResult,
+  PersonaDraftResult,
+  TemplateType,
+} from '../types/artifacts.types';
 
 const keys = queryKeys.research;
 
-/** Where the persona draft's AI run shows its steps. */
-export const personaRunKey = (projectId: string) => `persona:${projectId}`;
+/** Where an artifact draft's AI run shows its steps. */
+export const artifactRunKey = (projectId: string) => `artifact-draft:${projectId}`;
 
 export function useArtifacts(projectId: string) {
   return useQuery({
@@ -49,9 +55,22 @@ export function useDraftPersona(projectId: string) {
   return useMutation({
     mutationFn: () =>
       runAIStream<PersonaDraftResult>({
-        key: personaRunKey(projectId),
+        key: artifactRunKey(projectId),
         title: 'Drafting a persona',
         url: `/api/ai/projects/${projectId}/persona`,
+      }),
+  });
+}
+
+/** Asks the AI for a journey map, report, summary or opportunity map draft; nothing is saved. */
+export function useDraftArtifact(projectId: string) {
+  return useMutation({
+    mutationFn: (type: Exclude<TemplateType, 'persona'>) =>
+      runAIStream<ArtifactDraftResult>({
+        key: artifactRunKey(projectId),
+        title: `Drafting ${templateOf(type).article}`,
+        url: `/api/ai/projects/${projectId}/artifacts/draft`,
+        body: { type },
       }),
   });
 }
@@ -66,27 +85,26 @@ export function useArtifactActions(projectId: string, userId: string | undefined
     if (!userId) throw new Error('Your session is still loading. Please try again in a moment.');
     return userId;
   };
-  const onError = (error: Error) =>
-    toast.error('Could not save the persona. Please try again.', error);
+  const onError = (error: Error) => toast.error('Could not save. Please try again.', error);
 
   return {
     create: useMutation({
-      mutationFn: (args: { doc: PersonaDoc; fromAI?: { runId: string } }) =>
-        artifactsService().createPersona(
+      mutationFn: (args: { doc: ArtifactDoc; fromAI?: { runId: string } }) =>
+        artifactsService().create(
           projectId,
           need(),
           args.doc,
           args.fromAI ? 'ai' : 'human',
           args.fromAI?.runId,
         ),
-      onSuccess: () => {
+      onSuccess: (_id, args) => {
         settle();
-        toast.success('Persona saved');
+        toast.success(`${templateOf(args.doc.type).label} saved`);
       },
       onError,
     }),
     save: useMutation({
-      mutationFn: (args: { artifactId: string; doc: PersonaDoc }) =>
+      mutationFn: (args: { artifactId: string; doc: ArtifactDoc }) =>
         artifactsService().saveVersion(args.artifactId, args.doc, 'human'),
       onSuccess: () => {
         settle();
@@ -95,7 +113,7 @@ export function useArtifactActions(projectId: string, userId: string | undefined
       onError,
     }),
     restore: useMutation({
-      mutationFn: (args: { artifactId: string; doc: PersonaDoc; version: number }) =>
+      mutationFn: (args: { artifactId: string; doc: ArtifactDoc; version: number }) =>
         artifactsService().saveVersion(args.artifactId, args.doc, 'human', {
           restoredFrom: args.version,
         }),
@@ -109,10 +127,9 @@ export function useArtifactActions(projectId: string, userId: string | undefined
       mutationFn: (artifactId: string) => artifactsService().remove(artifactId),
       onSuccess: () => {
         settle();
-        toast.success('Persona deleted');
+        toast.success('Deleted');
       },
-      onError: (error: Error) =>
-        toast.error('Could not delete the persona. Please try again.', error),
+      onError: (error: Error) => toast.error('Could not delete it. Please try again.', error),
     }),
   };
 }

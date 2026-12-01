@@ -8,6 +8,7 @@ import {
   detectPatternsV1,
   findGapsV1,
   draftPersonaV1,
+  draftArtifactV1,
 } from '../../tasks';
 import {
   RulesProvider,
@@ -21,10 +22,12 @@ import {
   findGaps,
   suggestOpportunities,
   draftPersona,
+  draftArtifact,
 } from './rules.provider';
 import { findSignals, keywords } from './signals';
 import type { SuggestThemesInput } from '../../tasks/suggest-themes.v1';
 import type { DraftPersonaInput } from '../../tasks/draft-persona.v1';
+import type { DraftArtifactInput } from '../../tasks/draft-artifact.v1';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
@@ -594,5 +597,124 @@ describe('draftPersona (Phase 6b)', () => {
     const out = draftPersona({ ...input, participants: [] });
     expect(out.name).toBe('The invoice user');
     expect(out.basedOn).toBe('No participants linked yet');
+  });
+});
+
+describe('draftArtifact (Phase 6c)', () => {
+  const base: DraftArtifactInput = {
+    type: 'journey_map',
+    projectName: 'Invoicing',
+    studyGoals: ['learn how freelancers send invoices'],
+    methods: ['interviews'],
+    sources: 2,
+    participants: 2,
+    insights: [
+      {
+        id: id(1),
+        statement: 'Most participants (2 of 2) run into trouble with “invoice”.',
+        themes: ['Invoice'],
+        evidenceIds: [id(11), id(12)],
+      },
+      {
+        id: id(2),
+        statement: 'One participant (1 of 2) has a routine around “phone”.',
+        themes: [],
+        evidenceIds: [id(13)],
+      },
+    ],
+    opportunities: [
+      {
+        id: id(21),
+        title: 'How might we make “invoice” less of a struggle?',
+        priority: null,
+        insightIds: [id(1)],
+      },
+      {
+        id: id(22),
+        title: 'How might we fit “phone” into routines?',
+        priority: 'now',
+        insightIds: [id(2)],
+      },
+    ],
+    evidence: [
+      {
+        id: id(11),
+        participant: 'P01',
+        text: 'The invoice reminder never arrived and that is so frustrating.',
+      },
+      { id: id(12), participant: 'P02', text: 'I always forget to send the invoice.' },
+      { id: id(13), participant: 'P01', text: 'I usually send the invoice from my phone.' },
+    ],
+  };
+
+  it('maps a journey: lanes by kind, stages by words, opportunities in the stage of their insight', () => {
+    const out = draftArtifact(base);
+    expect(draftArtifactV1.output.safeParse(out).success).toBe(true);
+    expect(out.stages).toEqual(['Before', 'During', 'After']);
+    const pain = out.lines.find((l) => l.section === 'painPoints')!;
+    expect(pain).toMatchObject({
+      text: 'Gets frustrated by “invoice”.',
+      insights: ['I1'],
+      stage: 3,
+    });
+    const doing = out.lines.find((l) => l.section === 'doing' && l.insights.includes('I2'))!;
+    expect(doing).toMatchObject({ text: 'Has a routine around “phone”.', stage: 2 });
+    const opps = out.lines.filter((l) => l.section === 'opportunities');
+    expect(opps.map((l) => [l.opportunities[0], l.stage])).toEqual([
+      ['O2', 2],
+      ['O1', 3],
+    ]);
+  });
+
+  it('fills the doing and thinking lanes from the quotes behind a pain point', () => {
+    const out = draftArtifact({
+      ...base,
+      insights: [base.insights[0]!],
+      opportunities: [],
+      evidence: [
+        { id: id(11), participant: 'P01', text: 'I usually check the dashboard every morning.' },
+        { id: id(12), participant: 'P02', text: 'Honestly I feel anxious about getting paid.' },
+      ],
+    });
+    expect(draftArtifactV1.output.safeParse(out).success).toBe(true);
+    const lanes = out.lines.map((l) => [l.section, l.text, l.insights, l.quotes]);
+    expect(lanes).toEqual([
+      ['painPoints', 'Gets frustrated by “invoice”.', ['I1'], ['E1']],
+      ['doing', 'Has a routine around “invoice”.', ['I1'], ['E1']],
+      ['thinking', 'Feels strongly about “invoice”.', ['I1'], ['E2']],
+    ]);
+  });
+
+  it('writes a report with context lines that cite nothing, findings, recommendations and quotes', () => {
+    const out = draftArtifact({ ...base, type: 'report' });
+    expect(out.name).toBe('Invoicing: research report');
+    const sections = out.lines.map((l) => l.section);
+    expect(sections).toEqual([
+      'background',
+      'method',
+      'findings',
+      'findings',
+      'recommendations',
+      'recommendations',
+      'quotes',
+      'quotes',
+      'quotes',
+    ]);
+    expect(out.lines[1]!.text).toBe('We drew on 2 sources and 2 participants, using interviews.');
+    expect(out.lines[2]).toMatchObject({ insights: ['I1'], quotes: ['E1', 'E2'] });
+    expect(new Set(draftArtifactV1.citedEvidenceIds(out, base))).toEqual(
+      new Set([id(11), id(12), id(13)]),
+    );
+  });
+
+  it('groups an opportunity map by priority and keeps a summary short', () => {
+    const map = draftArtifact({ ...base, type: 'opportunity_map' });
+    expect(map.lines.map((l) => [l.section, l.opportunities[0], l.insights])).toEqual([
+      ['now', 'O2', ['I2']],
+      ['unprioritised', 'O1', ['I1']],
+    ]);
+    expect(map.summary).toBe('2 opportunities: 1 now, 0 next, 0 later, 1 not prioritised yet.');
+    const summary = draftArtifact({ ...base, type: 'summary' });
+    expect(summary.lines.filter((l) => l.section === 'quotes')).toHaveLength(3);
   });
 });

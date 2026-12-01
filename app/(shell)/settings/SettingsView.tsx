@@ -1,8 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Construction } from 'lucide-react';
-import { settingsSection } from '@/config/settings-nav';
+import { settingsNavGroups, settingsSection } from '@/config/settings-nav';
+import { ROUTES } from '@/shared/constants/routes';
+import { cn } from '@/shared/utils/cn';
+import { useSidebarStore } from '@/stores/sidebar.store';
 import { AISettingsPanel } from '@/modules/ai';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { AppearanceSettings } from './AppearanceSettings';
@@ -17,6 +21,7 @@ export function SettingsView() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-6 py-10 max-sm:px-4">
+      <SettingsSectionTabs current={section.id} />
       <header>
         <h1 className="text-2xl font-semibold tracking-tight text-fg">{section.label}</h1>
         <p className="mt-1 type-body-sm text-fg-secondary">{section.description}</p>
@@ -41,5 +46,46 @@ export function SettingsView() {
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Named section tabs above the page. The collapsed sidebar shows icons only, and on a
+ * touch screen their tooltips never appear, so sections like AI were hard to find.
+ * Shown on small screens, and on any screen while the sidebar is collapsed.
+ */
+function SettingsSectionTabs({ current }: { current: string }) {
+  const { isCollapsed } = useSidebarStore();
+  const items = settingsNavGroups.flatMap((group) => group.items);
+
+  return (
+    <nav
+      aria-label="Jump to a section"
+      className={cn('-mx-1 -mb-4 overflow-x-auto pb-1', !isCollapsed && 'sm:hidden')}
+    >
+      <ul role="list" className="flex w-max gap-1 px-1">
+        {items.map((item) => {
+          const active = item.id === current;
+          return (
+            <li key={item.id}>
+              <Link
+                href={ROUTES.settingsSection(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'flex h-8 items-center gap-1.5 rounded-control border px-3 text-[13px] focus-ring',
+                  'transition-colors duration-fast ease-standard',
+                  active
+                    ? 'border-border-strong bg-layer-selected font-medium text-fg'
+                    : 'border-border text-fg-secondary hover:bg-layer-hover hover:text-fg',
+                )}
+              >
+                <item.icon size={14} className="shrink-0" aria-hidden="true" />
+                {item.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }

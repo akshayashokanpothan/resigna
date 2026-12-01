@@ -65,36 +65,57 @@ export interface Cite {
   risk?: CiteRisk;
 }
 
-// Personas -------------------------------------------------------------------------------
+// Documents ------------------------------------------------------------------------------
 
-export const PERSONA_SECTIONS = ['goals', 'needs', 'painPoints', 'behaviours', 'quotes'] as const;
-export type PersonaSectionId = (typeof PERSONA_SECTIONS)[number];
+/** The templates the app can build (6b persona, 6c the rest). */
+export const TEMPLATE_TYPES = [
+  'persona',
+  'journey_map',
+  'report',
+  'summary',
+  'opportunity_map',
+] as const;
+export type TemplateType = (typeof TEMPLATE_TYPES)[number];
 
 /**
- * One line of a persona. In the quotes section the quote is the cited
- * evidence (read live, never copied) and `text` is an optional note.
+ * One line of an artifact. In a quotes section the quote is the cited
+ * evidence (read live, never copied) and `text` is an optional note. In a
+ * journey map, `stage` places the line in a stage (column).
  */
-export interface PersonaLine {
+export interface ArtifactLine {
   id: string;
   text: string;
   cites: Cite[];
+  stage?: string;
 }
 
-/** A persona as the page edits and shows it. */
-export interface PersonaDoc {
+/** A stage of a journey map (a column). */
+export interface Stage {
+  id: string;
+  name: string;
+}
+
+/** An artifact as the page edits and shows it. Sections are the template's. */
+export interface ArtifactDoc {
+  type: TemplateType;
   name: string;
   summary: string;
   basedOn: string;
-  sections: Record<PersonaSectionId, PersonaLine[]>;
+  stages: Stage[];
+  sections: Record<string, ArtifactLine[]>;
 }
 
-/** A persona as a version stores it (content_schema 1): no citations, no quote text. */
-export interface PersonaContent {
-  kind: 'persona';
+/**
+ * An artifact as a version stores it (content_schema 1): words only, no
+ * citations and no quote text. Personas saved in 6b have the same shape.
+ */
+export interface ArtifactContent {
+  kind: TemplateType;
   name: string;
   summary: string;
   basedOn: string;
-  sections: Record<PersonaSectionId, { id: string; text: string }[]>;
+  stages?: Stage[];
+  sections: Record<string, { id: string; text: string; stage?: string }[]>;
   restoredFrom?: number;
 }
 
@@ -115,7 +136,7 @@ export interface ArtifactVersion {
   version: number;
   origin: VersionOrigin;
   createdAt: string;
-  doc: PersonaDoc;
+  doc: ArtifactDoc;
 }
 
 /** A persona draft as the AI route returns it (modules/ai/server/persona.server.ts). */
@@ -141,4 +162,30 @@ export interface PersonaDraftResult {
   costUsd: number;
   dropped: number;
   draft: PersonaDraft;
+}
+
+/** A journey map, report, summary or opportunity map draft (modules/ai/server/artifact-draft.server.ts). */
+export interface ArtifactDraftLine {
+  section: string;
+  text: string;
+  insightIds: string[];
+  opportunityIds: string[];
+  evidenceIds: string[];
+  stage?: string;
+}
+
+export interface ArtifactDraft {
+  type: Exclude<TemplateType, 'persona'>;
+  name: string;
+  summary: string;
+  basedOn: string;
+  stages: Stage[];
+  lines: ArtifactDraftLine[];
+}
+
+export interface ArtifactDraftResult {
+  runId: string;
+  costUsd: number;
+  dropped: number;
+  draft: ArtifactDraft;
 }
