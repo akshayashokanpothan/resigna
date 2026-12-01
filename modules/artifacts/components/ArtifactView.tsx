@@ -225,6 +225,7 @@ export function journeyColumns(doc: ArtifactDoc): (Stage | null)[] {
 /** A journey map: stages across, lanes down; each cell lists its lines and what they cite. */
 function JourneyGrid({ projectId, doc }: { projectId: string | null; doc: ArtifactDoc }) {
   const t = templateOf(doc.type);
+  const cols = t.stages!;
   const columns = journeyColumns(doc);
   const ids = new Set(doc.stages.map((s) => s.id));
   const inColumn = (l: ArtifactLine, col: Stage | null) =>
@@ -232,11 +233,13 @@ function JourneyGrid({ projectId, doc }: { projectId: string | null; doc: Artifa
   return (
     <div className="overflow-x-auto rounded-card border border-border">
       <table className="w-full min-w-[720px] table-fixed border-collapse text-left">
-        <caption className="sr-only">Journey map: stages across, lanes down</caption>
+        <caption className="sr-only">
+          {t.label}: {cols.label.toLowerCase()} across, {cols.rows.toLowerCase()} down
+        </caption>
         <thead>
           <tr className="bg-layer-hover">
             <th scope="col" className="w-36 p-3 type-label text-fg-secondary">
-              <span className="sr-only">Lane</span>
+              <span className="sr-only">{cols.rows}</span>
             </th>
             {columns.map((c) => (
               <th
@@ -244,7 +247,7 @@ function JourneyGrid({ projectId, doc }: { projectId: string | null; doc: Artifa
                 scope="col"
                 className={cn('p-3 type-heading-sm', c ? 'text-fg' : 'text-fg-secondary')}
               >
-                {c?.name ?? 'No stage yet'}
+                {c?.name ?? cols.none}
               </th>
             ))}
           </tr>
@@ -263,7 +266,7 @@ function JourneyGrid({ projectId, doc }: { projectId: string | null; doc: Artifa
                 return (
                   <td
                     key={c?.id ?? 'unplaced'}
-                    aria-label={`${section.label}, ${c?.name ?? 'no stage yet'}`}
+                    aria-label={`${section.label}, ${c?.name ?? cols.none.toLowerCase()}`}
                     className="border-l border-border p-3"
                   >
                     {lines.length > 0 && (

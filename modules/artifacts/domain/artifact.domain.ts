@@ -11,7 +11,7 @@ import type {
   Stage,
   TemplateType,
 } from '../types/artifacts.types';
-import { DEFAULT_STAGES, templateOf, type SectionDef } from './templates';
+import { templateOf, type SectionDef } from './templates';
 
 export const CITE_RISK_LABELS: Record<CiteRisk, string> = {
   deleted: 'Deleted',
@@ -57,7 +57,7 @@ export function emptyDoc(type: TemplateType, name?: string): ArtifactDoc {
     name: name ?? t.newName,
     summary: '',
     basedOn: '',
-    stages: t.stages ? DEFAULT_STAGES.map(newStage) : [],
+    stages: t.stages ? t.stages.defaults.map(newStage) : [],
     sections: Object.fromEntries(t.sections.map((s) => [s.id, []])),
   };
 }

@@ -68,7 +68,7 @@ const input = z.object({
 const output = z.object({
   name: z.string().min(1).max(120),
   summary: z.string().max(600),
-  /** Journey map only: stage names in order (3 to 6). */
+  /** Journey map: stage names in order (3 to 6). Opportunity map: theme names. */
   stages: z.array(z.string().min(1).max(60)).max(8),
   lines: z
     .array(
@@ -83,7 +83,9 @@ const output = z.object({
           .int()
           .min(1)
           .nullable()
-          .describe('Journey map only: the stage number (1 = first); null otherwise.'),
+          .describe(
+            'Journey map or opportunity map: the stage (theme) number, 1 = first; null otherwise.',
+          ),
       }),
     )
     .max(80),
@@ -112,7 +114,7 @@ const GUIDE: Record<DraftArtifactType, string> = {
   summary:
     'A one-page summary: up to five key findings (citing insights), up to five next steps (citing opportunities), and up to three quotes.',
   opportunity_map:
-    'An opportunity map: one line per opportunity, in the section for its priority (now, next, later, unprioritised), citing the opportunity and its insights.',
+    'An opportunity map: themes across (name them as stages, up to 8), priorities down. One line per opportunity, in the section for its priority (now, next, later, unprioritised) and the stage of its theme, citing the opportunity and its insights.',
 };
 
 export const draftArtifactV1: AITask<DraftArtifactInput, DraftArtifactOutput> = {
