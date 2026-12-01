@@ -3,7 +3,17 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { History, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import {
+  Download,
+  FileText,
+  History,
+  Image as ImageIcon,
+  Link2,
+  Pencil,
+  Printer,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { useInsights, useOpportunities } from '@/modules/knowledge';
 import { useProject } from '@/modules/projects';
@@ -13,17 +23,21 @@ import { Button, buttonVariants } from '@/shared/components/Button';
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog';
 import { NetworkError, NotFound } from '@/shared/components/ErrorPage';
 import { IconButton } from '@/shared/components/IconButton';
+import { Menu, type MenuItem } from '@/shared/components/Menu';
 import { Notification } from '@/shared/components/Notification';
 import { Skeleton } from '@/shared/components/Skeleton';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
 import { formatRelativeDate } from '@/shared/utils/format';
+import { toast } from '@/shared/utils/toast';
 import { ARTIFACT_TYPE_LABELS, flaggedLines } from '../domain/artifact.domain';
+import { download, exportFileName, toMarkdown } from '../domain/export';
 import { templateOf } from '../domain/templates';
 import { useArtifact, useArtifactActions, useArtifactVersion } from '../hooks/use-artifacts';
 import type { ArtifactDoc, ArtifactVersionSummary } from '../types/artifacts.types';
 import { ArtifactEditor } from './ArtifactEditor';
 import { ArtifactView } from './ArtifactView';
+import { ShareDialog } from './ShareDialog';
 
 interface ArtifactDetailProps {
   projectId: string;
@@ -55,6 +69,7 @@ export function ArtifactDetail({ projectId, artifactId, participantLabels }: Art
   const [viewing, setViewing] = useState<string | null>(null);
   const [editing, setEditing] = useState<ArtifactDoc | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   const a = artifact.data;
   const currentId = a?.currentVersionId ?? null;
@@ -96,11 +111,72 @@ export function ArtifactDetail({ projectId, artifactId, participantLabels }: Art
   const flags = doc ? flaggedLines(doc) : 0;
   const accepted = (insights.data ?? []).filter((i) => i.validationStatus === 'accepted');
 
+  const exportItems: MenuItem[] = [
+    {
+      id: 'markdown',
+      label: 'Markdown (.md)',
+      icon: FileText,
+      disabled: !doc,
+      onSelect: () => doc && download(exportFileName(doc, 'md'), toMarkdown(doc)),
+    },
+    {
+      id: 'pdf',
+      label: 'PDF (print)',
+      icon: Printer,
+      disabled: isOld,
+      onSelect: () => window.open(ROUTES.artifactPrint(projectId, artifactId), '_blank'),
+    },
+    ...(a.type === 'persona' || a.type === 'journey_map'
+      ? [
+          {
+            id: 'png',
+            label: 'Image (.png)',
+            icon: ImageIcon,
+            disabled: !doc,
+            onSelect: async () => {
+              const node = document.querySelector<HTMLElement>('[data-export="artifact"]');
+              if (!node || !doc) return;
+              try {
+                const { toPng } = await import('html-to-image');
+                const bg = getComputedStyle(document.body).getPropertyValue('--color-canvas');
+                const png = await toPng(node, {
+                  pixelRatio: 2,
+                  backgroundColor: bg.trim() || '#0b0d12',
+                  style: { padding: '24px' },
+                  width: node.scrollWidth + 48,
+                  height: node.scrollHeight + 48,
+                });
+                download(exportFileName(doc, 'png'), png);
+              } catch (e) {
+                toast.error('Could not make the image. Please try again.', e as Error);
+              }
+            },
+          } satisfies MenuItem,
+        ]
+      : []),
+  ];
+
   return (
     <div className="flex min-h-full flex-col">
       <PageActions>
+        {!editing && (
+          <Menu
+            label={`Export ${word}`}
+            align="end"
+            items={exportItems}
+            trigger={(props) => (
+              <IconButton {...props} icon={Download} label={`Export ${word}`} size="sm" />
+            )}
+          />
+        )}
         {!readOnly && !editing && (
           <>
+            <IconButton
+              icon={Link2}
+              label={`Share ${word}`}
+              size="sm"
+              onClick={() => setSharing(true)}
+            />
             <IconButton
               icon={Pencil}
               label={`Edit ${word}`}
@@ -258,6 +334,15 @@ export function ArtifactDetail({ projectId, artifactId, participantLabels }: Art
           </ol>
         </aside>
       </div>
+
+      <ShareDialog
+        open={sharing}
+        onClose={() => setSharing(false)}
+        projectId={projectId}
+        artifactId={artifactId}
+        userId={user?.id}
+        word={word}
+      />
 
       <ConfirmDeleteDialog
         open={deleting}

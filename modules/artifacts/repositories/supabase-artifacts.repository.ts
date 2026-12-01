@@ -12,6 +12,7 @@ import type {
   CiteRisk,
   ArtifactContent,
   ArtifactDoc,
+  ArtifactShare,
   VersionOrigin,
 } from '../types/artifacts.types';
 
@@ -228,6 +229,51 @@ export class SupabaseArtifactsRepository {
 
   async remove(artifactId: string): Promise<void> {
     const { error } = await this.supabase.from('artifacts').delete().eq('id', artifactId);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  // Share links (6d) --------------------------------------------------------------------
+
+  /** The artifact's links, newest first, revoked ones included so the page can say so. */
+  async listShares(artifactId: string): Promise<ArtifactShare[]> {
+    const { data, error } = await this.supabase
+      .from('artifact_shares')
+      .select('id, token, expires_at, revoked_at, created_at')
+      .eq('artifact_id', artifactId)
+      .order('created_at', { ascending: false });
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    return ((data ?? []) as Row[]).map((r) => ({
+      id: r.id as string,
+      token: r.token as string,
+      expiresAt: (r.expires_at as string | null) ?? null,
+      revokedAt: (r.revoked_at as string | null) ?? null,
+      createdAt: r.created_at as string,
+    }));
+  }
+
+  /** A new read-only link; the database makes the token. */
+  async createShare(
+    projectId: string,
+    artifactId: string,
+    userId: string,
+    expiresAt: string | null,
+  ): Promise<void> {
+    const { error } = await this.supabase.from('artifact_shares').insert({
+      project_id: projectId,
+      artifact_id: artifactId,
+      created_by: userId,
+      expires_at: expiresAt,
+    });
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  /** Turns a link off for good. */
+  async revokeShare(shareId: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('artifact_shares')
+      .update({ revoked_at: new Date().toISOString() })
+      .eq('id', shareId)
+      .is('revoked_at', null);
     if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
   }
 }

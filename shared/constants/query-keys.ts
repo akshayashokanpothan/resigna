@@ -55,6 +55,8 @@ export const queryKeys = {
     artifactVersion: (projectId: string, versionId: string) =>
       ['research', projectId, 'artifact-version', versionId] as const,
     workspaceArtifacts: (workspaceId: string) => ['research', 'artifacts', workspaceId] as const,
+    artifactShares: (projectId: string, artifactId: string) =>
+      ['research', projectId, 'artifact-shares', artifactId] as const,
     signals: (projectId: string) => ['research', projectId, 'signals'] as const,
     related: (kind: string, id: string) => ['research', 'related', kind, id] as const,
     overview: (workspaceId: string) => ['research', 'overview', workspaceId] as const,
