@@ -1211,12 +1211,30 @@ export function draftArtifact(i: DraftArtifactInput): DraftArtifactOutput {
   }
 
   if (i.type === 'opportunity_map') {
+    // Columns are themes: each opportunity sits under the theme most of its insights share.
+    const insightThemes = new Map(i.insights.map((s) => [s.id, s.themes[0]?.trim()]));
+    const themeOf = (o: (typeof opportunities)[number]) => {
+      const tally = new Map<string, number>();
+      for (const id of o.insightIds) {
+        const t = insightThemes.get(id);
+        if (t) tally.set(t, (tally.get(t) ?? 0) + 1);
+      }
+      return [...tally].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    };
+    const themes = [...new Set(opportunities.map(themeOf).filter((t): t is string => !!t))].slice(
+      0,
+      8,
+    );
     const count = (p: string | null) => opportunities.filter((o) => o.priority === p).length;
     return {
       name: `${i.projectName}: opportunity map`.slice(0, 120),
       summary: `${plural(opportunities.length, 'opportunity', 'opportunities')}: ${count('now')} now, ${count('next')} next, ${count('later')} later, ${count(null)} not prioritised yet.`,
-      stages: [],
-      lines: opportunities.map((o) => oppLine(o, o.priority ?? 'unprioritised')),
+      stages: themes,
+      lines: opportunities.map((o) => {
+        const theme = themeOf(o);
+        const n = theme ? themes.indexOf(theme) : -1;
+        return oppLine(o, o.priority ?? 'unprioritised', n >= 0 ? n + 1 : null);
+      }),
     };
   }
 

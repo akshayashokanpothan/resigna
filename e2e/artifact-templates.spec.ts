@@ -96,19 +96,27 @@ test.describe('Artifact templates', () => {
     ).toHaveAttribute('href', /\?tab=opportunities#opportunity-/);
     await expect(journey.getByRole('note')).toHaveCount(0);
 
-    // Opportunity map: the opportunity sits under "Now", citing its insight.
+    // Opportunity map: themes across, priorities down; the opportunity sits at Now × Invoice.
     await page.goto(`${projectUrl}?tab=artifacts`);
     await page.getByLabel('Template').selectOption('opportunity_map');
     await page.getByRole('button', { name: 'Draft opportunity map' }).click();
-    await page
-      .getByRole('region', { name: 'Opportunity map draft' })
-      .getByRole('button', { name: 'Save opportunity map' })
-      .click({ timeout: 15_000 });
+    const mapDraft = page.getByRole('region', { name: 'Opportunity map draft' });
+    await expect(mapDraft.getByLabel('Theme 1 name')).toHaveValue('Invoice', { timeout: 15_000 });
+    await mapDraft.getByRole('button', { name: 'Save opportunity map' }).click();
     const map = page.getByRole('article', { name: /^Opportunity map: / });
-    const now = map.getByRole('region', { name: 'Now', exact: true });
+    await expect(map.getByRole('columnheader', { name: 'Invoice' })).toBeVisible();
+    const now = map.getByRole('cell', { name: 'Now, Invoice' });
     await expect(now).toContainText(HMW);
     await expect(now.getByRole('link', { name: `Insight: ${statement}` })).toBeVisible();
-    await expect(map.getByRole('region', { name: 'Later' })).toContainText('Nothing here yet.');
+    await expect(map.getByRole('cell', { name: 'Later, Invoice' })).toHaveText('');
+
+    // PNG export works for every template.
+    await page.getByRole('button', { name: 'Export opportunity map' }).click();
+    const [png] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('menuitem', { name: 'Image (.png)' }).click(),
+    ]);
+    expect(png.suggestedFilename()).toMatch(/opportunity-map\.png$/);
 
     // Summary: key findings cite the insight; next steps cite the opportunity.
     await page.goto(`${projectUrl}?tab=artifacts`);

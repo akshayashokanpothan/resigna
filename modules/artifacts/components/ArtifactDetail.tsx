@@ -126,34 +126,30 @@ export function ArtifactDetail({ projectId, artifactId, participantLabels }: Art
       disabled: isOld,
       onSelect: () => window.open(ROUTES.artifactPrint(projectId, artifactId), '_blank'),
     },
-    ...(a.type === 'persona' || a.type === 'journey_map'
-      ? [
-          {
-            id: 'png',
-            label: 'Image (.png)',
-            icon: ImageIcon,
-            disabled: !doc,
-            onSelect: async () => {
-              const node = document.querySelector<HTMLElement>('[data-export="artifact"]');
-              if (!node || !doc) return;
-              try {
-                const { toPng } = await import('html-to-image');
-                const bg = getComputedStyle(document.body).getPropertyValue('--color-canvas');
-                const png = await toPng(node, {
-                  pixelRatio: 2,
-                  backgroundColor: bg.trim() || '#0b0d12',
-                  style: { padding: '24px' },
-                  width: node.scrollWidth + 48,
-                  height: node.scrollHeight + 48,
-                });
-                download(exportFileName(doc, 'png'), png);
-              } catch (e) {
-                toast.error('Could not make the image. Please try again.', e as Error);
-              }
-            },
-          } satisfies MenuItem,
-        ]
-      : []),
+    {
+      id: 'png',
+      label: 'Image (.png)',
+      icon: ImageIcon,
+      disabled: !doc,
+      onSelect: async () => {
+        const node = document.querySelector<HTMLElement>('[data-export="artifact"]');
+        if (!node || !doc) return;
+        try {
+          const { toPng } = await import('html-to-image');
+          const bg = getComputedStyle(document.body).getPropertyValue('--color-canvas');
+          const png = await toPng(node, {
+            pixelRatio: 2,
+            backgroundColor: bg.trim() || '#0b0d12',
+            style: { padding: '24px' },
+            width: node.scrollWidth + 48,
+            height: node.scrollHeight + 48,
+          });
+          download(exportFileName(doc, 'png'), png);
+        } catch (e) {
+          toast.error('Could not make the image. Please try again.', e as Error);
+        }
+      },
+    },
   ];
 
   return (

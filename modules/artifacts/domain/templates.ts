@@ -16,6 +16,21 @@ export interface SectionDef {
   quotes?: boolean;
 }
 
+/** The columns a grid template puts its lines in (a journey map's stages, an opportunity map's themes). */
+export interface ColumnsDef {
+  /** "Stages", "Themes". */
+  label: string;
+  /** "stage", "theme": used in "Add stage", "Stage 1 name". */
+  one: string;
+  hint: string;
+  /** The column for lines not placed in one. */
+  none: string;
+  /** What the rows are called, for screen readers: "Lane", "Priority". */
+  rows: string;
+  /** The columns a new one starts with. */
+  defaults: string[];
+}
+
 export interface TemplateDef {
   type: TemplateType;
   label: string;
@@ -24,8 +39,8 @@ export interface TemplateDef {
   description: string;
   newName: string;
   sections: SectionDef[];
-  /** A journey map: lines sit in stages (columns). */
-  stages?: boolean;
+  /** Grid templates: lines sit in columns (stored as the doc's stages). */
+  stages?: ColumnsDef;
   /** How sections are laid out when read: a two-column grid or one column. */
   layout: 'grid' | 'stack' | 'journey';
 }
@@ -76,7 +91,14 @@ export const TEMPLATES: Record<TemplateType, TemplateDef> = {
     description: 'What people do, think and run into at each stage, and where to help.',
     newName: 'New journey map',
     layout: 'journey',
-    stages: true,
+    stages: {
+      label: 'Stages',
+      one: 'stage',
+      hint: 'The steps of the journey, in order. They become the map’s columns.',
+      none: 'No stage yet',
+      rows: 'Lane',
+      defaults: ['Before', 'During', 'After'],
+    },
     sections: [
       { id: 'doing', label: 'Doing', hint: 'What they do at this stage.', cite: 'insight' },
       {
@@ -161,9 +183,17 @@ export const TEMPLATES: Record<TemplateType, TemplateDef> = {
     type: 'opportunity_map',
     label: 'Opportunity map',
     article: 'an opportunity map',
-    description: 'Your opportunities by priority, each with the insights behind it.',
+    description: 'Your opportunities by theme and priority, each with the insights behind it.',
     newName: 'New opportunity map',
-    layout: 'grid',
+    layout: 'journey',
+    stages: {
+      label: 'Themes',
+      one: 'theme',
+      hint: 'The themes the opportunities come from. They become the map’s columns.',
+      none: 'No theme',
+      rows: 'Priority',
+      defaults: [],
+    },
     sections: [
       { id: 'now', label: 'Now', hint: 'Worth doing first.', cite: 'opportunity' },
       { id: 'next', label: 'Next', hint: 'Up after that.', cite: 'opportunity' },
@@ -183,6 +213,3 @@ export const TEMPLATE_LIST = Object.values(TEMPLATES);
 /** The template of a type; anything unknown reads as a persona (the only 6b type). */
 export const templateOf = (type: string): TemplateDef =>
   TEMPLATES[type as TemplateType] ?? TEMPLATES.persona;
-
-/** The stages a new journey map starts with. */
-export const DEFAULT_STAGES = ['Before', 'During', 'After'];

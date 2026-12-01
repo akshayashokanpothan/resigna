@@ -707,13 +707,19 @@ describe('draftArtifact (Phase 6c)', () => {
     );
   });
 
-  it('groups an opportunity map by priority and keeps a summary short', () => {
+  it('groups an opportunity map by priority and theme, and keeps a summary short', () => {
     const map = draftArtifact({ ...base, type: 'opportunity_map' });
     expect(map.lines.map((l) => [l.section, l.opportunities[0], l.insights])).toEqual([
       ['now', 'O2', ['I2']],
       ['unprioritised', 'O1', ['I1']],
     ]);
     expect(map.summary).toBe('2 opportunities: 1 now, 0 next, 0 later, 1 not prioritised yet.');
+    // Themes across: O1 sits under its insight's theme; O2's insight has none.
+    expect(map.stages).toEqual(['Invoice']);
+    expect(map.lines.map((l) => [l.opportunities[0], l.stage])).toEqual([
+      ['O2', null],
+      ['O1', 1],
+    ]);
     const summary = draftArtifact({ ...base, type: 'summary' });
     expect(summary.lines.filter((l) => l.section === 'quotes')).toHaveLength(3);
   });
