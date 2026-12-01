@@ -196,7 +196,9 @@ export async function runArtifactDraft(
   const provider = getAIProvider(settings);
   const run = await step(
     'read',
-    provider.free ? 'Drafting it with Resigna Basic' : 'Drafting it with Claude',
+    provider.id === 'resigna-basic'
+      ? 'Drafting it with Resigna Basic'
+      : `Drafting it with ${provider.name}`,
     () =>
       runAITask(supabase, {
         projectId: args.projectId,

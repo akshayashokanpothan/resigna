@@ -38,11 +38,12 @@ interface ChatCompletion {
   model?: string;
   choices?: { finish_reason?: string | null; message?: { content?: string | null } }[];
   usage?: { prompt_tokens?: number; completion_tokens?: number };
-  error?: { message?: string; code?: number };
+  error?: { message?: string; code?: number; metadata?: { raw?: unknown } };
 }
 
 export class OpenRouterProvider implements AIProvider {
   readonly id = 'openrouter';
+  readonly name = 'OpenRouter (test)';
   /** Only :free models are used, so runs cost nothing and skip the monthly cap. */
   readonly free = true;
 
@@ -55,13 +56,56 @@ export class OpenRouterProvider implements AIProvider {
     return this.options.models?.[tier] ?? OPENROUTER_DEFAULT_MODELS[tier];
   }
 
-  async runTask<I, O>(task: AITask<I, O>, input: I): Promise<AIProviderResult> {
-    const model = this.modelFor(task.tier);
+  /** The models to try in order: the tier's, the backup, then the other free defaults. */
+  candidatesFor(tier: ModelTier): string[] {
     const backup =
       this.options.backup === undefined ? OPENROUTER_DEFAULT_BACKUP : this.options.backup;
-    const models = [model, ...(backup && backup !== model ? [backup] : [])];
-    const schema = z.toJSONSchema(task.output as z.ZodType, { target: 'draft-7' });
+    return [
+      ...new Set(
+        [this.modelFor(tier), backup, ...Object.values(OPENROUTER_DEFAULT_MODELS)].filter(
+          (m): m is string => !!m,
+        ),
+      ),
+    ];
+  }
 
+  async runTask<I, O>(task: AITask<I, O>, input: I): Promise<AIProviderResult> {
+    const schema = z.toJSONSchema(task.output as z.ZodType, { target: 'draft-7' });
+    const messages = [
+      {
+        role: 'system',
+        // Not every free endpoint enforces response_format, so the schema is in the prompt too.
+        content: `${task.system}\n\nReply with one JSON object only, no prose and no code fences. It must match this JSON schema:\n${JSON.stringify(schema)}`,
+      },
+      { role: 'user', content: task.buildPrompt(input) },
+    ];
+
+    // Free models are often rate limited upstream. Try each candidate in turn
+    // and only give up when every one is busy.
+    const busy: string[] = [];
+    for (const model of this.candidatesFor(task.tier)) {
+      const attempt = await this.call(task, model, messages, schema);
+      if (attempt.kind === 'busy') {
+        busy.push(`${model}: ${attempt.detail}`);
+        console.warn(`[openrouter] ${model} busy: ${attempt.detail}`);
+        continue;
+      }
+      return attempt.result;
+    }
+    throw new Error(
+      `Every free model is busy or the free daily limit is used up. Try again in a few minutes. (${busy.join('; ')})`.slice(
+        0,
+        900,
+      ),
+    );
+  }
+
+  private async call<I, O>(
+    task: AITask<I, O>,
+    model: string,
+    messages: { role: string; content: string }[],
+    schema: unknown,
+  ): Promise<{ kind: 'busy'; detail: string } | { kind: 'done'; result: AIProviderResult }> {
     const doFetch = this.options.fetch ?? fetch;
     let response: Response;
     try {
@@ -75,18 +119,9 @@ export class OpenRouterProvider implements AIProvider {
         },
         body: JSON.stringify({
           model,
-          // OpenRouter tries these in order when one is rate limited or down.
-          models,
           max_tokens: task.maxOutputTokens ?? 8000,
           temperature: 0.2,
-          messages: [
-            {
-              role: 'system',
-              // Not every free endpoint enforces response_format, so the schema is in the prompt too.
-              content: `${task.system}\n\nReply with one JSON object only, no prose and no code fences. It must match this JSON schema:\n${JSON.stringify(schema)}`,
-            },
-            { role: 'user', content: task.buildPrompt(input) },
-          ],
+          messages,
           response_format: {
             type: 'json_schema',
             json_schema: { name: task.id.replace(/[^a-zA-Z0-9_-]/g, '_'), strict: false, schema },
@@ -103,13 +138,14 @@ export class OpenRouterProvider implements AIProvider {
     const body = (await response.json().catch(() => ({}))) as ChatCompletion;
     if (!response.ok || body.error) {
       const status = body.error?.code ?? response.status;
-      if (status === 429) {
-        throw new Error(
-          'The free model is busy or the daily free limit is used up. Try again in a minute.',
-        );
-      }
+      const detail = errorDetail(status, body);
       if (status === 401) throw new Error('OpenRouter rejected the API key (OPENROUTER_API_KEY).');
-      throw new Error(`OpenRouter error ${status}: ${body.error?.message ?? 'no details'}`);
+      if (status === 402) {
+        throw new Error(`OpenRouter wants credits for ${model}. Use a ":free" model. (${detail})`);
+      }
+      // Rate limited, overloaded, or no free endpoint right now: try the next model.
+      if (status === 429 || status === 404 || status >= 500) return { kind: 'busy', detail };
+      throw new Error(`OpenRouter error with ${model}: ${detail}`);
     }
 
     const usedModel = body.model ?? model;
@@ -122,13 +158,19 @@ export class OpenRouterProvider implements AIProvider {
     if (choice?.finish_reason === 'length') {
       throw new Error('The reply was too long and was cut off. Try a shorter source.');
     }
-    const text = choice?.message?.content ?? '';
-    const output = parseJson(text);
+    const output = parseJson(choice?.message?.content ?? '');
     if (output === undefined) {
       throw new Error(`${usedModel} returned something that was not JSON.`);
     }
-    return { output, usage, model: usedModel };
+    return { kind: 'done', result: { output, usage, model: usedModel } };
   }
+}
+
+/** OpenRouter's reason, including the upstream provider's message when it gives one. */
+function errorDetail(status: number, body: ChatCompletion): string {
+  const raw = body.error?.metadata?.raw;
+  const upstream = typeof raw === 'string' ? raw : raw ? JSON.stringify(raw) : '';
+  return [`${status}`, body.error?.message, upstream].filter(Boolean).join(' ').slice(0, 300);
 }
 
 /** The JSON object in a reply, tolerating code fences or a sentence around it. */

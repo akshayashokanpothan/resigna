@@ -70,7 +70,11 @@ describe('OpenRouterProvider', () => {
     expect(url).toBe('https://openrouter.ai/api/v1/chat/completions');
     const body = JSON.parse(String(init!.body));
     expect(body.model).toBe(OPENROUTER_DEFAULT_MODELS[analyzeSourceV1.tier]);
-    expect(body.models).toEqual([body.model, OPENROUTER_DEFAULT_BACKUP]);
+    expect(provider.candidatesFor('fast')).toEqual([
+      OPENROUTER_DEFAULT_MODELS.fast,
+      OPENROUTER_DEFAULT_BACKUP,
+      OPENROUTER_DEFAULT_MODELS.balanced,
+    ]);
     expect(body.response_format.type).toBe('json_schema');
     expect(body.response_format.json_schema.schema.properties).toHaveProperty('quotes');
     expect(body.messages[1].content).toContain('change the dates by hand');
@@ -88,6 +92,42 @@ describe('OpenRouterProvider', () => {
     expect(result.model).toBe('google/gemma-4-26b-a4b-it:free');
   });
 
+  it('moves on to the next free model when one is busy, and names each reason', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: { code: 429, message: 'Rate limited', metadata: { raw: 'upstream busy' } },
+          }),
+          { status: 429 },
+        ),
+      )
+      .mockResolvedValueOnce(reply('{"quotes":[],"personalData":[]}'));
+    const provider = new OpenRouterProvider('k', { fetch: fetchMock });
+    const result = await provider.runTask(analyzeSourceV1, sourceInput);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(fetchMock.mock.calls[1]![1]!.body)).model).toBe(
+      OPENROUTER_DEFAULT_BACKUP,
+    );
+    expect(result.usage.costUsd).toBe(0);
+
+    const allBusy = vi.fn<typeof fetch>(
+      async () =>
+        new Response(
+          JSON.stringify({
+            error: { code: 429, message: 'Rate limited', metadata: { raw: 'upstream busy' } },
+          }),
+          { status: 429 },
+        ),
+    );
+    const error = await new OpenRouterProvider('k', { fetch: allBusy })
+      .runTask(analyzeSourceV1, sourceInput)
+      .catch((e: Error) => e);
+    expect(allBusy).toHaveBeenCalledTimes(3);
+    expect(String(error)).toMatch(/Every free model is busy.*upstream busy/);
+  });
+
   it('reads JSON wrapped in code fences or prose', () => {
     expect(parseJson('```json\n{"a":1}\n```')).toEqual({ a: 1 });
     expect(parseJson('Here you go: {"a":1} hope it helps')).toEqual({ a: 1 });
@@ -97,7 +137,7 @@ describe('OpenRouterProvider', () => {
   it('explains rate limits, bad keys and cut-off replies', async () => {
     await expect(
       providerReturning('', { status: 429 }).provider.runTask(analyzeSourceV1, sourceInput),
-    ).rejects.toThrow(/busy|free limit/);
+    ).rejects.toThrow(/Every free model is busy/);
     await expect(
       providerReturning('', { status: 401 }).provider.runTask(analyzeSourceV1, sourceInput),
     ).rejects.toThrow(/OPENROUTER_API_KEY/);
