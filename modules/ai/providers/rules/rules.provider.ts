@@ -14,6 +14,7 @@ import type {
   SuggestOpportunitiesOutput,
 } from '../../tasks/suggest-opportunities.v1';
 import type { DraftPersonaInput, DraftPersonaOutput } from '../../tasks/draft-persona.v1';
+import type { DraftArtifactInput, DraftArtifactOutput } from '../../tasks/draft-artifact.v1';
 import { ref } from '../../tasks/refs';
 import { findPositive, findSignals, keywords, type SignalHit, type SignalKind } from './signals';
 
@@ -42,6 +43,7 @@ export class RulesProvider implements AIProvider {
     else if (key === 'suggest-opportunities@1')
       output = suggestOpportunities(input as SuggestOpportunitiesInput);
     else if (key === 'draft-persona@1') output = draftPersona(input as DraftPersonaInput);
+    else if (key === 'draft-artifact@1') output = draftArtifact(input as DraftArtifactInput);
     else throw new Error(`Resigna Basic can't do ${key} yet.`);
     return { output, usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 }, model: 'basic-1' };
   }
@@ -1051,5 +1053,204 @@ export function draftPersona(i: DraftPersonaInput): DraftPersonaOutput {
     painPoints: lines('painPoints'),
     behaviours: lines('behaviours'),
     quotes: picked.map((id) => ({ quote: evidenceRef.get(id)! })),
+  };
+}
+
+// Journey maps, reports, summaries, opportunity maps (Phase 6c) -------------------------
+
+type ArtifactLineOut = DraftArtifactOutput['lines'][number];
+
+const JOURNEY_LANE: Record<SignalKind, 'doing' | 'thinking' | 'painPoints'> = {
+  behaviour: 'doing',
+  workaround: 'doing',
+  goal: 'doing',
+  need: 'thinking',
+  expectation: 'thinking',
+  emotion: 'thinking',
+  pain_point: 'painPoints',
+};
+
+/** Words that place a moment before or after the main task; anything else is "during". */
+const BEFORE_WORDS =
+  /\b(?:before|first|start(?:s|ing)?|find(?:ing)?|search(?:ing)?|choos(?:e|ing)|sign(?:ing)? up|decid(?:e|ing)|plan(?:s|ning)?)\b/i;
+const AFTER_WORDS =
+  /\b(?:after(?:wards)?|later|follow(?:ing)? up|remind(?:er|ers|ing)?|chas(?:e|ing)|again|every (?:month|week)|renew(?:s|ing)?)\b/i;
+
+const PRIORITY_ORDER = { now: 0, next: 1, later: 2 } as const;
+
+/** Up to `max` quotes, one per insight, from different people first, long enough to read. */
+function pickQuotes(i: DraftArtifactInput, insights: DraftArtifactInput['insights'], max: number) {
+  const byId = new Map(i.evidence.map((e) => [e.id, e]));
+  const picked: string[] = [];
+  const people = new Set<string | null>();
+  for (const pass of [true, false]) {
+    for (const insight of insights) {
+      if (picked.length >= max) break;
+      const quote = insight.evidenceIds
+        .map((id) => byId.get(id))
+        .find(
+          (e) =>
+            !!e &&
+            !picked.includes(e.id) &&
+            wordCount(e.text) >= 4 &&
+            (!pass || !people.has(e.participant)),
+        );
+      if (!quote) continue;
+      picked.push(quote.id);
+      people.add(quote.participant);
+    }
+  }
+  return picked;
+}
+
+/**
+ * Journey maps, reports, summaries and opportunity maps from accepted
+ * insights and opportunities. Every line cites what it comes from; a report's
+ * background and method are context and cite nothing. A journey map uses
+ * three stages (before, during, after) and places each line by the words in
+ * the insight and its quotes; the researcher can rename and move them.
+ */
+export function draftArtifact(i: DraftArtifactInput): DraftArtifactOutput {
+  const insightRef = new Map(i.insights.map((s, n) => [s.id, ref('I', n)]));
+  const evidenceRef = new Map(i.evidence.map((e, n) => [e.id, ref('E', n)]));
+  const textOf = new Map(i.evidence.map((e) => [e.id, e.text]));
+  const quotesOf = (insight: DraftArtifactInput['insights'][number], max = 2) =>
+    insight.evidenceIds
+      .map((id) => evidenceRef.get(id))
+      .filter((r): r is string => !!r)
+      .slice(0, max);
+  const opportunities = i.opportunities
+    .map((o, n) => ({ ...o, ref: ref('O', n) }))
+    .sort(
+      (a, b) =>
+        (a.priority ? PRIORITY_ORDER[a.priority] : 3) -
+        (b.priority ? PRIORITY_ORDER[b.priority] : 3),
+    );
+  const oppLine = (
+    o: (typeof opportunities)[number],
+    section: string,
+    stage: number | null = null,
+  ) =>
+    ({
+      section,
+      text: o.title,
+      opportunities: [o.ref],
+      insights: o.insightIds.map((id) => insightRef.get(id)).filter((r): r is string => !!r),
+      quotes: [],
+      stage,
+    }) satisfies ArtifactLineOut;
+  const quoteLines = (max: number): ArtifactLineOut[] =>
+    pickQuotes(i, i.insights, max).map((id) => ({
+      section: 'quotes',
+      text: '',
+      insights: [],
+      opportunities: [],
+      quotes: [evidenceRef.get(id)!],
+      stage: null,
+    }));
+  const people = `${plural(i.sources, 'source')} and ${plural(i.participants, 'participant')}`;
+
+  if (i.type === 'journey_map') {
+    const stageOf = new Map<string, number>();
+    const lines: ArtifactLineOut[] = [];
+    const seen = new Set<string>();
+    i.insights.forEach((insight, n) => {
+      const words = [
+        insight.statement,
+        ...insight.evidenceIds.map((id) => textOf.get(id) ?? ''),
+      ].join(' ');
+      const stage = BEFORE_WORDS.test(words) ? 1 : AFTER_WORDS.test(words) ? 3 : 2;
+      stageOf.set(insight.id, stage);
+      const kind = insightKind(insight.statement);
+      const topic = insightTopic(insight);
+      const lane = kind ? JOURNEY_LANE[kind] : 'doing';
+      const text =
+        kind && topic
+          ? PERSONA_LINE[kind](`“${topic}”`)
+          : cap(insight.statement.trim().replace(/[.!?]*$/, '.'));
+      const key = `${lane}:${stage}:${text}`;
+      if (seen.has(key)) {
+        lines.find((l) => `${l.section}:${l.stage}:${l.text}` === key)?.insights.push(ref('I', n));
+        return;
+      }
+      seen.add(key);
+      lines.push({
+        section: lane,
+        text,
+        insights: [ref('I', n)],
+        opportunities: [],
+        quotes: quotesOf(insight, 1),
+        stage,
+      });
+    });
+    for (const o of opportunities) {
+      const stage = o.insightIds.map((id) => stageOf.get(id)).find((s) => !!s) ?? 2;
+      lines.push(oppLine(o, 'opportunities', stage));
+    }
+    return {
+      name: `${i.projectName}: journey map`.slice(0, 120),
+      summary: `Drafted from ${plural(i.insights.length, 'accepted insight')} and ${plural(i.opportunities.length, 'opportunity', 'opportunities')}. Stages are a starting point: rename them and move lines to fit the journey.`,
+      stages: ['Before', 'During', 'After'],
+      lines: lines.slice(0, 80),
+    };
+  }
+
+  if (i.type === 'opportunity_map') {
+    const count = (p: string | null) => opportunities.filter((o) => o.priority === p).length;
+    return {
+      name: `${i.projectName}: opportunity map`.slice(0, 120),
+      summary: `${plural(opportunities.length, 'opportunity', 'opportunities')}: ${count('now')} now, ${count('next')} next, ${count('later')} later, ${count(null)} not prioritised yet.`,
+      stages: [],
+      lines: opportunities.map((o) => oppLine(o, o.priority ?? 'unprioritised')),
+    };
+  }
+
+  // Findings: insights with the most quotes first.
+  const ranked = [...i.insights].sort((a, b) => b.evidenceIds.length - a.evidenceIds.length);
+  const finding = (insight: DraftArtifactInput['insights'][number]): ArtifactLineOut => ({
+    section: 'findings',
+    text: cap(insight.statement.trim()),
+    insights: [insightRef.get(insight.id)!],
+    opportunities: [],
+    quotes: quotesOf(insight),
+    stage: null,
+  });
+
+  if (i.type === 'summary') {
+    return {
+      name: `${i.projectName}: research summary`.slice(0, 120),
+      summary: `The main findings from ${people}, and what happens next.`,
+      stages: [],
+      lines: [
+        ...ranked.slice(0, 5).map(finding),
+        ...opportunities.slice(0, 5).map((o) => oppLine(o, 'nextSteps')),
+        ...quoteLines(3),
+      ],
+    };
+  }
+
+  // Report.
+  const context = (section: string, text: string): ArtifactLineOut => ({
+    section,
+    text,
+    insights: [],
+    opportunities: [],
+    quotes: [],
+    stage: null,
+  });
+  return {
+    name: `${i.projectName}: research report`.slice(0, 120),
+    summary: `${plural(i.insights.length, 'finding')} from ${people}${i.opportunities.length ? `, with ${plural(i.opportunities.length, 'recommendation')}` : ''}.`,
+    stages: [],
+    lines: [
+      ...i.studyGoals.map((g) => context('background', cap(g.trim()))),
+      context(
+        'method',
+        `We drew on ${people}${i.methods.length ? `, using ${i.methods.join(', ')}` : ''}.`,
+      ),
+      ...ranked.map(finding),
+      ...opportunities.map((o) => oppLine(o, 'recommendations')),
+      ...quoteLines(5),
+    ].slice(0, 80),
   };
 }

@@ -1,6 +1,7 @@
 import { analyzeSourceV1 } from './analyze-source.v1';
 import { detectPatternsV1 } from './detect-patterns.v1';
 import { draftInsightsV1 } from './draft-insights.v1';
+import { draftArtifactV1 } from './draft-artifact.v1';
 import { draftPersonaV1 } from './draft-persona.v1';
 import { extractObservationsV1 } from './extract-observations.v1';
 import { extractObservationsV2 } from './extract-observations.v2';
@@ -21,11 +22,13 @@ export const AI_TASKS = {
   [`${findGapsV1.id}@${findGapsV1.version}`]: findGapsV1,
   [`${suggestOpportunitiesV1.id}@${suggestOpportunitiesV1.version}`]: suggestOpportunitiesV1,
   [`${draftPersonaV1.id}@${draftPersonaV1.version}`]: draftPersonaV1,
+  [`${draftArtifactV1.id}@${draftArtifactV1.version}`]: draftArtifactV1,
 };
 
 export {
   analyzeSourceV1,
   detectPatternsV1,
+  draftArtifactV1,
   draftInsightsV1,
   draftPersonaV1,
   extractObservationsV1,

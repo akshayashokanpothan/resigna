@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { History, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
-import { useInsights } from '@/modules/knowledge';
+import { useInsights, useOpportunities } from '@/modules/knowledge';
 import { useProject } from '@/modules/projects';
 import { PageActions } from '@/modules/shell';
 import { Badge } from '@/shared/components/Badge';
@@ -18,11 +18,12 @@ import { Skeleton } from '@/shared/components/Skeleton';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
 import { formatRelativeDate } from '@/shared/utils/format';
-import { ARTIFACT_TYPE_LABELS, flaggedLines } from '../domain/persona.domain';
+import { ARTIFACT_TYPE_LABELS, flaggedLines } from '../domain/artifact.domain';
+import { templateOf } from '../domain/templates';
 import { useArtifact, useArtifactActions, useArtifactVersion } from '../hooks/use-artifacts';
-import type { ArtifactVersionSummary, PersonaDoc } from '../types/artifacts.types';
-import { PersonaEditor } from './PersonaEditor';
-import { PersonaView } from './PersonaView';
+import type { ArtifactDoc, ArtifactVersionSummary } from '../types/artifacts.types';
+import { ArtifactEditor } from './ArtifactEditor';
+import { ArtifactView } from './ArtifactView';
 
 interface ArtifactDetailProps {
   projectId: string;
@@ -49,9 +50,10 @@ export function ArtifactDetail({ projectId, artifactId, participantLabels }: Art
   const { data: project } = useProject(projectId);
   const artifact = useArtifact(projectId, artifactId);
   const insights = useInsights(projectId);
+  const opportunities = useOpportunities(projectId);
   const actions = useArtifactActions(projectId, user?.id);
   const [viewing, setViewing] = useState<string | null>(null);
-  const [editing, setEditing] = useState<PersonaDoc | null>(null);
+  const [editing, setEditing] = useState<ArtifactDoc | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const a = artifact.data;
@@ -62,7 +64,7 @@ export function ArtifactDetail({ projectId, artifactId, participantLabels }: Art
   if (artifact.isLoading) {
     return (
       <div className="px-6 py-6" role="status" aria-live="polite">
-        <span className="sr-only">Loading persona</span>
+        <span className="sr-only">Loading</span>
         <Skeleton className="mb-3 h-7 w-64" />
         <Skeleton className="mb-8 h-4 w-96" />
         <Skeleton className="h-96 w-full rounded-card" />
@@ -87,6 +89,7 @@ export function ArtifactDetail({ projectId, artifactId, participantLabels }: Art
   }
 
   const readOnly = project?.status === 'archived';
+  const word = templateOf(a.type).label.toLowerCase();
   const isOld = !!viewing && viewing !== currentId;
   const shown = a.versions.find((v) => v.id === shownId);
   const doc = version.data?.doc;
@@ -100,14 +103,14 @@ export function ArtifactDetail({ projectId, artifactId, participantLabels }: Art
           <>
             <IconButton
               icon={Pencil}
-              label="Edit persona"
+              label={`Edit ${word}`}
               size="sm"
               disabled={!doc || isOld}
               onClick={() => doc && setEditing(structuredClone(doc))}
             />
             <IconButton
               icon={Trash2}
-              label="Delete persona"
+              label={`Delete ${word}`}
               size="sm"
               onClick={() => setDeleting(true)}
             />
@@ -163,19 +166,23 @@ export function ArtifactDetail({ projectId, artifactId, participantLabels }: Art
             </Notification>
           )}
           {flags > 0 && !editing && !isOld && (
-            <Notification tone="warning" title="Some lines have lost their footing">
-              What they cite was deleted, dismissed, or hidden because a participant withdrew
-              consent. Edit the persona to cite something else or remove the line.
+            <Notification tone="warning" title="Some lines need a look">
+              They cite nothing, or what they cite was deleted, dismissed, or hidden because a
+              participant withdrew consent. Edit the {word} to cite something else or remove the
+              line.
             </Notification>
           )}
 
           {editing ? (
             <>
-              <PersonaEditor
+              <ArtifactEditor
                 projectId={projectId}
                 value={editing}
                 onChange={setEditing}
                 insights={accepted}
+                opportunities={(opportunities.data ?? []).filter(
+                  (o) => o.validationStatus === 'accepted',
+                )}
                 participantLabels={participantLabels}
               />
               <div className="flex justify-end gap-2">
@@ -210,7 +217,7 @@ export function ArtifactDetail({ projectId, artifactId, participantLabels }: Art
               <Skeleton className="h-96 w-full rounded-card" />
             )
           ) : (
-            <PersonaView projectId={projectId} doc={doc} showName={false} />
+            <ArtifactView projectId={projectId} doc={doc} showName={false} />
           )}
         </div>
 
@@ -254,9 +261,9 @@ export function ArtifactDetail({ projectId, artifactId, participantLabels }: Art
 
       <ConfirmDeleteDialog
         open={deleting}
-        title="Delete this persona?"
-        description="Its versions are deleted with it. The insights and quotes it cites stay. You can't undo this."
-        confirmLabel="Delete persona"
+        title={`Delete this ${word}?`}
+        description="Its versions are deleted with it. What it cites stays. You can't undo this."
+        confirmLabel={`Delete ${word}`}
         isPending={actions.remove.isPending}
         onClose={() => setDeleting(false)}
         onConfirm={async () => {

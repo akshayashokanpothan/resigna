@@ -1,7 +1,7 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '@/shared/errors/AppError';
 import { ErrorCode } from '@/shared/errors/error-codes';
-import { fromContent, toContent, type StoredCite } from '../domain/persona.domain';
+import { fromContent, toContent, type StoredCite } from '../domain/artifact.domain';
 import type {
   Artifact,
   ArtifactDetail,
@@ -10,8 +10,8 @@ import type {
   ArtifactVersion,
   CiteKind,
   CiteRisk,
-  PersonaContent,
-  PersonaDoc,
+  ArtifactContent,
+  ArtifactDoc,
   VersionOrigin,
 } from '../types/artifacts.types';
 
@@ -145,7 +145,9 @@ export class SupabaseArtifactsRepository {
     const [version, citations, risks] = await Promise.all([
       this.supabase
         .from('artifact_versions')
-        .select('id, artifact_id, version, origin, created_at, content')
+        .select(
+          'id, artifact_id, version, origin, created_at, content, artifacts!artifact_versions_artifact_id_project_id_fkey(artifact_type)',
+        )
         .eq('id', versionId)
         .maybeSingle(),
       this.supabase.from('artifact_citations').select(CITATION_COLUMNS).eq('version_id', versionId),
@@ -166,17 +168,18 @@ export class SupabaseArtifactsRepository {
       origin: v.origin as VersionOrigin,
       createdAt: v.created_at as string,
       doc: fromContent(
-        (v.content as Partial<PersonaContent>) ?? {},
+        ((v.artifacts as Row | null)?.artifact_type as string | undefined) ?? 'persona',
+        (v.content as Partial<ArtifactContent>) ?? {},
         ((citations.data ?? []) as Row[]).map((c) => mapCite(c, riskById)),
       ),
     };
   }
 
-  /** A new persona and its first version; the artifact is removed again if the version fails. */
-  async createPersona(
+  /** A new artifact and its first version; the artifact is removed again if the version fails. */
+  async create(
     projectId: string,
     userId: string,
-    doc: PersonaDoc,
+    doc: ArtifactDoc,
     origin: VersionOrigin,
     aiRunId?: string,
   ): Promise<string> {
@@ -185,7 +188,7 @@ export class SupabaseArtifactsRepository {
     const { error } = await this.supabase.from('artifacts').insert({
       id,
       project_id: projectId,
-      artifact_type: 'persona',
+      artifact_type: doc.type,
       title: content.name.slice(0, 200),
       created_by: userId,
     });
@@ -199,10 +202,10 @@ export class SupabaseArtifactsRepository {
     return id;
   }
 
-  /** Saves the persona as the next version (a restore is a save of an old version's persona). */
+  /** Saves the artifact as the next version (a restore is a save of an old version's content). */
   async saveVersion(
     artifactId: string,
-    doc: PersonaDoc,
+    doc: ArtifactDoc,
     origin: VersionOrigin,
     opts: { aiRunId?: string; restoredFrom?: number } = {},
   ): Promise<string> {
