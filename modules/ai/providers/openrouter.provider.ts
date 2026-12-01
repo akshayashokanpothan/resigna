@@ -26,11 +26,20 @@ export const OPENROUTER_DEFAULT_MODELS: Record<ModelTier, string> = {
 export const OPENROUTER_DEFAULT_BACKUP = 'google/gemma-4-31b-it:free';
 
 /**
- * Small, quick free model tried after the backup, before falling through to the
- * large model. Hosted by NVIDIA, so it isn't held up when Google's free Gemma
- * endpoints are rate limited. Override with OPENROUTER_MODEL_QUICK.
+ * Quicker free models tried after the backup, before falling through to the
+ * large model. NVIDIA-hosted, so they aren't held up when Google's free Gemma
+ * endpoints are busy. Free models come and go: one that stops being free
+ * answers 404 at once and is skipped. Override with OPENROUTER_MODEL_QUICK
+ * (comma-separated; empty turns them off). Checked 1 Dec 2026: Nemotron 3 Nano
+ * stopped being free, so it was replaced.
  */
-export const OPENROUTER_DEFAULT_QUICK = 'nvidia/nemotron-3-nano-30b-a3b:free';
+export const OPENROUTER_DEFAULT_QUICK = [
+  'nvidia/nemotron-3.5-lightning:free',
+  'nvidia/nemotron-3-super-120b-a12b:free',
+];
+
+/** Last resort: OpenRouter's router picks any free model that is up. */
+export const OPENROUTER_ANY_FREE = 'openrouter/free';
 
 /** Thinking depth per tier, like the Claude adapter: less thinking answers sooner. */
 const EFFORT: Record<ModelTier, 'low' | 'medium' | 'high'> = {
@@ -42,7 +51,7 @@ const EFFORT: Record<ModelTier, 'low' | 'medium' | 'high'> = {
 export interface OpenRouterOptions {
   models?: Partial<Record<ModelTier, string>>;
   backup?: string | null;
-  quick?: string | null;
+  quick?: string[];
   /** For tests. */
   fetch?: typeof fetch;
   /** Sent as HTTP-Referer so runs show up under the app on openrouter.ai. */
@@ -71,16 +80,20 @@ export class OpenRouterProvider implements AIProvider {
     return this.options.models?.[tier] ?? OPENROUTER_DEFAULT_MODELS[tier];
   }
 
-  /** The models to try in order: the tier's, the backup, the quick one, then the other free defaults. */
+  /** The models to try in order: the tier's, the backup, the quick ones, the other defaults, then any free model. */
   candidatesFor(tier: ModelTier): string[] {
     const backup =
       this.options.backup === undefined ? OPENROUTER_DEFAULT_BACKUP : this.options.backup;
-    const quick = this.options.quick === undefined ? OPENROUTER_DEFAULT_QUICK : this.options.quick;
+    const quick = this.options.quick ?? OPENROUTER_DEFAULT_QUICK;
     return [
       ...new Set(
-        [this.modelFor(tier), backup, quick, ...Object.values(OPENROUTER_DEFAULT_MODELS)].filter(
-          (m): m is string => !!m,
-        ),
+        [
+          this.modelFor(tier),
+          backup,
+          ...quick,
+          ...Object.values(OPENROUTER_DEFAULT_MODELS),
+          OPENROUTER_ANY_FREE,
+        ].filter((m): m is string => !!m),
       ),
     ];
   }
@@ -103,13 +116,13 @@ export class OpenRouterProvider implements AIProvider {
       const attempt = await this.call(task, model, messages, schema);
       if (attempt.kind === 'busy') {
         busy.push(`${model}: ${attempt.detail}`);
-        console.warn(`[openrouter] ${model} busy: ${attempt.detail}`);
+        console.warn(`[openrouter] ${model} skipped: ${attempt.detail}`);
         continue;
       }
       return attempt.result;
     }
     throw new Error(
-      `Every free model is busy or the free daily limit is used up. Try again in a few minutes. (${busy.join('; ')})`.slice(
+      `No free model could answer right now (busy, over the free daily limit, or not valid JSON). Try again in a few minutes. (${busy.join('; ')})`.slice(
         0,
         900,
       ),
@@ -176,9 +189,9 @@ export class OpenRouterProvider implements AIProvider {
       throw new Error('The reply was too long and was cut off. Try a shorter source.');
     }
     const output = parseJson(choice?.message?.content ?? '');
-    if (output === undefined) {
-      throw new Error(`${usedModel} returned something that was not JSON.`);
-    }
+    // Free models sometimes ramble instead of answering in JSON: try the next one.
+    if (output === undefined)
+      return { kind: 'busy', detail: 'replied with something that was not JSON' };
     return { kind: 'done', result: { output, usage, model: usedModel } };
   }
 }

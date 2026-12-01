@@ -9,6 +9,7 @@ import {
   OPENROUTER_DEFAULT_BACKUP,
   OPENROUTER_DEFAULT_MODELS,
   OPENROUTER_DEFAULT_QUICK,
+  OPENROUTER_ANY_FREE,
   OpenRouterProvider,
   parseJson,
 } from './openrouter.provider';
@@ -74,8 +75,9 @@ describe('OpenRouterProvider', () => {
     expect(provider.candidatesFor('fast')).toEqual([
       OPENROUTER_DEFAULT_MODELS.fast,
       OPENROUTER_DEFAULT_BACKUP,
-      OPENROUTER_DEFAULT_QUICK,
+      ...OPENROUTER_DEFAULT_QUICK,
       OPENROUTER_DEFAULT_MODELS.balanced,
+      OPENROUTER_ANY_FREE,
     ]);
     expect(body.reasoning).toEqual({ effort: 'low' });
     expect(body.response_format.type).toBe('json_schema');
@@ -88,10 +90,11 @@ describe('OpenRouterProvider', () => {
     for (const m of [
       ...Object.values(OPENROUTER_DEFAULT_MODELS),
       OPENROUTER_DEFAULT_BACKUP,
-      OPENROUTER_DEFAULT_QUICK,
+      ...OPENROUTER_DEFAULT_QUICK,
     ]) {
       expect(m.endsWith(':free')).toBe(true);
     }
+    expect(OPENROUTER_ANY_FREE).toBe('openrouter/free');
     const { provider } = providerReturning('{"quotes":[],"personalData":[]}');
     expect(provider.free).toBe(true);
     const result = await provider.runTask(analyzeSourceV1, sourceInput);
@@ -131,8 +134,21 @@ describe('OpenRouterProvider', () => {
     const error = await new OpenRouterProvider('k', { fetch: allBusy })
       .runTask(analyzeSourceV1, sourceInput)
       .catch((e: Error) => e);
-    expect(allBusy).toHaveBeenCalledTimes(4);
-    expect(String(error)).toMatch(/Every free model is busy.*upstream busy/);
+    expect(allBusy).toHaveBeenCalledTimes(6);
+    expect(String(error)).toMatch(/No free model could answer.*upstream busy/);
+  });
+
+  it('tries the next model when one replies with something that is not JSON', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(reply('Sure! Here are the quotes you asked for.'))
+      .mockResolvedValueOnce(reply('{"quotes":[],"personalData":[]}'));
+    const result = await new OpenRouterProvider('k', { fetch: fetchMock }).runTask(
+      analyzeSourceV1,
+      sourceInput,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.output).toEqual({ quotes: [], personalData: [] });
   });
 
   it('reads JSON wrapped in code fences or prose', () => {
@@ -144,7 +160,7 @@ describe('OpenRouterProvider', () => {
   it('explains rate limits, bad keys and cut-off replies', async () => {
     await expect(
       providerReturning('', { status: 429 }).provider.runTask(analyzeSourceV1, sourceInput),
-    ).rejects.toThrow(/Every free model is busy/);
+    ).rejects.toThrow(/No free model could answer/);
     await expect(
       providerReturning('', { status: 401 }).provider.runTask(analyzeSourceV1, sourceInput),
     ).rejects.toThrow(/OPENROUTER_API_KEY/);
@@ -156,7 +172,7 @@ describe('OpenRouterProvider', () => {
     ).rejects.toThrow(/cut off/);
     await expect(
       providerReturning('I cannot help').provider.runTask(analyzeSourceV1, sourceInput),
-    ).rejects.toThrow(/not JSON/);
+    ).rejects.toThrow(/not valid JSON/);
   });
 });
 
