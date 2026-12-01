@@ -657,12 +657,31 @@ describe('draftArtifact (Phase 6c)', () => {
       insights: ['I1'],
       stage: 3,
     });
-    const doing = out.lines.find((l) => l.section === 'doing')!;
+    const doing = out.lines.find((l) => l.section === 'doing' && l.insights.includes('I2'))!;
     expect(doing).toMatchObject({ text: 'Has a routine around “phone”.', stage: 2 });
     const opps = out.lines.filter((l) => l.section === 'opportunities');
     expect(opps.map((l) => [l.opportunities[0], l.stage])).toEqual([
       ['O2', 2],
       ['O1', 3],
+    ]);
+  });
+
+  it('fills the doing and thinking lanes from the quotes behind a pain point', () => {
+    const out = draftArtifact({
+      ...base,
+      insights: [base.insights[0]!],
+      opportunities: [],
+      evidence: [
+        { id: id(11), participant: 'P01', text: 'I usually check the dashboard every morning.' },
+        { id: id(12), participant: 'P02', text: 'Honestly I feel anxious about getting paid.' },
+      ],
+    });
+    expect(draftArtifactV1.output.safeParse(out).success).toBe(true);
+    const lanes = out.lines.map((l) => [l.section, l.text, l.insights, l.quotes]);
+    expect(lanes).toEqual([
+      ['painPoints', 'Gets frustrated by “invoice”.', ['I1'], ['E1']],
+      ['doing', 'Has a routine around “invoice”.', ['I1'], ['E1']],
+      ['thinking', 'Feels strongly about “invoice”.', ['I1'], ['E2']],
     ]);
   });
 
