@@ -2,56 +2,61 @@
 
 import { useState } from 'react';
 import { Link2, Plus, Quote, Trash2 } from 'lucide-react';
-import type { Insight } from '@/modules/knowledge';
+import type { Insight, Opportunity } from '@/modules/knowledge';
 import { LinkPicker } from '@/modules/knowledge';
 import { Button } from '@/shared/components/Button';
 import { Dialog } from '@/shared/components/Dialog';
 import { Field } from '@/shared/components/Field';
 import { IconButton } from '@/shared/components/IconButton';
-import { Input, Textarea } from '@/shared/components/Input';
-import { PERSONA_SECTION_HINTS, PERSONA_SECTION_LABELS, newLine } from '../domain/persona.domain';
-import {
-  PERSONA_SECTIONS,
-  type Cite,
-  type PersonaDoc,
-  type PersonaLine,
-  type PersonaSectionId,
-} from '../types/artifacts.types';
-import { CiteChip, LineFlag } from './PersonaView';
+import { Input, Select, Textarea } from '@/shared/components/Input';
+import { newLine, newStage } from '../domain/artifact.domain';
+import { templateOf, type SectionDef } from '../domain/templates';
+import type { ArtifactDoc, ArtifactLine, Cite, CiteKind } from '../types/artifacts.types';
+import { CiteChip, LineFlag } from './ArtifactView';
 
-interface PersonaEditorProps {
+interface ArtifactEditorProps {
   projectId: string;
-  value: PersonaDoc;
-  onChange: (doc: PersonaDoc) => void;
+  value: ArtifactDoc;
+  onChange: (doc: ArtifactDoc) => void;
   /** Accepted insights a line may cite; their quotes are the quotes on offer. */
   insights: Insight[];
+  /** Accepted opportunities a line may cite. */
+  opportunities: Opportunity[];
   participantLabels: Map<string, string>;
 }
 
+const CITE_WORD: Record<'insight' | 'opportunity', string> = {
+  insight: 'insights',
+  opportunity: 'opportunities',
+};
+
 /**
- * The structured sections editor (decision P6-5): the persona's name and
- * summary, then goals, needs, pain points and behaviours as lines that each
- * cite insights, and quotes picked from the evidence behind them.
+ * The structured sections editor (decision P6-5), for every template: the
+ * name and summary, then each section's lines and what they cite. Quotes are
+ * picked from the evidence behind accepted insights. A journey map also edits
+ * its stages, and each line picks the stage it sits in.
  */
-export function PersonaEditor({
+export function ArtifactEditor({
   projectId,
   value,
   onChange,
   insights,
+  opportunities,
   participantLabels,
-}: PersonaEditorProps) {
-  const [citing, setCiting] = useState<{ section: PersonaSectionId; lineId: string } | null>(null);
-  const [addingQuotes, setAddingQuotes] = useState(false);
+}: ArtifactEditorProps) {
+  const t = templateOf(value.type);
+  const [citing, setCiting] = useState<{ section: SectionDef; lineId: string } | null>(null);
+  const [addingQuotes, setAddingQuotes] = useState<string | null>(null);
 
-  const setSection = (section: PersonaSectionId, lines: PersonaLine[]) =>
+  const linesOf = (section: string) => value.sections[section] ?? [];
+  const setSection = (section: string, lines: ArtifactLine[]) =>
     onChange({ ...value, sections: { ...value.sections, [section]: lines } });
-  const setLine = (section: PersonaSectionId, id: string, patch: Partial<PersonaLine>) =>
+  const setLine = (section: string, id: string, patch: Partial<ArtifactLine>) =>
     setSection(
       section,
-      value.sections[section].map((l) => (l.id === id ? { ...l, ...patch } : l)),
+      linesOf(section).map((l) => (l.id === id ? { ...l, ...patch } : l)),
     );
 
-  const insightCite = (i: Insight): Cite => ({ kind: 'insight', id: i.id, label: i.statement });
   const quotes = new Map<string, Cite>();
   for (const i of insights)
     for (const q of i.supports)
@@ -65,10 +70,15 @@ export function PersonaEditor({
         });
 
   const citingLine = citing
-    ? value.sections[citing.section].find((l) => l.id === citing.lineId)
+    ? linesOf(citing.section.id).find((l) => l.id === citing.lineId)
     : undefined;
+  const citeKind: CiteKind = citing?.section.cite === 'opportunity' ? 'opportunity' : 'insight';
+  const options =
+    citeKind === 'opportunity'
+      ? opportunities.map((o) => ({ id: o.id, label: o.title }))
+      : insights.map((i) => ({ id: i.id, label: i.statement }));
   const usedQuotes = new Set(
-    value.sections.quotes.flatMap((l) =>
+    (addingQuotes ? linesOf(addingQuotes) : []).flatMap((l) =>
       l.cites.filter((c) => c.kind === 'evidence').map((c) => c.id),
     ),
   );
@@ -76,14 +86,14 @@ export function PersonaEditor({
   return (
     <div className="flex flex-col gap-5">
       <div className="grid gap-3 md:grid-cols-2">
-        <Field id="persona-name" label="Persona name">
+        <Field id="artifact-name" label={`${t.label} name`}>
           <Input
             value={value.name}
             maxLength={200}
             onChange={(e) => onChange({ ...value, name: e.target.value })}
           />
         </Field>
-        <Field id="persona-based-on" label="Based on" optional>
+        <Field id="artifact-based-on" label="Based on" optional>
           <Input
             value={value.basedOn}
             placeholder="Participant codes and what they share"
@@ -91,7 +101,7 @@ export function PersonaEditor({
           />
         </Field>
         <div className="md:col-span-2">
-          <Field id="persona-summary" label="Summary" optional>
+          <Field id="artifact-summary" label="Summary" optional>
             <Textarea
               rows={2}
               value={value.summary}
@@ -101,26 +111,86 @@ export function PersonaEditor({
         </div>
       </div>
 
-      {PERSONA_SECTIONS.map((section) => {
-        const label = PERSONA_SECTION_LABELS[section];
-        const lines = value.sections[section];
+      {t.stages && (
+        <section
+          aria-label="Edit stages"
+          className="flex flex-col gap-3 rounded-card border border-border bg-surface-raised p-4"
+        >
+          <header className="flex items-start justify-between gap-3">
+            <div>
+              <h3 className="type-heading-sm text-fg">Stages</h3>
+              <p className="type-caption text-fg-secondary">
+                The steps of the journey, in order. They become the map’s columns.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="ghost"
+              leadingIcon={Plus}
+              disabled={value.stages.length >= 8}
+              onClick={() =>
+                onChange({
+                  ...value,
+                  stages: [...value.stages, newStage(`Stage ${value.stages.length + 1}`)],
+                })
+              }
+            >
+              Add stage
+            </Button>
+          </header>
+          <ol role="list" className="flex flex-wrap gap-2">
+            {value.stages.map((stage, n) => (
+              <li key={stage.id} className="flex items-center gap-1">
+                <Input
+                  size="sm"
+                  aria-label={`Stage ${n + 1} name`}
+                  value={stage.name}
+                  maxLength={60}
+                  className="w-40"
+                  onChange={(e) =>
+                    onChange({
+                      ...value,
+                      stages: value.stages.map((s) =>
+                        s.id === stage.id ? { ...s, name: e.target.value } : s,
+                      ),
+                    })
+                  }
+                />
+                <IconButton
+                  icon={Trash2}
+                  size="sm"
+                  label={`Remove stage ${n + 1}`}
+                  onClick={() =>
+                    onChange({ ...value, stages: value.stages.filter((s) => s.id !== stage.id) })
+                  }
+                />
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {t.sections.map((section) => {
+        const label = section.label;
+        const lines = linesOf(section.id);
+        const isQuotes = !!section.quotes;
         return (
           <section
-            key={section}
+            key={section.id}
             aria-label={`Edit ${label}`}
             className="flex flex-col gap-3 rounded-card border border-border bg-surface-raised p-4"
           >
             <header className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="type-heading-sm text-fg">{label}</h3>
-                <p className="type-caption text-fg-secondary">{PERSONA_SECTION_HINTS[section]}</p>
+                <p className="type-caption text-fg-secondary">{section.hint}</p>
               </div>
-              {section === 'quotes' ? (
+              {isQuotes ? (
                 <Button
                   size="sm"
                   variant="ghost"
                   leadingIcon={Quote}
-                  onClick={() => setAddingQuotes(true)}
+                  onClick={() => setAddingQuotes(section.id)}
                 >
                   Add quotes
                 </Button>
@@ -130,7 +200,9 @@ export function PersonaEditor({
                   variant="ghost"
                   leadingIcon={Plus}
                   aria-label={`Add a line to ${label}`}
-                  onClick={() => setSection(section, [...lines, newLine()])}
+                  onClick={() =>
+                    setSection(section.id, [...lines, newLine('', [], value.stages[0]?.id)])
+                  }
                 >
                   Add line
                 </Button>
@@ -143,7 +215,7 @@ export function PersonaEditor({
                 {lines.map((line, n) => (
                   <li key={line.id} className="flex flex-col gap-1.5">
                     <div className="flex items-start gap-2">
-                      {section === 'quotes' ? (
+                      {isQuotes ? (
                         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                           <div className="flex flex-wrap gap-1">
                             {line.cites.map((c, k) => (
@@ -159,7 +231,7 @@ export function PersonaEditor({
                             aria-label={`Note for quote ${n + 1}`}
                             placeholder="Optional note, e.g. what it shows"
                             value={line.text}
-                            onChange={(e) => setLine(section, line.id, { text: e.target.value })}
+                            onChange={(e) => setLine(section.id, line.id, { text: e.target.value })}
                           />
                         </div>
                       ) : (
@@ -167,31 +239,53 @@ export function PersonaEditor({
                           rows={1}
                           aria-label={`${label} line ${n + 1}`}
                           value={line.text}
-                          onChange={(e) => setLine(section, line.id, { text: e.target.value })}
+                          onChange={(e) => setLine(section.id, line.id, { text: e.target.value })}
                           className="min-w-0 flex-1"
                         />
                       )}
-                      {section !== 'quotes' && (
+                      {t.stages && !isQuotes && (
+                        <Select
+                          size="sm"
+                          aria-label={`Stage for ${label} line ${n + 1}`}
+                          value={
+                            line.stage && value.stages.some((s) => s.id === line.stage)
+                              ? line.stage
+                              : ''
+                          }
+                          onChange={(e) =>
+                            setLine(section.id, line.id, { stage: e.target.value || undefined })
+                          }
+                          className="w-36"
+                        >
+                          <option value="">No stage yet</option>
+                          {value.stages.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name || 'Unnamed stage'}
+                            </option>
+                          ))}
+                        </Select>
+                      )}
+                      {!isQuotes && section.cite !== 'none' && (
                         <IconButton
                           icon={Link2}
                           size="sm"
-                          label={`Cite insights for ${label} line ${n + 1}`}
+                          label={`Cite ${CITE_WORD[section.cite]} for ${label} line ${n + 1}`}
                           onClick={() => setCiting({ section, lineId: line.id })}
                         />
                       )}
                       <IconButton
                         icon={Trash2}
                         size="sm"
-                        label={`Remove ${section === 'quotes' ? 'quote' : 'line'} ${n + 1} from ${label}`}
+                        label={`Remove ${isQuotes ? 'quote' : 'line'} ${n + 1} from ${label}`}
                         onClick={() =>
                           setSection(
-                            section,
+                            section.id,
                             lines.filter((l) => l.id !== line.id),
                           )
                         }
                       />
                     </div>
-                    {section !== 'quotes' && line.cites.length > 0 && (
+                    {!isQuotes && line.cites.length > 0 && (
                       <div className="flex flex-wrap gap-1">
                         {line.cites.map((c, k) => (
                           <CiteChip
@@ -199,7 +293,7 @@ export function PersonaEditor({
                             projectId={projectId}
                             cite={c}
                             onRemove={() =>
-                              setLine(section, line.id, {
+                              setLine(section.id, line.id, {
                                 cites: line.cites.filter((_, j) => j !== k),
                               })
                             }
@@ -207,7 +301,7 @@ export function PersonaEditor({
                         ))}
                       </div>
                     )}
-                    {section !== 'quotes' && <LineFlag line={line} />}
+                    {!isQuotes && <LineFlag line={line} section={section} />}
                   </li>
                 ))}
               </ol>
@@ -220,28 +314,39 @@ export function PersonaEditor({
         open={!!citingLine}
         onClose={() => setCiting(null)}
         size="lg"
-        title="Cite insights"
-        description="Pick the accepted insights this line comes from. A line that cites nothing is flagged as unsupported."
+        title={`Cite ${CITE_WORD[citeKind === 'opportunity' ? 'opportunity' : 'insight']}`}
+        description={
+          citeKind === 'opportunity'
+            ? 'Pick the accepted opportunities this line comes from. A line that cites nothing is flagged as unsupported.'
+            : 'Pick the accepted insights this line comes from. A line that cites nothing is flagged as unsupported.'
+        }
       >
         {citing && citingLine && (
           <CitePicker
             key={citingLine.id}
-            insights={insights}
-            selected={citingLine.cites
-              .filter((c) => c.kind === 'insight' && c.id)
-              .map((c) => c.id!)}
+            legend={citeKind === 'opportunity' ? 'Opportunities' : 'Insights'}
+            empty={
+              citeKind === 'opportunity'
+                ? 'No accepted opportunities yet. Accept one on the Opportunities tab first.'
+                : 'No accepted insights yet. Accept one on the Insights tab first.'
+            }
+            items={options}
+            selected={citingLine.cites.filter((c) => c.kind === citeKind && c.id).map((c) => c.id!)}
             onCancel={() => setCiting(null)}
             onDone={(ids) => {
               const chosen = ids.map(
                 (id) =>
-                  citingLine.cites.find((c) => c.kind === 'insight' && c.id === id) ??
-                  insightCite(insights.find((i) => i.id === id)!),
+                  citingLine.cites.find((c) => c.kind === citeKind && c.id === id) ?? {
+                    kind: citeKind,
+                    id,
+                    label: options.find((o) => o.id === id)?.label ?? '',
+                  },
               );
-              // Quotes, and insights the picker doesn't offer (deleted or no longer accepted), stay.
+              // Other kinds, and items the picker doesn't offer (deleted or no longer accepted), stay.
               const rest = citingLine.cites.filter(
-                (c) => c.kind !== 'insight' || !c.id || !insights.some((i) => i.id === c.id),
+                (c) => c.kind !== citeKind || !c.id || !options.some((o) => o.id === c.id),
               );
-              setLine(citing.section, citingLine.id, { cites: [...chosen, ...rest] });
+              setLine(citing.section.id, citingLine.id, { cites: [...chosen, ...rest] });
               setCiting(null);
             }}
           />
@@ -249,8 +354,8 @@ export function PersonaEditor({
       </Dialog>
 
       <Dialog
-        open={addingQuotes}
-        onClose={() => setAddingQuotes(false)}
+        open={!!addingQuotes}
+        onClose={() => setAddingQuotes(null)}
         size="lg"
         title="Add quotes"
         description="Quotes behind your accepted insights. Each one stays linked to its source."
@@ -258,13 +363,13 @@ export function PersonaEditor({
         {addingQuotes && (
           <QuotePicker
             quotes={[...quotes.values()].filter((q) => !usedQuotes.has(q.id))}
-            onCancel={() => setAddingQuotes(false)}
+            onCancel={() => setAddingQuotes(null)}
             onDone={(ids) => {
-              setSection('quotes', [
-                ...value.sections.quotes,
+              setSection(addingQuotes, [
+                ...linesOf(addingQuotes),
                 ...ids.map((id) => newLine('', [quotes.get(id)!])),
               ]);
-              setAddingQuotes(false);
+              setAddingQuotes(null);
             }}
           />
         )}
@@ -274,12 +379,16 @@ export function PersonaEditor({
 }
 
 function CitePicker({
-  insights,
+  legend,
+  empty,
+  items,
   selected: initial,
   onCancel,
   onDone,
 }: {
-  insights: Insight[];
+  legend: string;
+  empty: string;
+  items: { id: string; label: string }[];
   selected: string[];
   onCancel: () => void;
   onDone: (ids: string[]) => void;
@@ -288,9 +397,9 @@ function CitePicker({
   return (
     <div className="flex flex-col gap-4">
       <LinkPicker
-        legend="Insights"
-        empty="No accepted insights yet. Accept one on the Insights tab first."
-        items={insights.map((i) => ({ id: i.id, label: i.statement }))}
+        legend={legend}
+        empty={empty}
+        items={items}
         selected={selected}
         onChange={setSelected}
       />

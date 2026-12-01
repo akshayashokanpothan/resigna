@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Layers, UserRound } from 'lucide-react';
+import { Layers } from 'lucide-react';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { Badge } from '@/shared/components/Badge';
 import { buttonVariants } from '@/shared/components/Button';
@@ -11,9 +11,10 @@ import { PageHeader } from '@/shared/components/PageHeader';
 import { Skeleton } from '@/shared/components/Skeleton';
 import { ROUTES } from '@/shared/constants/routes';
 import { formatRelativeDate } from '@/shared/utils/format';
-import { ARTIFACT_TYPE_LABELS } from '../domain/persona.domain';
+import { ARTIFACT_TYPE_LABELS } from '../domain/artifact.domain';
 import { useWorkspaceArtifacts } from '../hooks/use-artifacts';
 import type { Artifact } from '../types/artifacts.types';
+import { ArtifactIcon } from './ArtifactIcon';
 
 /** The Artifacts page: every persona (and, later, journey map and report) across projects. */
 export function WorkspaceArtifacts() {
@@ -42,7 +43,7 @@ export function WorkspaceArtifacts() {
         <EmptyState
           illustration="no-research"
           title="No artifacts yet"
-          description="Open a project and go to its Artifacts tab to draft a persona from your accepted insights."
+          description="Open a project and go to its Artifacts tab to draft a persona, journey map, report, summary or opportunity map from your research."
           action={
             <Link href={ROUTES.projects} className={buttonVariants({ variant: 'secondary' })}>
               Go to projects
@@ -69,11 +70,7 @@ export function WorkspaceArtifacts() {
                       href={ROUTES.artifact(projectId, a.id)}
                       className="flex items-center gap-3 rounded-card border border-border bg-surface-raised p-4 transition-colors hover:bg-layer-hover focus-ring"
                     >
-                      <UserRound
-                        size={18}
-                        className="shrink-0 text-fg-secondary"
-                        aria-hidden="true"
-                      />
+                      <ArtifactIcon type={a.type} />
                       <span className="min-w-0 flex-1 truncate type-heading-sm text-fg">
                         {a.title}
                       </span>

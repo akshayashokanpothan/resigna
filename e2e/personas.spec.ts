@@ -145,7 +145,7 @@ test.describe('Personas', () => {
     await expect(edit).toBeHidden();
     await page.goto(`${projectUrl}?tab=artifacts`);
     await page.getByRole('link', { name: /The invoice user/ }).click();
-    await expect(page.getByText('Some lines have lost their footing')).toBeVisible();
+    await expect(page.getByText('Some lines need a look')).toBeVisible();
     await expect(persona.getByRole('region', { name: 'Pain points' })).toContainText(
       'Unsupported: nothing it cites still holds.',
     );
