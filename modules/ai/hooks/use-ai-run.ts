@@ -22,6 +22,40 @@ export interface AIRun {
   status: 'running' | 'done' | 'failed';
   steps: AIRunStep[];
   error?: string;
+  /** When the run started (ms since epoch), for the elapsed time. */
+  startedAt?: number;
+  /** Average length of this kind of run in this browser, when there is history. */
+  estimateMs?: number;
+}
+
+const DURATIONS_KEY = 'resigna-ai-durations';
+const DURATIONS_KEPT = 5;
+
+function readDurations(): Record<string, number[]> {
+  try {
+    const raw = globalThis.localStorage?.getItem(DURATIONS_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, number[]>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Average of the last few finished runs with this title ("Finding evidence"), if any. */
+export function averageDuration(title: string): number | undefined {
+  const list = readDurations()[title];
+  if (!list?.length) return undefined;
+  return Math.round(list.reduce((a, b) => a + b, 0) / list.length);
+}
+
+/** Remembers how long a finished run took, keeping the last few per title. */
+export function recordDuration(title: string, ms: number) {
+  try {
+    const all = readDurations();
+    all[title] = [...(all[title] ?? []), Math.round(ms)].slice(-DURATIONS_KEPT);
+    globalThis.localStorage?.setItem(DURATIONS_KEY, JSON.stringify(all));
+  } catch {
+    // Storage full or blocked: the estimate is a nicety, so carry on without it.
+  }
 }
 
 interface AIRunStore {
@@ -65,7 +99,15 @@ export async function runAIStream<T>(args: {
   body?: unknown;
 }): Promise<T> {
   const store = useAIRunStore.getState();
-  let run: AIRun = { id: crypto.randomUUID(), title: args.title, status: 'running', steps: [] };
+  const estimateMs = averageDuration(args.title);
+  let run: AIRun = {
+    id: crypto.randomUUID(),
+    title: args.title,
+    status: 'running',
+    steps: [],
+    startedAt: Date.now(),
+    ...(estimateMs ? { estimateMs } : {}),
+  };
   const update = (next: AIRun) => {
     run = next;
     useAIRunStore.getState().set(args.key, run);
@@ -132,6 +174,7 @@ export async function runAIStream<T>(args: {
     if (done) break;
   }
   if (result === undefined) return fail('The AI run stopped before it finished. Try again.', null);
+  if (run.startedAt) recordDuration(args.title, Date.now() - run.startedAt);
   update({ ...run, status: 'done' });
   return result;
 }
