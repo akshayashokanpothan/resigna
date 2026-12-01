@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
+import { AITag, SuggestionRow } from '@/modules/ai/components/SuggestionRow';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
 import { Badge } from '@/shared/components/Badge';
@@ -51,6 +52,12 @@ interface InsightListProps {
   participantLabels: Map<string, string>;
   readOnly?: boolean;
 }
+
+const CONFIDENCE_TAG: Record<InsightConfidence, 'accent' | 'warning' | 'neutral'> = {
+  high: 'neutral',
+  medium: 'neutral',
+  low: 'warning',
+};
 
 const CONFIDENCE: Record<
   InsightConfidence,
@@ -228,6 +235,90 @@ function InsightCard({
 }) {
   const isDraft = i.validationStatus === 'suggested';
   const people = new Set(i.supports.map((q) => q.participantId).filter(Boolean));
+  const supportTitle = `Supported by ${i.supports.length} ${i.supports.length === 1 ? 'quote' : 'quotes'}${
+    people.size ? ` from ${people.size} ${people.size === 1 ? 'participant' : 'participants'}` : ''
+  }`;
+  const pushTitle = `${i.contradicts.length} ${i.contradicts.length === 1 ? 'quote pushes' : 'quotes push'} back`;
+  if (isDraft) {
+    // An AI draft is one line until opened; accepting it turns it into the full card.
+    return (
+      <li
+        id={`insight-${i.id}`}
+        aria-label={`Insight: ${i.statement}`}
+        className="rounded-card border border-dashed border-accent-border bg-surface"
+      >
+        <SuggestionRow
+          tag={
+            <>
+              <AITag />
+              {i.confidence && (
+                <AITag tone={CONFIDENCE_TAG[i.confidence]} srText="">
+                  {CONFIDENCE[i.confidence].label}
+                </AITag>
+              )}
+            </>
+          }
+          title={i.statement}
+          titleHint={i.statement}
+          meta={`${i.supports.length} ${i.supports.length === 1 ? 'quote' : 'quotes'}${
+            i.contradicts.length ? ` · ${i.contradicts.length} push back` : ''
+          }`}
+          reason={i.aiRationale}
+          actions={
+            !readOnly && (
+              <>
+                <Button size="sm" leadingIcon={Check} disabled={busy} onClick={onAccept}>
+                  Accept
+                </Button>
+                <IconButton icon={Pencil} size="sm" label="Edit" disabled={busy} onClick={onEdit} />
+                <IconButton
+                  icon={X}
+                  size="sm"
+                  label="Dismiss"
+                  tooltipSide="left"
+                  disabled={busy}
+                  onClick={onDismiss}
+                />
+              </>
+            )
+          }
+        >
+          {i.themes.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {i.themes.map((t) => (
+                <Badge key={t.id} tone="neutral">
+                  Theme: {t.name}
+                </Badge>
+              ))}
+            </div>
+          )}
+          {i.confidence && i.confidenceBasis && (
+            <p className="type-body-sm text-fg-secondary">
+              <span className="text-fg">Why {i.confidence}:</span> {i.confidenceBasis}
+            </p>
+          )}
+          <QuoteSection
+            title={supportTitle}
+            quotes={i.supports}
+            projectId={projectId}
+            participantLabels={participantLabels}
+          />
+          {i.contradicts.length > 0 && (
+            <QuoteSection
+              tone="warning"
+              defaultOpen
+              title={pushTitle}
+              quotes={i.contradicts}
+              projectId={projectId}
+              participantLabels={participantLabels}
+              onDismiss={readOnly ? undefined : onDismissQuote}
+            />
+          )}
+          <InsightTrace insight={i} projectId={projectId} participantLabels={participantLabels} />
+        </SuggestionRow>
+      </li>
+    );
+  }
   return (
     <li
       id={`insight-${i.id}`}

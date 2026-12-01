@@ -73,6 +73,7 @@ test.describe('Opportunities and decisions', () => {
       .getByRole('listitem', { name: /^Opportunity: How might we/ });
     await expect(hmw).toContainText('AI suggestion');
     await expect(hmw).toContainText('How might we make “invoice” less of a struggle for people?');
+    await hmw.getByRole('button', { name: 'Show details' }).click();
     await expect(hmw.getByRole('list', { name: 'From 1 insight' })).toContainText(statement);
     await hmw.getByRole('button', { name: 'Accept' }).click();
     await expect(hmw.getByText('AI suggestion')).toBeHidden();

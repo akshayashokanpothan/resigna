@@ -1,19 +1,10 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
-import {
-  ChevronRight,
-  Layers,
-  Search,
-  SearchX,
-  Sparkles,
-  Split,
-  TriangleAlert,
-  X,
-} from 'lucide-react';
+import { Layers, Search, SearchX, Sparkles, Split, TriangleAlert, X } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
+import { AITag, SUGGESTION_LIST, SuggestionRow } from '@/modules/ai/components/SuggestionRow';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
 import { Button } from '@/shared/components/Button';
@@ -111,11 +102,7 @@ export function PatternCards({ projectId, participantLabels, readOnly }: Pattern
       <AIRunSteps runKey={patternsRunKey(projectId)} className="mx-3 mt-3 max-w-2xl" />
       <AIRunSteps runKey={gapsRunKey(projectId)} className="mx-3 mt-3 max-w-2xl" />
       {list.length > 0 && (
-        <ul
-          role="list"
-          aria-label="Pattern cards"
-          className="m-3 flex flex-col divide-y divide-border overflow-hidden rounded-card border border-dashed border-accent-border bg-surface"
-        >
+        <ul role="list" aria-label="Pattern cards" className={cn('m-3', SUGGESTION_LIST)}>
           {list.map((s) => (
             <PatternCard
               key={s.id}
@@ -151,7 +138,6 @@ function PatternCard({
   onTheme: () => void;
   onDismiss: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const total = s.supports.length + s.contradicts.length;
   const kind = KIND[s.kind];
   const pushBack =
@@ -159,123 +145,95 @@ function PatternCard({
       ? `${plural(s.contradicts.length, 'quote pushes', 'quotes push')} back.`
       : null;
   return (
-    <li aria-label={`${kind.label}: ${s.topic}`} className="flex flex-col">
-      {/* One line: what it is, the topic, where it was found and why, then the actions. */}
-      <div className="flex h-11 min-w-0 items-center gap-2 pr-2 pl-1.5 hover:bg-layer-hover">
-        {total > 0 ? (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-label={`Review evidence (${total})`}
-            title={`Review evidence (${total})`}
-            onClick={() => setOpen((v) => !v)}
-            className="flex size-7 shrink-0 items-center justify-center rounded-control text-fg-secondary hover:bg-layer-hover hover:text-fg focus-ring"
-          >
-            <ChevronRight
-              size={14}
-              aria-hidden="true"
-              className={cn('transition-transform duration-fast', open && 'rotate-90')}
-            />
-          </button>
-        ) : (
-          <span className="size-7 shrink-0" aria-hidden="true" />
-        )}
-        <span
-          className={cn(
-            'shrink-0 rounded-xs px-1.5 py-px type-caption',
-            s.kind === 'pattern'
-              ? 'bg-accent-subtle text-accent-text'
-              : 'bg-warning-subtle text-warning-text',
-          )}
-          title={kind.caption}
-        >
-          {s.kind === 'pattern' ? 'AI' : kind.label}
-          <span className="sr-only"> suggestion. {kind.caption}.</span>
-        </span>
-        <span className="max-w-[16rem] shrink-0 truncate type-label text-fg" title={s.topic}>
-          “{s.topic}”
-        </span>
-        <span
-          className="shrink-0 type-caption text-fg-secondary tabular-nums"
-          data-testid="pattern-counts"
-        >
-          {s.kind === 'gap' && total === 0 ? 'No quotes yet' : patternCountLine(s)}
-        </span>
-        <span
-          className="hidden min-w-0 flex-1 truncate type-caption text-fg-muted md:block"
-          title={s.rationale}
-        >
-          {s.rationale}
-        </span>
-        <span className="min-w-0 flex-1 md:hidden" aria-hidden="true" />
-        {pushBack && (
-          <span
-            className="flex shrink-0 items-center gap-1 type-caption text-warning-text"
-            title={pushBack}
-          >
-            <TriangleAlert size={12} aria-hidden="true" />
-            <span className="sr-only">{pushBack}</span>
-            {s.contradicts.length}
+    <li aria-label={`${kind.label}: ${s.topic}`}>
+      <SuggestionRow
+        tag={
+          s.kind === 'pattern' ? (
+            <AITag title={kind.caption} srText={` suggestion. ${kind.caption}.`} />
+          ) : (
+            <AITag tone="warning" title={kind.caption} srText={`. AI suggestion. ${kind.caption}.`}>
+              {kind.label}
+            </AITag>
+          )
+        }
+        title={<span className="type-label">“{s.topic}”</span>}
+        titleHint={s.topic}
+        meta={
+          <span className="flex items-center gap-2">
+            <span data-testid="pattern-counts">
+              {s.kind === 'gap' && total === 0 ? 'No quotes yet' : patternCountLine(s)}
+            </span>
+            {pushBack && (
+              <span className="flex items-center gap-1 text-warning-text" title={pushBack}>
+                <TriangleAlert size={12} aria-hidden="true" />
+                <span className="sr-only">{pushBack}</span>
+                <span aria-hidden="true">{s.contradicts.length}</span>
+              </span>
+            )}
           </span>
-        )}
-        <span className="flex shrink-0 items-center gap-1">
-          {!readOnly && s.kind === 'pattern' && (
-            <Button size="sm" leadingIcon={Layers} disabled={busy} onClick={onTheme}>
-              Create theme
-            </Button>
-          )}
-          {s.themeId && s.kind !== 'pattern' && (
-            <Button
-              size="sm"
-              variant="secondary"
-              leadingIcon={Split}
-              onClick={() => showTheme(s.themeId!)}
+        }
+        reason={s.rationale}
+        toggleLabel={total > 0 ? `Review evidence (${total})` : 'Show details'}
+        actions={
+          <>
+            {!readOnly && s.kind === 'pattern' && (
+              <Button size="sm" leadingIcon={Layers} disabled={busy} onClick={onTheme}>
+                Create theme
+              </Button>
+            )}
+            {s.themeId && s.kind !== 'pattern' && (
+              <Button
+                size="sm"
+                variant="secondary"
+                leadingIcon={Split}
+                onClick={() => showTheme(s.themeId!)}
+              >
+                Open theme
+              </Button>
+            )}
+            <Link
+              href={ROUTES.research(s.topic)}
+              aria-label="Investigate"
+              title="Investigate in Research"
+              className="flex size-7 items-center justify-center rounded-control text-fg-secondary hover:bg-layer-hover hover:text-fg focus-ring"
             >
-              Open theme
-            </Button>
-          )}
-          <Link
-            href={ROUTES.research(s.topic)}
-            aria-label="Investigate"
-            title="Investigate in Research"
-            className="flex size-7 items-center justify-center rounded-control text-fg-secondary hover:bg-layer-hover hover:text-fg focus-ring"
-          >
-            <Search size={14} aria-hidden="true" />
-          </Link>
-          {!readOnly && (
-            <IconButton
-              icon={X}
-              size="sm"
-              label="Dismiss"
-              tooltipSide="left"
-              disabled={busy}
-              onClick={onDismiss}
-            />
-          )}
-        </span>
-      </div>
-      {open && (
-        <div className="flex flex-col gap-2 pr-3 pb-3 pl-10">
-          <p className="type-caption text-fg-secondary md:hidden">{s.rationale}</p>
-          {s.supports.length > 0 && (
-            <QuoteList
-              label={kind.supports}
-              quotes={s.supports}
-              projectId={projectId}
-              participantLabels={participantLabels}
-            />
-          )}
-          {s.contradicts.length > 0 && (
-            <QuoteList
-              label={kind.contradicts}
-              quotes={s.contradicts}
-              projectId={projectId}
-              participantLabels={participantLabels}
-              warning
-            />
-          )}
-        </div>
-      )}
+              <Search size={14} aria-hidden="true" />
+            </Link>
+            {!readOnly && (
+              <IconButton
+                icon={X}
+                size="sm"
+                label="Dismiss"
+                tooltipSide="left"
+                disabled={busy}
+                onClick={onDismiss}
+              />
+            )}
+          </>
+        }
+      >
+        {total > 0 && (
+          <>
+            {s.supports.length > 0 && (
+              <QuoteList
+                label={kind.supports}
+                quotes={s.supports}
+                projectId={projectId}
+                participantLabels={participantLabels}
+              />
+            )}
+            {s.contradicts.length > 0 && (
+              <QuoteList
+                label={kind.contradicts}
+                quotes={s.contradicts}
+                projectId={projectId}
+                participantLabels={participantLabels}
+                warning
+              />
+            )}
+          </>
+        )}
+      </SuggestionRow>
     </li>
   );
 }

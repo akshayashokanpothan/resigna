@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
+import { AITag, SuggestionRow } from '@/modules/ai/components/SuggestionRow';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
 import { Badge } from '@/shared/components/Badge';
@@ -249,6 +250,56 @@ function OpportunityCard({
   onPriority: (p: OpportunityPriority | null) => void;
 }) {
   const isDraft = o.validationStatus === 'suggested';
+  if (isDraft) {
+    // An AI draft is one line until opened; accepting it turns it into the full card.
+    return (
+      <li
+        id={`opportunity-${o.id}`}
+        aria-label={`Opportunity: ${o.title}`}
+        className="rounded-card border border-dashed border-accent-border bg-surface"
+      >
+        <SuggestionRow
+          tag={
+            <>
+              <AITag />
+              <AITag tone="neutral" srText="">
+                {OPPORTUNITY_KIND_LABELS[o.kind]}
+              </AITag>
+            </>
+          }
+          title={o.title}
+          titleHint={o.title}
+          meta={
+            insights.length === 0
+              ? 'No insights linked'
+              : `From ${insights.length} ${insights.length === 1 ? 'insight' : 'insights'}`
+          }
+          reason={o.aiRationale}
+          actions={
+            !readOnly && (
+              <>
+                <Button size="sm" leadingIcon={Check} disabled={busy} onClick={onAccept}>
+                  Accept
+                </Button>
+                <IconButton icon={Pencil} size="sm" label="Edit" disabled={busy} onClick={onEdit} />
+                <IconButton
+                  icon={X}
+                  size="sm"
+                  label="Dismiss"
+                  tooltipSide="left"
+                  disabled={busy}
+                  onClick={onDismiss}
+                />
+              </>
+            )
+          }
+        >
+          {o.description && <p className="type-body-sm text-fg-secondary">{o.description}</p>}
+          <LinkedInsights projectId={projectId} insights={insights} risks={risks} />
+        </SuggestionRow>
+      </li>
+    );
+  }
   return (
     <li
       id={`opportunity-${o.id}`}
