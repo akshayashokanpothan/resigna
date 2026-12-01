@@ -164,6 +164,14 @@ describe('planBoard', () => {
     expect(again.create.find((c) => c.key === 'observation:o3:')).toBeDefined();
   });
 
+  it('stacks a quote below its observation using the measured height', () => {
+    const tall = new Map([['observation:o1:t1', 400]]);
+    const plan = planBoard(desired, [], new Set(), { x: 0, y: 0 }, tall);
+    const owner = plan.create.find((c) => c.key === 'observation:o1:t1')!;
+    const q = plan.create.find((c) => c.key === 'evidence:q1:t1')!;
+    expect(q.y).toBeGreaterThanOrEqual(owner.y + 400);
+  });
+
   it('turns copies of a Resigna sticky into plain stickies', () => {
     const cur: ExistingCard[] = [
       existing({

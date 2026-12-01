@@ -219,6 +219,7 @@ export function splitCopies(existing: ExistingCard[]): {
 function stack(
   cells: DesiredCard[][],
   top: number,
+  heightOf: (key: string) => number,
 ): { placed: { card: DesiredCard; x: number; y: number }[]; bottom: number } {
   const heights = Array.from({ length: COLUMNS }, () => top);
   const placed: { card: DesiredCard; x: number; y: number }[] = [];
@@ -229,7 +230,7 @@ function stack(
     const x = PAD + column * (STICKY + GAP);
     for (const card of cell) {
       placed.push({ card, x, y });
-      y += STICKY + GAP / 2;
+      y += Math.max(heightOf(card.key), STICKY) + GAP / 2;
     }
     heights[column] = y + GAP / 2;
   }
@@ -242,13 +243,18 @@ function stack(
  * @param placedBefore keyHash() of every key this page has shown before; one missing from the
  *   board now was deleted by someone, so it is not put back.
  * @param origin where the first new section goes when the page has none.
+ * @param heights measured heights of new stickies, keyed by card key; run once
+ *   without, make the stickies, then run again with their heights.
  */
 export function planBoard(
   desired: DesiredCard[],
   existing: ExistingCard[],
   placedBefore: ReadonlySet<string>,
   origin: { x: number; y: number },
+  /** Heights of stickies already made for new cards (long text makes a sticky taller). */
+  heights: ReadonlyMap<string, number> = new Map(),
 ): Plan {
+  const heightOf = (key: string) => heights.get(key) ?? STICKY;
   const { cards, untag } = splitCopies(existing);
   const wanted = new Map(desired.map((d) => [d.key, d]));
 
@@ -316,7 +322,7 @@ export function planBoard(
     if (section) {
       if (cells.length === 0) continue;
       const top = Math.max(HEADER, (sectionBottom.get(sKey) ?? 0) + GAP);
-      const { placed, bottom } = stack(cells, top);
+      const { placed, bottom } = stack(cells, top, heightOf);
       for (const p of placed) create.push({ ...p.card, x: p.x, y: p.y });
       const width = Math.max(
         section.width,
@@ -332,7 +338,7 @@ export function planBoard(
 
     // The section is new, or was deleted by someone (then its cards go too).
     if (seen(sKey)) continue;
-    const { placed, bottom } = stack(cells, HEADER);
+    const { placed, bottom } = stack(cells, HEADER, heightOf);
     const width = PAD * 2 + COLUMNS * STICKY + (COLUMNS - 1) * GAP;
     const height = Math.max(bottom + PAD - GAP / 2, HEADER + STICKY + PAD);
     if (inRow === SECTIONS_PER_ROW) {

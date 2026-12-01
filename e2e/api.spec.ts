@@ -230,6 +230,9 @@ test.describe('API and plugin sign-in', () => {
 
     // Saving the layout: invalid cards are skipped; what the board no longer has is dropped.
     const nodes = `${base}/canvases/${canvasId}/nodes`;
+    // The plugin runs in a browser frame, so its PUT needs CORS to allow it.
+    const preflight = await request.fetch(nodes, { method: 'OPTIONS' });
+    expect(preflight.headers()['access-control-allow-methods']).toContain('PUT');
     const save = async (list: unknown[]) => {
       const res = await request.put(nodes, { headers: auth(writer), data: { nodes: list } });
       expect(res.status()).toBe(200);
