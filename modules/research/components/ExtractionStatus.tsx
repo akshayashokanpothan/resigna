@@ -3,7 +3,7 @@
 import { FileSearch, RotateCw } from 'lucide-react';
 import { Button } from '@/shared/components/Button';
 import { Notification } from '@/shared/components/Notification';
-import { SignalLoader } from '@/shared/components/SignalLoader';
+import { SignalTrace } from '@/shared/components/SignalTrace';
 import type { SourceStatus } from '../types/research.types';
 
 interface ExtractionStatusProps {
@@ -52,7 +52,7 @@ export function ExtractionStatus({
         aria-live="polite"
         className="flex items-center gap-3 type-body-sm text-fg-secondary"
       >
-        <SignalLoader size="inline" decorative />
+        <SignalTrace size="inherit" decorative className="size-5 shrink-0 text-accent-text" />
         {status === 'normalizing' ? 'Finding speakers and sections…' : 'Reading the text…'}
       </div>
     );

@@ -51,4 +51,15 @@ describe('AI wait time', () => {
     render(<AIRunSteps runKey="source:1" />);
     expect(screen.getByText(/longer than usual \(20 s\)/)).toBeInTheDocument();
   });
+
+  it('loops the loading logo while a run works and shows the still mark after', () => {
+    const run = { id: 'r1', title: 'Finding evidence', steps: [] };
+    useAIRunStore.getState().set('source:1', { ...run, status: 'running' });
+    const { container, rerender } = render(<AIRunSteps runKey="source:1" />);
+    expect(container.querySelector('header [data-loader="signal-trace"]')).not.toBeNull();
+    useAIRunStore.getState().set('source:1', { ...run, status: 'done' });
+    rerender(<AIRunSteps runKey="source:1" />);
+    expect(container.querySelector('header [data-loader="signal-trace"]')).toBeNull();
+    expect(container.querySelector('header [data-animated="false"]')).not.toBeNull();
+  });
 });

@@ -51,8 +51,12 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
       )}
     >
       <header className="flex h-10 items-center gap-2 pr-1.5 pl-3">
-        {/* Fragments → signal while the run works; the resolved mark once it stops. */}
-        <SignalLoader size="inline" decorative animated={running} />
+        {/* The loading logo (signal trace) loops while the run works; the still mark once it stops. */}
+        {running ? (
+          <SignalTrace size="inherit" decorative className="size-5 shrink-0 text-accent-text" />
+        ) : (
+          <SignalLoader size="inline" decorative animated={false} />
+        )}
         <h3 className="shrink-0 type-label text-fg">
           {run.title}
           <span className="sr-only">
