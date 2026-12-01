@@ -21,6 +21,7 @@ const PLACED = 'resigna.placed';
 const FILE_ID = 'resigna.file';
 const SAVED = 'resigna.saved';
 const QUOTE_FILL: SolidPaint = { type: 'SOLID', color: { r: 0.82, g: 0.9, b: 1 } };
+const OBSERVATION_FILL: SolidPaint = { type: 'SOLID', color: { r: 1, g: 0.89, b: 0.55 } };
 
 figma.showUI(__html__, { width: 340, height: 420, themeColors: true });
 
@@ -136,12 +137,25 @@ async function place(message: Extract<ToMain, { type: 'place' }>) {
     const current = tagged();
     const byId = new Map(current.map((c) => [c.node.id, c.node]));
     const center = figma.viewport.center;
-    const plan = planBoard(
-      desired,
-      current.map((c) => c.card),
-      placed,
-      { x: Math.round(center.x - 800), y: Math.round(center.y - 400) },
-    );
+    const origin = { x: Math.round(center.x - 800), y: Math.round(center.y - 400) };
+    const existing = current.map((c) => c.card);
+    const base = message.serverUrl.replace(/\/$/, '');
+
+    // Make the new stickies first: long text makes a sticky taller, so measure, then lay out.
+    const draft = planBoard(desired, existing, placed, origin);
+    const stickies = new Map<string, StickyNode>();
+    const heights = new Map<string, number>();
+    for (const c of draft.create) {
+      if (c.kind === 'theme') continue;
+      const sticky = figma.createSticky();
+      sticky.fills = [c.kind === 'evidence' ? QUOTE_FILL : OBSERVATION_FILL];
+      sticky.authorVisible = false;
+      await setStickyText(sticky, c.text, c.kind, c.linkPath ? base + c.linkPath : null);
+      writeTag(sticky, c);
+      stickies.set(c.key, sticky);
+      heights.set(c.key, sticky.height);
+    }
+    const plan = planBoard(desired, existing, placed, origin, heights);
 
     for (const id of plan.untag) byId.get(id)?.setPluginData(TAG, '');
 
@@ -162,7 +176,6 @@ async function place(message: Extract<ToMain, { type: 'place' }>) {
       node.remove();
     }
 
-    const base = message.serverUrl.replace(/\/$/, '');
     const wantedByKey = new Map(desired.map((d) => [d.key, d]));
     for (const u of plan.update) {
       const node = byId.get(u.nodeId);
@@ -202,16 +215,16 @@ async function place(message: Extract<ToMain, { type: 'place' }>) {
       const section = sections.get(
         cardKey({ kind: 'theme', itemId: c.themeId ?? 'none', themeId: c.themeId }),
       );
-      const sticky = figma.createSticky();
-      if (c.kind === 'evidence') sticky.fills = [QUOTE_FILL];
-      sticky.authorVisible = false;
-      await setStickyText(sticky, c.text, c.kind, c.linkPath ? base + c.linkPath : null);
+      const sticky = stickies.get(c.key);
+      if (!sticky) continue;
+      stickies.delete(c.key);
       if (section) section.appendChild(sticky);
       sticky.x = c.x;
       sticky.y = c.y;
-      writeTag(sticky, c);
       if (!section) made.push(sticky);
     }
+
+    for (const sticky of stickies.values()) sticky.remove(); // not placed after all
 
     // Remember everything on the board now, so a card someone deletes stays deleted.
     const after = tagged();
