@@ -6,6 +6,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('tab=preferences'),
 }));
 vi.mock('@/modules/ai', () => ({ AISettingsPanel: () => null }));
+vi.mock('@/modules/integrations', () => ({ IntegrationsSettings: () => null }));
 vi.mock('./AppearanceSettings', () => ({ AppearanceSettings: () => null }));
 vi.mock('./ProfileSettings', () => ({ ProfileSettings: () => null }));
 

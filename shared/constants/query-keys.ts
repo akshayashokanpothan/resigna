@@ -66,4 +66,8 @@ export const queryKeys = {
     piiFlags: (projectId: string, sourceId: string) =>
       ['research', projectId, 'pii', sourceId] as const,
   },
+  integrations: {
+    tokens: () => ['integrations', 'tokens'] as const,
+    device: (userCode: string) => ['integrations', 'device', userCode] as const,
+  },
 } as const;

@@ -26,6 +26,7 @@ function loadLocalSupabaseEnv(): void {
   process.env.NEXT_PUBLIC_SUPABASE_URL = values.API_URL;
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = values.PUBLISHABLE_KEY;
   process.env.SUPABASE_SECRET_KEY = values.SECRET_KEY;
+  process.env.RESIGNA_API_JWT_KEY ??= values.JWT_SECRET;
 }
 
 loadLocalSupabaseEnv();
@@ -60,6 +61,8 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '',
       NEXT_PUBLIC_APP_URL: baseURL,
+      // Signs the short-lived JWTs /api/v1 calls Supabase with (local stack's JWT secret).
+      RESIGNA_API_JWT_KEY: process.env.RESIGNA_API_JWT_KEY ?? '',
       // On-device transcription uses a small speech model from public/models in tests
       // (npm run test:e2e copies the runtime; scripts/fetch-test-speech-model.mjs gets the model).
       NEXT_PUBLIC_SPEECH_MODEL: process.env.NEXT_PUBLIC_SPEECH_MODEL ?? 'Xenova/whisper-tiny',

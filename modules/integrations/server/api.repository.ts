@@ -1,0 +1,404 @@
+import 'server-only';
+import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
+import { ApiFailure } from './http.server';
+
+/**
+ * Reads and writes for /api/v1. The client acts as the caller (a short-lived
+ * JWT), so RLS scopes every query exactly as in the app. Responses use stable,
+ * camelCase field names: this is a public contract (v1), so add fields, never
+ * rename or remove them.
+ */
+
+type Row = Record<string, unknown>;
+
+export interface Page {
+  limit: number;
+  offset: number;
+}
+
+function check(error: PostgrestError | null): void {
+  if (!error) return;
+  // Raised by the API functions when a row isn't there (or RLS hides it).
+  if (error.code === 'P0002') throw new ApiFailure('not_found', error.message);
+  // Check constraints and bad input: the caller can fix these.
+  if (error.code === '23514' || error.code === '22P02' || error.code === '23503') {
+    throw new ApiFailure('invalid_request', error.message);
+  }
+  if (error.code === '42501') throw new ApiFailure('forbidden', 'Not allowed.');
+  throw new Error(error.message);
+}
+
+const str = (v: unknown) => (v as string | null | undefined) ?? null;
+const rows = (v: unknown) => ((v as Row[] | null) ?? []).filter(Boolean);
+
+export class ApiRepository {
+  constructor(private readonly supabase: SupabaseClient) {}
+
+  async workspaces() {
+    const { data, error } = await this.supabase
+      .from('workspaces')
+      .select('id, name, slug')
+      .order('created_at');
+    check(error);
+    return rows(data).map((w) => ({
+      id: w.id as string,
+      name: w.name as string,
+      slug: str(w.slug),
+    }));
+  }
+
+  async listProjects(page: Page) {
+    const { data, error } = await this.supabase
+      .from('projects')
+      .select('id, workspace_id, name, description, status, created_at, updated_at')
+      .order('updated_at', { ascending: false })
+      .range(page.offset, page.offset + page.limit - 1);
+    check(error);
+    return rows(data).map(mapProject);
+  }
+
+  /** The project, or a not_found failure when it doesn't exist or isn't the caller's. */
+  async requireProject(projectId: string) {
+    const { data, error } = await this.supabase
+      .from('projects')
+      .select('id, workspace_id, name, description, status, created_at, updated_at')
+      .eq('id', projectId)
+      .maybeSingle();
+    check(error);
+    if (!data) throw new ApiFailure('not_found', 'Project not found.');
+    return mapProject(data as Row);
+  }
+
+  async listStudies(projectId: string) {
+    const { data, error } = await this.supabase
+      .from('studies')
+      .select('id, title, goal, status, methods, starts_on, ends_on, created_at, updated_at')
+      .eq('project_id', projectId)
+      .order('created_at');
+    check(error);
+    return rows(data).map((s) => ({
+      id: s.id as string,
+      title: s.title as string,
+      goal: str(s.goal),
+      status: s.status as string,
+      methods: (s.methods as string[]) ?? [],
+      startsOn: str(s.starts_on),
+      endsOn: str(s.ends_on),
+      createdAt: s.created_at as string,
+      updatedAt: s.updated_at as string,
+    }));
+  }
+
+  async listThemes(projectId: string, studyId: string | null) {
+    let query = this.supabase
+      .from('themes')
+      .select(
+        'id, study_id, name, description, origin, validation_status, created_at, updated_at, theme_observations(observation_id, position, validation_status)',
+      )
+      .eq('project_id', projectId)
+      .neq('validation_status', 'rejected')
+      .order('created_at');
+    if (studyId) query = query.eq('study_id', studyId);
+    const { data, error } = await query;
+    check(error);
+    return rows(data).map((t) => ({
+      id: t.id as string,
+      studyId: str(t.study_id),
+      name: t.name as string,
+      description: str(t.description),
+      origin: t.origin as string,
+      status: t.validation_status as string,
+      observations: rows(t.theme_observations)
+        .filter((l) => l.validation_status !== 'rejected')
+        .sort((a, b) => (a.position as number) - (b.position as number))
+        .map((l) => ({
+          observationId: l.observation_id as string,
+          status: l.validation_status as string,
+        })),
+      createdAt: t.created_at as string,
+      updatedAt: t.updated_at as string,
+    }));
+  }
+
+  async listObservations(
+    projectId: string,
+    filter: { studyId: string | null; themeId: string | null },
+    page: Page,
+  ) {
+    const themeJoin = filter.themeId ? 'theme_observations!inner' : 'theme_observations';
+    let query = this.supabase
+      .from('observations')
+      .select(
+        `id, study_id, kind, content, origin, validation_status, created_at, updated_at, ${themeJoin}(theme_id, validation_status), evidence_links(evidence_id, stance, validation_status)`,
+      )
+      .eq('project_id', projectId)
+      .neq('validation_status', 'rejected')
+      .order('created_at')
+      .order('id')
+      .range(page.offset, page.offset + page.limit - 1);
+    if (filter.studyId) query = query.eq('study_id', filter.studyId);
+    if (filter.themeId) query = query.eq('theme_observations.theme_id', filter.themeId);
+    const { data, error } = await query;
+    check(error);
+    return rows(data).map((o) => ({
+      id: o.id as string,
+      studyId: str(o.study_id),
+      kind: str(o.kind),
+      content: o.content as string,
+      origin: o.origin as string,
+      status: o.validation_status as string,
+      themeIds: rows(o.theme_observations)
+        .filter((l) => l.validation_status !== 'rejected')
+        .map((l) => l.theme_id as string),
+      quotes: rows(o.evidence_links)
+        .filter((l) => l.validation_status !== 'rejected')
+        .map((l) => ({ quoteId: l.evidence_id as string, stance: l.stance as string })),
+      createdAt: o.created_at as string,
+      updatedAt: o.updated_at as string,
+    }));
+  }
+
+  /** Consent-safe quotes (api_quotes in migration 0023). */
+  async listQuotes(projectId: string, studyId: string | null, page: Page) {
+    const { data, error } = await this.supabase.rpc('api_quotes', {
+      p_project_id: projectId,
+      p_study_id: studyId,
+      p_limit: page.limit,
+      p_offset: page.offset,
+    });
+    check(error);
+    return rows(data).map((q) => ({
+      id: q.id as string,
+      content: q.content as string,
+      type: q.evidence_type as string,
+      participant: str(q.participant),
+      sourceId: q.source_id as string,
+      sourceTitle: q.source_title as string,
+      studyId: q.study_id as string,
+      startMs: (q.start_ms as number | null) ?? null,
+      status: q.validation_status as string,
+      createdAt: q.created_at as string,
+    }));
+  }
+
+  async listInsights(projectId: string, studyId: string | null) {
+    let query = this.supabase
+      .from('insights')
+      .select(
+        'id, study_id, statement, description, confidence, confidence_basis, origin, validation_status, created_at, updated_at, insight_themes(theme_id)',
+      )
+      .eq('project_id', projectId)
+      .neq('validation_status', 'rejected')
+      .order('created_at');
+    if (studyId) query = query.eq('study_id', studyId);
+    const { data, error } = await query;
+    check(error);
+    return rows(data).map((i) => ({
+      id: i.id as string,
+      studyId: str(i.study_id),
+      statement: i.statement as string,
+      description: str(i.description),
+      confidence: str(i.confidence),
+      confidenceBasis: str(i.confidence_basis),
+      origin: i.origin as string,
+      status: i.validation_status as string,
+      themeIds: rows(i.insight_themes).map((l) => l.theme_id as string),
+      createdAt: i.created_at as string,
+      updatedAt: i.updated_at as string,
+    }));
+  }
+
+  async listArtifacts(projectId: string) {
+    const { data, error } = await this.supabase
+      .from('artifacts')
+      .select('id, study_id, artifact_type, title, status, created_at, updated_at')
+      .eq('project_id', projectId)
+      .neq('status', 'archived')
+      .order('updated_at', { ascending: false });
+    check(error);
+    return rows(data).map(mapArtifact);
+  }
+
+  /** An artifact with its current version and what each claim cites (ids only). */
+  async getArtifact(projectId: string, artifactId: string) {
+    const { data, error } = await this.supabase
+      .from('artifacts')
+      .select(
+        'id, study_id, artifact_type, title, status, current_version_id, created_at, updated_at',
+      )
+      .eq('project_id', projectId)
+      .eq('id', artifactId)
+      .maybeSingle();
+    check(error);
+    if (!data) throw new ApiFailure('not_found', 'Artifact not found.');
+    const artifact = data as Row;
+    let version: Row | null = null;
+    let citations: Row[] = [];
+    if (artifact.current_version_id) {
+      const [v, c] = await Promise.all([
+        this.supabase
+          .from('artifact_versions')
+          .select('version, content, created_at')
+          .eq('id', artifact.current_version_id as string)
+          .maybeSingle(),
+        this.supabase
+          .from('artifact_citations')
+          .select('claim_path, insight_id, theme_id, observation_id, evidence_id, opportunity_id')
+          .eq('version_id', artifact.current_version_id as string)
+          .order('claim_path'),
+      ]);
+      check(v.error);
+      check(c.error);
+      version = (v.data as Row | null) ?? null;
+      citations = rows(c.data);
+    }
+    const content = version ? { ...(version.content as Row) } : null;
+    if (content) delete content.restoredFrom;
+    return {
+      ...mapArtifact(artifact),
+      version: version ? (version.version as number) : null,
+      versionCreatedAt: version ? (version.created_at as string) : null,
+      content,
+      citations: citations.map((c) => ({
+        claimPath: c.claim_path as string,
+        insightId: str(c.insight_id),
+        themeId: str(c.theme_id),
+        observationId: str(c.observation_id),
+        quoteId: str(c.evidence_id),
+        opportunityId: str(c.opportunity_id),
+      })),
+    };
+  }
+
+  /** Changes after `since` in sequence order (the change feed, 0023). */
+  async changes(projectId: string, since: number, limit: number) {
+    const { data, error } = await this.supabase
+      .from('change_feed')
+      .select('seq, entity, entity_id, related_id, op, changed_at')
+      .eq('project_id', projectId)
+      .gt('seq', since)
+      .order('seq')
+      .limit(limit + 1);
+    check(error);
+    const all = rows(data);
+    const page = all.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      changes: page.map((c) => ({
+        seq: Number(c.seq),
+        entity: c.entity as string,
+        id: c.entity_id as string,
+        relatedId: str(c.related_id),
+        op: c.op as string,
+        changedAt: c.changed_at as string,
+      })),
+      cursor: last ? Number(last.seq) : since,
+      hasMore: all.length > limit,
+    };
+  }
+
+  /** The latest sequence number for a project, so a client can start from "now". */
+  async latestChange(projectId: string): Promise<number> {
+    const { data, error } = await this.supabase
+      .from('change_feed')
+      .select('seq')
+      .eq('project_id', projectId)
+      .order('seq', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    check(error);
+    return data ? Number((data as Row).seq) : 0;
+  }
+
+  async renameTheme(projectId: string, themeId: string, name: string) {
+    const { data, error } = await this.supabase
+      .from('themes')
+      .update({ name })
+      .eq('project_id', projectId)
+      .eq('id', themeId)
+      .neq('validation_status', 'rejected')
+      .select('id, name, updated_at')
+      .maybeSingle();
+    check(error);
+    if (!data) throw new ApiFailure('not_found', 'Theme not found.');
+    const t = data as Row;
+    return { id: t.id as string, name: t.name as string, updatedAt: t.updated_at as string };
+  }
+
+  /** A new theme from an outside tool starts as a draft to review in Resigna. */
+  async createDraftTheme(projectId: string, userId: string, name: string, studyId: string | null) {
+    const { data, error } = await this.supabase
+      .from('themes')
+      .insert({
+        project_id: projectId,
+        study_id: studyId,
+        name,
+        origin: 'import',
+        validation_status: 'draft',
+        created_by: userId,
+      })
+      .select('id')
+      .single();
+    check(error);
+    return { id: (data as Row).id as string, status: 'draft' };
+  }
+
+  async createDraftObservation(
+    projectId: string,
+    input: { content: string; studyId: string | null; themeId: string | null },
+  ) {
+    const { data, error } = await this.supabase.rpc('api_create_draft_observation', {
+      p_project_id: projectId,
+      p_content: input.content,
+      p_study_id: input.studyId,
+      p_theme_id: input.themeId,
+    });
+    check(error);
+    return { id: data as string, status: 'draft' };
+  }
+
+  async moveObservation(
+    projectId: string,
+    observationId: string,
+    input: { toThemeId: string; fromThemeId: string | null; keepExisting: boolean },
+  ) {
+    const { data, error } = await this.supabase.rpc('api_move_observation', {
+      p_project_id: projectId,
+      p_observation_id: observationId,
+      p_to_theme_id: input.toThemeId,
+      p_from_theme_id: input.fromThemeId,
+      p_keep_existing: input.keepExisting,
+    });
+    check(error);
+    return { changed: data === true };
+  }
+
+  async revokeToken(tokenId: string) {
+    const { error } = await this.supabase.rpc('api_revoke_token', { p_id: tokenId });
+    check(error);
+  }
+}
+
+function mapProject(p: Row) {
+  return {
+    id: p.id as string,
+    workspaceId: p.workspace_id as string,
+    name: p.name as string,
+    description: str(p.description),
+    status: p.status as string,
+    createdAt: p.created_at as string,
+    updatedAt: p.updated_at as string,
+  };
+}
+
+function mapArtifact(a: Row) {
+  return {
+    id: a.id as string,
+    studyId: str(a.study_id),
+    type: a.artifact_type as string,
+    title: a.title as string,
+    status: a.status as string,
+    createdAt: a.created_at as string,
+    updatedAt: a.updated_at as string,
+  };
+}
