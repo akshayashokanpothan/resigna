@@ -133,3 +133,48 @@ export function useArtifactActions(projectId: string, userId: string | undefined
     }),
   };
 }
+
+/** The artifact's read-only links (6d). */
+export function useArtifactShares(projectId: string, artifactId: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.artifactShares(projectId, artifactId),
+    queryFn: () => artifactsService().listShares(artifactId),
+    enabled: enabled && !!artifactId,
+  });
+}
+
+export function useArtifactShareActions(
+  projectId: string,
+  artifactId: string,
+  userId: string | undefined,
+) {
+  const queryClient = useQueryClient();
+  const settle = () =>
+    void queryClient.invalidateQueries({ queryKey: keys.artifactShares(projectId, artifactId) });
+  return {
+    create: useMutation({
+      mutationFn: (expiresInDays: number | null) => {
+        if (!userId)
+          throw new Error('Your session is still loading. Please try again in a moment.');
+        const expiresAt = expiresInDays
+          ? new Date(Date.now() + expiresInDays * 86_400_000).toISOString()
+          : null;
+        return artifactsService().createShare(projectId, artifactId, userId, expiresAt);
+      },
+      onSuccess: () => {
+        settle();
+        toast.success('Link created');
+      },
+      onError: (error: Error) => toast.error('Could not create the link. Please try again.', error),
+    }),
+    revoke: useMutation({
+      mutationFn: (shareId: string) => artifactsService().revokeShare(shareId),
+      onSuccess: () => {
+        settle();
+        toast.success('Link turned off');
+      },
+      onError: (error: Error) =>
+        toast.error('Could not turn the link off. Please try again.', error),
+    }),
+  };
+}

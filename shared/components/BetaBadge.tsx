@@ -26,7 +26,7 @@ export function BetaStrip() {
     <div
       role="note"
       aria-label="Resigna Beta: preview build, not production"
-      className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-[3px] bg-warning"
+      className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-[3px] bg-warning print:hidden"
     />
   );
 }

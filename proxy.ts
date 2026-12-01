@@ -5,6 +5,8 @@ import { env } from '@/config/env';
 import { resolveHostRoute } from '@/shared/utils/host-routing';
 
 const PUBLIC_ROUTES = ['/login', '/signup'];
+/** Read-only share links (/s/<token>) open without signing in; the token is the key. */
+const PUBLIC_PREFIXES = ['/s/'];
 
 /**
  * Optional pinned copy of the project's public JWT signing keys (the JSON served at
@@ -85,7 +87,9 @@ export async function proxy(request: NextRequest) {
   );
   const user = data?.claims?.sub ? data.claims : null;
 
-  const isPublicRoute = PUBLIC_ROUTES.some((route) => pathname === route);
+  const isPublicRoute =
+    PUBLIC_ROUTES.some((route) => pathname === route) ||
+    PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
   const isAuthOnlyRoute = AUTH_ONLY_ROUTES.some((route) => pathname === route);
 
   // Redirect unauthenticated users to login
