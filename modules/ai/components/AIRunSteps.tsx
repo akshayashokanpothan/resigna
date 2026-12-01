@@ -82,6 +82,9 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
             <span className="text-fg-muted">Starting…</span>
           )}
         </p>
+        {running && run.startedAt && (
+          <WaitTime key={run.id} startedAt={run.startedAt} estimateMs={run.estimateMs} />
+        )}
         <StepDots steps={run.steps} running={running} />
         {run.steps.length > 0 && (
           <button
@@ -191,6 +194,45 @@ function AutoClose({ paused, onClose }: { paused: boolean; onClose: () => void }
   return (
     <span className="shrink-0 type-caption text-fg-muted tabular-nums" aria-hidden="true">
       {paused ? 'Reading' : `Closes in ${left}s`}
+    </span>
+  );
+}
+
+/** "1:05" style for long waits, "25 s" for short ones. */
+export function formatWait(ms: number): string {
+  const total = Math.max(0, Math.round(ms / 1000));
+  if (total < 60) return `${total} s`;
+  const m = Math.floor(total / 60);
+  const sec = total % 60;
+  return sec ? `${m} min ${sec} s` : `${m} min`;
+}
+
+/**
+ * Time so far, and how long this kind of run usually takes in this browser
+ * (average of the last few). Says so when a run is well past the usual time.
+ */
+function WaitTime({ startedAt, estimateMs }: { startedAt: number; estimateMs?: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const elapsed = now - startedAt;
+  const slow =
+    estimateMs !== undefined && elapsed > estimateMs * 1.5 && elapsed - estimateMs > 5000;
+  const usual = estimateMs !== undefined ? `usually about ${formatWait(estimateMs)}` : null;
+  return (
+    <span
+      className="shrink-0 type-caption text-fg-muted tabular-nums"
+      title={usual ? `This usually takes about ${formatWait(estimateMs!)} here` : undefined}
+    >
+      {formatWait(elapsed)}
+      {usual && (
+        <span className={cn('max-sm:hidden', slow && 'text-warning-text')}>
+          {' · '}
+          {slow ? `longer than usual (${formatWait(estimateMs!)})` : usual}
+        </span>
+      )}
     </span>
   );
 }
