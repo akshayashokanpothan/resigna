@@ -2,6 +2,8 @@
 // thread) and ui.html (the panel, with its script inlined, as Figma needs).
 //   node integrations/figjam/build.mjs           build once
 //   node integrations/figjam/build.mjs --watch   rebuild on change
+//   node integrations/figjam/build.mjs --release the build published to Figma Community:
+//                                                offers only the Resigna (GA) server
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +13,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, 'dist');
 mkdirSync(out, { recursive: true });
 
+const release = process.argv.includes('--release');
+
 const common = {
+  define: { __RELEASE__: release ? 'true' : 'false' },
   bundle: true,
   format: 'iife',
   platform: 'browser',
@@ -53,5 +58,7 @@ if (process.argv.includes('--watch')) {
   console.log('Watching the FigJam plugin…');
 } else {
   await Promise.all([build(code), build(ui)]);
-  console.log('Built the FigJam plugin into integrations/figjam/dist');
+  console.log(
+    `Built the FigJam plugin${release ? ' (release: Resigna only)' : ''} into integrations/figjam/dist`,
+  );
 }

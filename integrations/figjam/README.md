@@ -40,10 +40,22 @@ the panel: sign-in, project picker and refresh, talking to `/api/v1` (`docs/api/
 The server needs `RESIGNA_API_JWT_KEY` set (`modules/integrations/README.md`), or sign-in answers
 "isn't ready for plugins yet".
 
-## Publish (once, by the account owner)
+## Builds
 
-1. figma.com → **Plugins → Manage plugins → Create new plugin** (FigJam). Figma gives an id.
-2. Put that id in `manifest.json` (`"id"`), build, and import the manifest again.
-3. **Publish** from the desktop app (Plugins → Development → Resigna → Publish). Figma reviews
-   public plugins; publishing privately to an organization needs a paid Figma plan.
-4. `networkAccess.allowedDomains` lists the GA and BA app hosts. Change it if the hosts change.
+- `npm run figjam:build`: the development build. The panel offers Resigna, Resigna Beta and
+  Local; Beta and localhost are reachable only through `devAllowedDomains`, which Figma honours
+  for plugins run from **Plugins → Development**.
+- `npm run figjam:release`: the build published to Figma Community. Only Resigna (GA) is offered
+  and the other hosts are not in the bundle. The manifest's `allowedDomains` lists only the GA app.
+
+## Publish (by the Figma account owner)
+
+Full guide: `docs/integrations/figma-publishing.md`. In short:
+
+1. Figma desktop app → **Plugins → Development → New plugin…** (FigJam) to get an id, or
+   publish the imported plugin and let Figma assign one. Put the id in `manifest.json`.
+2. `npm run figjam:release`, then **Plugins → Manage plugins → Publish** from the desktop app.
+   Figma needs two-factor authentication on the account.
+3. Listing: icon 128 × 128, cover 1920 × 1080, support contact, and links to
+   https://resigna.akshayashokanpothan.com/figjam (help) and /privacy (privacy policy).
+4. After publishing, run `npm run figjam:build` again before testing on Beta.

@@ -4,6 +4,7 @@
  */
 import { ApiError, createApi, type Api, type Project, type Study } from './api';
 import {
+  HELP_URL,
   SERVERS,
   type PageLink,
   type Saved,
@@ -59,7 +60,9 @@ function server(): Server {
   return SERVERS.find((s) => s.id === state.saved.serverId) ?? SERVERS[0]!;
 }
 
-function selectServer(id: Server['id']) {
+function selectServer(requested: Server['id']) {
+  // A board linked from a development build may name a server this build doesn't offer.
+  const id = SERVERS.some((s) => s.id === requested) ? requested : SERVERS[0]!.id;
   state.saved = { ...state.saved, serverId: id };
   api = createApi(server().url, () => state.saved.token);
 }
@@ -349,11 +352,16 @@ function render() {
       body = `
         <h1>Bring your research into FigJam</h1>
         <p class="muted">Place a project’s themes as sections and its observations and quotes as stickies. The board stays up to date while this plugin is open.</p>
-        <label>Server
+        ${
+          SERVERS.length > 1
+            ? `<label>Server
           <select id="server" ${busy}>
             ${SERVERS.map((s) => `<option value="${s.id}" ${s.id === state.saved.serverId ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}
           </select>
-        </label>
+        </label>`
+            : ''
+        }
+        <p class="muted small">You need a free Resigna account. <button id="help" class="link">How this works</button></p>
         <button id="sign-in" class="primary" ${busy}>Sign in with ${esc(server().label)}</button>`;
       break;
     case 'code':
@@ -414,6 +422,7 @@ function bind() {
     render();
   });
   on('sign-in', 'click', () => void signIn());
+  on('help', 'click', () => post({ type: 'open', url: HELP_URL }));
   on('cancel', 'click', () => {
     signInRun++;
     state.view = 'signed-out';

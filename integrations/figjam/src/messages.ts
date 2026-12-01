@@ -7,11 +7,31 @@ export interface Server {
   url: string;
 }
 
-export const SERVERS: Server[] = [
-  { id: 'ga', label: 'Resigna', url: 'https://app.resigna.akshayashokanpothan.com' },
-  { id: 'ba', label: 'Resigna Beta', url: 'https://appbeta.resigna.akshayashokanpothan.com' },
-  { id: 'local', label: 'Local (development)', url: 'http://localhost:3000' },
-];
+/** The plugin's help page on the Resigna site (setup, data use, privacy). */
+export const HELP_URL = 'https://resigna.akshayashokanpothan.com/figjam';
+
+/** Set to true by `build.mjs --release` (the build published to Figma Community). */
+declare const __RELEASE__: boolean | undefined;
+
+const GA: Server = {
+  id: 'ga',
+  label: 'Resigna',
+  url: 'https://app.resigna.akshayashokanpothan.com',
+};
+
+/**
+ * The servers people can pick. The published plugin talks only to Resigna (GA); development
+ * builds also offer Resigna Beta and a local `npm run dev` (Akshay's choice, 1 Dec 2026).
+ * Written as one expression so the release build drops the other hosts entirely.
+ */
+export const SERVERS: Server[] =
+  typeof __RELEASE__ !== 'undefined' && __RELEASE__
+    ? [GA]
+    : [
+        GA,
+        { id: 'ba', label: 'Resigna Beta', url: 'https://appbeta.resigna.akshayashokanpothan.com' },
+        { id: 'local', label: 'Local (development)', url: 'http://localhost:3000' },
+      ];
 
 /** What this page of the FigJam file is linked to (stored on the page). */
 export interface PageLink {

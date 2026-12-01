@@ -13,6 +13,12 @@ import { ROUTES } from '@/shared/constants/routes';
 
 export const LANDING_PATH = ROUTES.landing;
 
+/**
+ * Public pages that belong to the landing site and open without signing in: the privacy
+ * policy and the FigJam plugin help page (Figma's plugin review asks for both).
+ */
+export const PUBLIC_PAGES: readonly string[] = [ROUTES.privacy, ROUTES.figjamHelp];
+
 export type HostRoute =
   /** Serve the app as usual (auth checks apply). */
   | { kind: 'app' }
@@ -43,13 +49,18 @@ export function resolveHostRoute({
 }: ResolveHostRouteInput): HostRoute {
   const requestHost = host?.toLowerCase() ?? '';
 
+  const isPublicPage = PUBLIC_PAGES.includes(pathname);
+
   // No split configured, or both URLs point at the same host.
   if (!landingUrl || hostOf(landingUrl) === hostOf(appUrl)) {
-    return pathname === LANDING_PATH ? { kind: 'landing', rewriteTo: null } : { kind: 'app' };
+    return pathname === LANDING_PATH || isPublicPage
+      ? { kind: 'landing', rewriteTo: null }
+      : { kind: 'app' };
   }
 
   if (requestHost === hostOf(landingUrl)) {
     if (pathname === '/') return { kind: 'landing', rewriteTo: LANDING_PATH };
+    if (isPublicPage) return { kind: 'landing', rewriteTo: null };
     if (pathname === LANDING_PATH) return { kind: 'redirect', to: new URL('/', landingUrl).href };
     // Anything else on the landing host belongs to the app (old links, /login, /projects/...).
     return { kind: 'redirect', to: new URL(pathname + search, appUrl).href };
@@ -60,6 +71,11 @@ export function resolveHostRoute({
   if (pathname === LANDING_PATH && requestHost === hostOf(appUrl)) {
     return { kind: 'redirect', to: new URL('/', landingUrl).href };
   }
+  if (isPublicPage && requestHost === hostOf(appUrl)) {
+    return { kind: 'redirect', to: new URL(pathname, landingUrl).href };
+  }
 
-  return pathname === LANDING_PATH ? { kind: 'landing', rewriteTo: null } : { kind: 'app' };
+  return pathname === LANDING_PATH || isPublicPage
+    ? { kind: 'landing', rewriteTo: null }
+    : { kind: 'app' };
 }
