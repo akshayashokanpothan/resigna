@@ -1,22 +1,41 @@
 import 'server-only';
 import type { AIProvider, ModelTier, WorkspaceAISettings } from '../types';
+import { isOpenRouterOn } from '../test-engine';
 import { AnthropicProvider } from './anthropic.provider';
+import { OpenRouterProvider } from './openrouter.provider';
 import { RulesProvider } from './rules/rules.provider';
 
 /**
- * The engine for a run. Paid workspaces get Claude when the server has
- * ANTHROPIC_API_KEY; everyone else (and paid workspaces on a server without a
- * key) gets Resigna Basic, the free rule-based engine that calls no model.
+ * The engine for a run. With AI_PROVIDER=openrouter and OPENROUTER_API_KEY set
+ * (never on production), every workspace gets free OpenRouter models, for
+ * testing with synthetic data. Otherwise paid workspaces get Claude when the
+ * server has ANTHROPIC_API_KEY; everyone else (and paid workspaces on a server
+ * without a key) gets Resigna Basic, the free rule-based engine.
  */
 export function getAIProvider(
   settings: Pick<WorkspaceAISettings, 'inferenceRegion' | 'plan'>,
+  env: Record<string, string | undefined> = process.env,
 ): AIProvider {
-  const key = process.env.ANTHROPIC_API_KEY;
+  if (isOpenRouterOn(env)) {
+    const models: Partial<Record<ModelTier, string>> = {};
+    if (env.OPENROUTER_MODEL_FAST) models.fast = env.OPENROUTER_MODEL_FAST;
+    if (env.OPENROUTER_MODEL_BALANCED) models.balanced = env.OPENROUTER_MODEL_BALANCED;
+    if (env.OPENROUTER_MODEL_DEEP) models.deep = env.OPENROUTER_MODEL_DEEP;
+    return new OpenRouterProvider(env.OPENROUTER_API_KEY!.trim(), {
+      models,
+      ...(env.OPENROUTER_MODEL_BACKUP !== undefined
+        ? { backup: env.OPENROUTER_MODEL_BACKUP || null }
+        : {}),
+      ...(env.NEXT_PUBLIC_APP_URL ? { appUrl: env.NEXT_PUBLIC_APP_URL } : {}),
+    });
+  }
+
+  const key = env.ANTHROPIC_API_KEY;
   if (settings.plan === 'paid' && key) {
     const models: Partial<Record<ModelTier, string>> = {};
-    if (process.env.AI_MODEL_FAST) models.fast = process.env.AI_MODEL_FAST;
-    if (process.env.AI_MODEL_BALANCED) models.balanced = process.env.AI_MODEL_BALANCED;
-    if (process.env.AI_MODEL_DEEP) models.deep = process.env.AI_MODEL_DEEP;
+    if (env.AI_MODEL_FAST) models.fast = env.AI_MODEL_FAST;
+    if (env.AI_MODEL_BALANCED) models.balanced = env.AI_MODEL_BALANCED;
+    if (env.AI_MODEL_DEEP) models.deep = env.AI_MODEL_DEEP;
     return new AnthropicProvider(key, { models, region: settings.inferenceRegion });
   }
   return new RulesProvider();
