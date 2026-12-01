@@ -62,6 +62,7 @@ const SUPPORTS_FALLBACKS = new Set(['claude-sonnet-5-5', 'claude-opus-5-5']);
 
 export class AnthropicProvider implements AIProvider {
   readonly id = 'anthropic';
+  readonly name = 'Claude';
   private readonly client: Anthropic;
 
   constructor(

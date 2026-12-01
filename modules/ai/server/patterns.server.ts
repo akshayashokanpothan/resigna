@@ -141,9 +141,9 @@ export async function runPatternDetection(
   const provider = getAIProvider(settings);
   const run = await step(
     'read',
-    provider.free
+    provider.id === 'resigna-basic'
       ? 'Looking for topics across sources with Resigna Basic'
-      : 'Looking for patterns with Claude',
+      : `Looking for patterns with ${provider.name}`,
     () =>
       runAITask(supabase, {
         projectId: args.projectId,

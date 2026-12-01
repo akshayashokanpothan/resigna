@@ -152,9 +152,9 @@ export async function runGapCheck(
   const provider = getAIProvider(settings);
   const run = await step(
     'read',
-    provider.free
+    provider.id === 'resigna-basic'
       ? 'Comparing your questions and themes with the evidence using Resigna Basic'
-      : 'Looking for gaps and contradictions with Claude',
+      : `Looking for gaps and contradictions with ${provider.name}`,
     () =>
       runAITask(supabase, {
         projectId: args.projectId,
