@@ -1,11 +1,13 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, LayoutGrid, List } from 'lucide-react';
 import { cn } from '@/shared/utils/cn';
+import { useSuggestionViewStore } from '@/stores/suggestion-view.store';
 
 /**
- * How AI suggestions look across Resigna: one 44 px line each, in one list,
+ * How AI suggestions look in List view (see SuggestionViewToggle; Grid, the default,
+ * shows each one as a full card): one 44 px line each, in one list,
  * so a run that returns many doesn't push the page around. The line holds the
  * tag, the suggestion, its counts and why (cut short; full text on hover) and
  * the review actions. The chevron opens the rest (quotes, trace) under the line.
@@ -121,6 +123,43 @@ export function SuggestionRow({
           {children}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Grid (full cards, default) or List (one line each). One choice for every suggestion list. */
+export function SuggestionViewToggle({ className }: { className?: string }) {
+  const view = useSuggestionViewStore((s) => s.view);
+  const setView = useSuggestionViewStore((s) => s.setView);
+  return (
+    <div
+      role="group"
+      aria-label="Suggestion view"
+      className={cn(
+        'flex shrink-0 rounded-control border border-border bg-surface p-0.5',
+        className,
+      )}
+    >
+      {(
+        [
+          { id: 'grid', label: 'Grid', icon: LayoutGrid },
+          { id: 'list', label: 'List', icon: List },
+        ] as const
+      ).map((v) => (
+        <button
+          key={v.id}
+          type="button"
+          aria-pressed={view === v.id}
+          onClick={() => setView(v.id)}
+          className={cn(
+            'inline-flex h-6 items-center gap-1.5 rounded-xs px-2 type-label focus-ring',
+            view === v.id ? 'bg-layer-selected text-fg' : 'text-fg-secondary hover:text-fg',
+          )}
+        >
+          <v.icon size={14} aria-hidden="true" />
+          {v.label}
+        </button>
+      ))}
     </div>
   );
 }

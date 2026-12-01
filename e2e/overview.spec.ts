@@ -94,9 +94,7 @@ test.describe('Overview', () => {
     const card = page
       .getByRole('list', { name: 'Insights' })
       .getByRole('listitem', { name: /^Insight: / });
-    // A draft is one line; its trace opens under it.
-    await card.getByRole('button', { name: 'Show details' }).click({ timeout: 15_000 });
-    await card.getByRole('button', { name: 'Where this comes from' }).click();
+    await card.getByRole('button', { name: 'Where this comes from' }).click({ timeout: 15_000 });
     const trace = card.getByRole('list', { name: 'Where this comes from' });
     await expect(trace).toContainText('Themes: Reminder');
     const studyRow = trace.getByRole('listitem', { name: 'Study: Reminder interviews' });

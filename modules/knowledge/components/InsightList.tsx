@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
-import { AITag, SuggestionRow } from '@/modules/ai/components/SuggestionRow';
+import { AITag, SuggestionRow, SuggestionViewToggle } from '@/modules/ai/components/SuggestionRow';
+import { useSuggestionView } from '@/stores/suggestion-view.store';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
 import { Badge } from '@/shared/components/Badge';
@@ -108,26 +109,32 @@ export function InsightList({ projectId, participantLabels, readOnly }: InsightL
             ? 'AI is off. Turn it on in Settings to draft insights.'
             : `${engine.name}${status.data?.plan === 'free' ? ' (free)' : ''} drafts one insight per accepted theme and looks for quotes that push back.`}
       </span>
-      {!readOnly && (
-        <Button
-          size="sm"
-          leadingIcon={Sparkles}
-          disabled={!aiOn || atCap || draft.isPending || acceptedThemes.length === 0}
-          title={acceptedThemes.length === 0 ? 'Accept a theme first' : undefined}
-          isLoading={draft.isPending}
-          loadingText="Drafting…"
-          onClick={() => draft.mutate()}
-        >
-          Draft insights
-        </Button>
-      )}
+      <span className="flex flex-wrap items-center gap-2">
+        {list.some((i) => i.validationStatus === 'suggested') && <SuggestionViewToggle />}
+        {!readOnly && (
+          <Button
+            size="sm"
+            leadingIcon={Sparkles}
+            disabled={!aiOn || atCap || draft.isPending || acceptedThemes.length === 0}
+            title={acceptedThemes.length === 0 ? 'Accept a theme first' : undefined}
+            isLoading={draft.isPending}
+            loadingText="Drafting…"
+            onClick={() => draft.mutate()}
+          >
+            Draft insights
+          </Button>
+        )}
+      </span>
     </div>
   );
 
   return (
     <>
       {toolbar}
-      <AIRunSteps runKey={insightsRunKey(projectId)} className="mx-4 mt-4 max-w-2xl" />
+      <AIRunSteps
+        runKey={insightsRunKey(projectId)}
+        className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-2xl"
+      />
       {insights.isLoading ? (
         <p className="p-4 type-body-sm text-fg-secondary">Loading…</p>
       ) : insights.isError ? (
@@ -234,13 +241,14 @@ function InsightCard({
   onDismissQuote: (q: InsightQuote) => void;
 }) {
   const isDraft = i.validationStatus === 'suggested';
+  const view = useSuggestionView();
   const people = new Set(i.supports.map((q) => q.participantId).filter(Boolean));
   const supportTitle = `Supported by ${i.supports.length} ${i.supports.length === 1 ? 'quote' : 'quotes'}${
     people.size ? ` from ${people.size} ${people.size === 1 ? 'participant' : 'participants'}` : ''
   }`;
   const pushTitle = `${i.contradicts.length} ${i.contradicts.length === 1 ? 'quote pushes' : 'quotes push'} back`;
-  if (isDraft) {
-    // An AI draft is one line until opened; accepting it turns it into the full card.
+  if (isDraft && view === 'list') {
+    // List view: an AI draft is one line until opened; accepting it turns it into the full card.
     return (
       <li
         id={`insight-${i.id}`}
