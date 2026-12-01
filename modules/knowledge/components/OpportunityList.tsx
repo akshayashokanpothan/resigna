@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
-import { AITag, SuggestionRow } from '@/modules/ai/components/SuggestionRow';
+import { AITag, SuggestionRow, SuggestionViewToggle } from '@/modules/ai/components/SuggestionRow';
+import { useSuggestionView } from '@/stores/suggestion-view.store';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
 import { Badge } from '@/shared/components/Badge';
@@ -112,24 +113,30 @@ export function OpportunityList({ projectId, readOnly }: OpportunityListProps) {
               ? 'AI is off. Turn it on in Settings to get “How might we” suggestions.'
               : `${engine.name}${status.data?.plan === 'free' ? ' (free)' : ''} frames a “How might we” for each accepted insight that has no opportunity yet.`}
         </span>
-        {!readOnly && (
-          <span className="flex gap-2">
-            {list.length > 0 && newButton}
-            <Button
-              size="sm"
-              leadingIcon={Sparkles}
-              disabled={!aiOn || atCap || suggest.isPending || accepted.length === 0}
-              title={accepted.length === 0 ? 'Accept an insight first' : undefined}
-              isLoading={suggest.isPending}
-              loadingText="Suggesting…"
-              onClick={() => suggest.mutate()}
-            >
-              Suggest opportunities
-            </Button>
-          </span>
-        )}
+        <span className="flex flex-wrap items-center gap-2">
+          {list.some((o) => o.validationStatus === 'suggested') && <SuggestionViewToggle />}
+          {!readOnly && (
+            <span className="flex gap-2">
+              {list.length > 0 && newButton}
+              <Button
+                size="sm"
+                leadingIcon={Sparkles}
+                disabled={!aiOn || atCap || suggest.isPending || accepted.length === 0}
+                title={accepted.length === 0 ? 'Accept an insight first' : undefined}
+                isLoading={suggest.isPending}
+                loadingText="Suggesting…"
+                onClick={() => suggest.mutate()}
+              >
+                Suggest opportunities
+              </Button>
+            </span>
+          )}
+        </span>
       </div>
-      <AIRunSteps runKey={opportunitiesRunKey(projectId)} className="mx-4 mt-4 max-w-2xl" />
+      <AIRunSteps
+        runKey={opportunitiesRunKey(projectId)}
+        className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-2xl"
+      />
 
       {opportunities.isLoading ? (
         <p className="p-4 type-body-sm text-fg-secondary">Loading…</p>
@@ -250,8 +257,9 @@ function OpportunityCard({
   onPriority: (p: OpportunityPriority | null) => void;
 }) {
   const isDraft = o.validationStatus === 'suggested';
-  if (isDraft) {
-    // An AI draft is one line until opened; accepting it turns it into the full card.
+  const view = useSuggestionView();
+  if (isDraft && view === 'list') {
+    // List view: an AI draft is one line until opened; accepting it turns it into the full card.
     return (
       <li
         id={`opportunity-${o.id}`}

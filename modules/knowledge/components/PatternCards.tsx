@@ -1,10 +1,28 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { Layers, Search, SearchX, Sparkles, Split, TriangleAlert, X } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  Layers,
+  Search,
+  SearchX,
+  Sparkles,
+  Split,
+  TriangleAlert,
+  X,
+} from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
-import { AITag, SUGGESTION_LIST, SuggestionRow } from '@/modules/ai/components/SuggestionRow';
+import {
+  AITag,
+  SUGGESTION_LIST,
+  SuggestionRow,
+  SuggestionViewToggle,
+} from '@/modules/ai/components/SuggestionRow';
+import { useSuggestionView } from '@/stores/suggestion-view.store';
+import { Badge } from '@/shared/components/Badge';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
 import { Button } from '@/shared/components/Button';
@@ -60,6 +78,16 @@ export function PatternCards({ projectId, participantLabels, readOnly }: Pattern
   const atCap =
     status.data?.plan === 'paid' && !!status.data && status.data.spend >= status.data.monthlyCapUsd;
   const list = signals.data ?? [];
+  const view = useSuggestionView();
+  const cardProps = (s: ResearchSignal) => ({
+    projectId,
+    signal: s,
+    participantLabels,
+    readOnly,
+    busy: actions.makeTheme.isPending || actions.dismiss.isPending,
+    onTheme: () => actions.makeTheme.mutate(s),
+    onDismiss: () => actions.dismiss.mutate(s),
+  });
 
   return (
     <section aria-label="Patterns" className="border-b border-border">
@@ -73,7 +101,8 @@ export function PatternCards({ projectId, participantLabels, readOnly }: Pattern
               : `${engine.name}${status.data?.plan === 'free' ? ' (free)' : ''} looks for topics that come up in two or more sources, gaps in your evidence and quotes that disagree.`}
         </span>
         {!readOnly && (
-          <span className="flex flex-wrap gap-2">
+          <span className="flex flex-wrap items-center gap-2">
+            {list.length > 0 && <SuggestionViewToggle />}
             <Button
               size="sm"
               variant="secondary"
@@ -99,29 +128,38 @@ export function PatternCards({ projectId, participantLabels, readOnly }: Pattern
           </span>
         )}
       </div>
-      <AIRunSteps runKey={patternsRunKey(projectId)} className="mx-3 mt-3 max-w-2xl" />
-      <AIRunSteps runKey={gapsRunKey(projectId)} className="mx-3 mt-3 max-w-2xl" />
-      {list.length > 0 && (
-        <ul role="list" aria-label="Pattern cards" className={cn('m-3', SUGGESTION_LIST)}>
-          {list.map((s) => (
-            <PatternCard
-              key={s.id}
-              projectId={projectId}
-              signal={s}
-              participantLabels={participantLabels}
-              readOnly={readOnly}
-              busy={actions.makeTheme.isPending || actions.dismiss.isPending}
-              onTheme={() => actions.makeTheme.mutate(s)}
-              onDismiss={() => actions.dismiss.mutate(s)}
-            />
-          ))}
-        </ul>
-      )}
+      <AIRunSteps
+        runKey={patternsRunKey(projectId)}
+        className="mx-auto mt-3 w-[calc(100%-1.5rem)] max-w-2xl"
+      />
+      <AIRunSteps
+        runKey={gapsRunKey(projectId)}
+        className="mx-auto mt-3 w-[calc(100%-1.5rem)] max-w-2xl"
+      />
+      {list.length > 0 &&
+        (view === 'list' ? (
+          <ul role="list" aria-label="Pattern cards" className={cn('m-3', SUGGESTION_LIST)}>
+            {list.map((s) => (
+              <PatternRow key={s.id} {...cardProps(s)} />
+            ))}
+          </ul>
+        ) : (
+          <ul
+            role="list"
+            aria-label="Pattern cards"
+            className="grid gap-3 p-3 md:grid-cols-2 xl:grid-cols-3"
+          >
+            {list.map((s) => (
+              <PatternCard key={s.id} {...cardProps(s)} />
+            ))}
+          </ul>
+        ))}
     </section>
   );
 }
 
-function PatternCard({
+/** List view: one line, quotes under the chevron. */
+function PatternRow({
   projectId,
   signal: s,
   participantLabels,
@@ -234,6 +272,121 @@ function PatternCard({
           </>
         )}
       </SuggestionRow>
+    </li>
+  );
+}
+
+/** Grid view (default): the full card. */
+function PatternCard({
+  projectId,
+  signal: s,
+  participantLabels,
+  readOnly,
+  busy,
+  onTheme,
+  onDismiss,
+}: {
+  projectId: string;
+  signal: ResearchSignal;
+  participantLabels: Map<string, string>;
+  readOnly?: boolean;
+  busy: boolean;
+  onTheme: () => void;
+  onDismiss: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const total = s.supports.length + s.contradicts.length;
+  const kind = KIND[s.kind];
+  return (
+    <li
+      aria-label={`${kind.label}: ${s.topic}`}
+      className={cn(
+        'flex flex-col gap-2 rounded-card border border-dashed bg-surface p-3',
+        s.kind === 'pattern' ? 'border-accent-border' : 'border-warning-text/60',
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone="accent">AI suggestion</Badge>
+        {s.kind !== 'pattern' && <Badge tone="warning">{kind.label}</Badge>}
+        <span className="type-caption text-fg-secondary">{kind.caption}</span>
+      </div>
+      <p className="type-heading-sm text-fg">“{s.topic}”</p>
+      <p className="type-body-sm text-fg" data-testid="pattern-counts">
+        {s.kind === 'gap' && total === 0 ? 'No quotes yet' : patternCountLine(s)}
+      </p>
+      <p className="type-caption text-fg-secondary">{s.rationale}</p>
+      {s.kind === 'pattern' && s.contradicts.length > 0 && (
+        <p className="type-caption text-warning-text">
+          {plural(s.contradicts.length, 'quote pushes', 'quotes push')} back.
+        </p>
+      )}
+
+      {total > 0 && (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className="flex items-center gap-1 self-start rounded-xs type-caption text-accent-text hover:underline focus-ring"
+        >
+          {open ? (
+            <ChevronDown size={12} aria-hidden="true" />
+          ) : (
+            <ChevronRight size={12} aria-hidden="true" />
+          )}
+          Review evidence ({total})
+        </button>
+      )}
+      {open && (
+        <div className="flex flex-col gap-2">
+          {s.supports.length > 0 && (
+            <QuoteList
+              label={kind.supports}
+              quotes={s.supports}
+              projectId={projectId}
+              participantLabels={participantLabels}
+            />
+          )}
+          {s.contradicts.length > 0 && (
+            <QuoteList
+              label={kind.contradicts}
+              quotes={s.contradicts}
+              projectId={projectId}
+              participantLabels={participantLabels}
+              warning
+            />
+          )}
+        </div>
+      )}
+
+      <div className="mt-auto flex flex-wrap gap-2 pt-1">
+        {!readOnly && s.kind === 'pattern' && (
+          <Button size="sm" leadingIcon={Layers} disabled={busy} onClick={onTheme}>
+            Create theme
+          </Button>
+        )}
+        {s.themeId && s.kind !== 'pattern' && (
+          <Button
+            size="sm"
+            variant="secondary"
+            leadingIcon={Split}
+            onClick={() => showTheme(s.themeId!)}
+          >
+            Open theme
+          </Button>
+        )}
+        <Link
+          href={ROUTES.research(s.topic)}
+          className="inline-flex h-8 items-center gap-1.5 rounded-control border border-border px-3 type-label text-fg hover:bg-layer-hover focus-ring"
+        >
+          <Search size={14} aria-hidden="true" />
+          Investigate
+        </Link>
+        {!readOnly && (
+          <Button size="sm" variant="ghost" leadingIcon={X} disabled={busy} onClick={onDismiss}>
+            Dismiss
+          </Button>
+        )}
+      </div>
     </li>
   );
 }

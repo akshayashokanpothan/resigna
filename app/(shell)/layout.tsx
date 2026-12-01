@@ -8,6 +8,7 @@ import { useFirstWorkspace } from '@/modules/workspace';
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary';
 import { AppSplash } from '@/shared/components/AppSplash';
 import { useAppearanceStore } from '@/stores/appearance.store';
+import { useSuggestionViewStore } from '@/stores/suggestion-view.store';
 import { cn } from '@/shared/utils/cn';
 import { ROUTES } from '@/shared/constants/routes';
 
@@ -21,6 +22,7 @@ export default function ShellLayout({ children }: { children: React.ReactNode })
   // Restore the saved layout before the first paint after hydration.
   useLayoutEffect(() => {
     void useAppearanceStore.persist.rehydrate();
+    void useSuggestionViewStore.persist.rehydrate();
   }, []);
 
   return (

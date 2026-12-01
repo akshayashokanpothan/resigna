@@ -127,7 +127,10 @@ export function ArtifactList({ projectId, participantLabels, readOnly }: Artifac
           </span>
         )}
       </div>
-      <AIRunSteps runKey={personaRunKey(projectId)} className="mx-4 mt-4 max-w-2xl" />
+      <AIRunSteps
+        runKey={personaRunKey(projectId)}
+        className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-2xl"
+      />
 
       {review && (
         <section
