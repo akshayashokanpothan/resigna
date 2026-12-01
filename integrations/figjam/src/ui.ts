@@ -243,6 +243,7 @@ async function refresh(force: boolean, again = false) {
   try {
     if (!force) {
       const { changes } = await api.changes(link.projectId, link.cursor);
+      clearError();
       if (changes.length === 0) {
         scheduleRefresh();
         return;
@@ -267,9 +268,20 @@ async function syncLayout(nodes: SyncNode[]) {
   if (!link || !state.saved.token) return;
   try {
     await api.syncNodes(link.projectId, link.canvasId, nodes);
+    clearError();
   } catch (error) {
-    fail(error);
+    if (error instanceof TypeError) {
+      state.error = `The board is up to date, but its layout couldn’t be saved to ${server().label}.`;
+      render();
+    } else fail(error);
   }
+}
+
+/** A later call worked, so an earlier problem is over. */
+function clearError() {
+  if (!state.error) return;
+  state.error = null;
+  render();
 }
 
 // ── Messages from the main thread ──────────────────────────────────────────
