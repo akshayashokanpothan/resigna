@@ -1153,7 +1153,16 @@ export function draftArtifact(i: DraftArtifactInput): DraftArtifactOutput {
   if (i.type === 'journey_map') {
     const stageOf = new Map<string, number>();
     const lines: ArtifactLineOut[] = [];
-    const seen = new Set<string>();
+    const push = (lane: string, stage: number, text: string, insight: string, quotes: string[]) => {
+      const key = `${lane}:${stage}:${text}`;
+      const same = lines.find((l) => `${l.section}:${l.stage}:${l.text}` === key);
+      if (same) {
+        if (!same.insights.includes(insight)) same.insights.push(insight);
+        for (const q of quotes) if (!same.quotes.includes(q)) same.quotes.push(q);
+        return;
+      }
+      lines.push({ section: lane, text, insights: [insight], opportunities: [], quotes, stage });
+    };
     i.insights.forEach((insight, n) => {
       const words = [
         insight.statement,
@@ -1168,20 +1177,25 @@ export function draftArtifact(i: DraftArtifactInput): DraftArtifactOutput {
         kind && topic
           ? PERSONA_LINE[kind](`“${topic}”`)
           : cap(insight.statement.trim().replace(/[.!?]*$/, '.'));
-      const key = `${lane}:${stage}:${text}`;
-      if (seen.has(key)) {
-        lines.find((l) => `${l.section}:${l.stage}:${l.text}` === key)?.insights.push(ref('I', n));
-        return;
+      push(lane, stage, text, ref('I', n), quotesOf(insight, 1));
+
+      // The quotes behind a pain point often also show what people do and
+      // feel; give those their own lines so every lane has something to start
+      // from. Each cites the insight and the quote it comes from.
+      if (!topic) return;
+      for (const want of ['doing', 'thinking'] as const) {
+        if (want === lane) continue;
+        for (const id of insight.evidenceIds) {
+          const quote = textOf.get(id);
+          const r = evidenceRef.get(id);
+          if (!quote || !r) continue;
+          const hit = findSignals(quote).find((h) => JOURNEY_LANE[h.kind] === want);
+          if (!hit) continue;
+          const at = BEFORE_WORDS.test(quote) ? 1 : AFTER_WORDS.test(quote) ? 3 : stage;
+          push(want, at, PERSONA_LINE[hit.kind](`“${topic}”`), ref('I', n), [r]);
+          break;
+        }
       }
-      seen.add(key);
-      lines.push({
-        section: lane,
-        text,
-        insights: [ref('I', n)],
-        opportunities: [],
-        quotes: quotesOf(insight, 1),
-        stage,
-      });
     });
     for (const o of opportunities) {
       const stage = o.insightIds.map((id) => stageOf.get(id)).find((s) => !!s) ?? 2;

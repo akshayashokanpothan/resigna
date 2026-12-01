@@ -376,7 +376,7 @@ export function ProjectResearch({ projectId, readOnly = false, overview }: Proje
               <>
                 <SectionHeader
                   title="Artifacts"
-                  description="Personas built from your insights. Every line cites the evidence it rests on, and each save keeps a version."
+                  description="Personas, journey maps, reports and more, built from your insights. Every line cites the evidence it rests on, and each save keeps a version."
                 />
                 <ArtifactList
                   projectId={projectId}
