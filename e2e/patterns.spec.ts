@@ -78,6 +78,23 @@ test.describe('Pattern cards', () => {
       '/research?q=invoice',
     );
 
+    // Grid is the default; List shows the same card as one line, and the choice sticks.
+    await patterns.getByRole('button', { name: 'List' }).click();
+    await expect(patterns.getByRole('button', { name: 'List' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(card.getByTestId('pattern-counts')).toHaveText(
+      'Found in 2 of 2 sources · 1 of 1 participant',
+    );
+    await expect(card.getByRole('link', { name: 'Investigate' })).toBeVisible();
+    await page.reload();
+    await expect(patterns.getByRole('button', { name: 'List' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await patterns.getByRole('button', { name: 'Grid' }).click();
+
     await card.getByRole('button', { name: 'Create theme' }).click();
     await expect(card).toBeHidden();
     const theme = page.getByTestId('theme-board').getByRole('region', { name: 'Theme: Invoice' });

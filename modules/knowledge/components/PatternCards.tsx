@@ -10,14 +10,23 @@ import {
   SearchX,
   Sparkles,
   Split,
+  TriangleAlert,
   X,
 } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
+import {
+  AITag,
+  SUGGESTION_LIST,
+  SuggestionRow,
+  SuggestionViewToggle,
+} from '@/modules/ai/components/SuggestionRow';
+import { useSuggestionView } from '@/stores/suggestion-view.store';
+import { Badge } from '@/shared/components/Badge';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
-import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
+import { IconButton } from '@/shared/components/IconButton';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
 import {
@@ -69,6 +78,16 @@ export function PatternCards({ projectId, participantLabels, readOnly }: Pattern
   const atCap =
     status.data?.plan === 'paid' && !!status.data && status.data.spend >= status.data.monthlyCapUsd;
   const list = signals.data ?? [];
+  const view = useSuggestionView();
+  const cardProps = (s: ResearchSignal) => ({
+    projectId,
+    signal: s,
+    participantLabels,
+    readOnly,
+    busy: actions.makeTheme.isPending || actions.dismiss.isPending,
+    onTheme: () => actions.makeTheme.mutate(s),
+    onDismiss: () => actions.dismiss.mutate(s),
+  });
 
   return (
     <section aria-label="Patterns" className="border-b border-border">
@@ -82,7 +101,8 @@ export function PatternCards({ projectId, participantLabels, readOnly }: Pattern
               : `${engine.name}${status.data?.plan === 'free' ? ' (free)' : ''} looks for topics that come up in two or more sources, gaps in your evidence and quotes that disagree.`}
         </span>
         {!readOnly && (
-          <span className="flex flex-wrap gap-2">
+          <span className="flex flex-wrap items-center gap-2">
+            {list.length > 0 && <SuggestionViewToggle />}
             <Button
               size="sm"
               variant="secondary"
@@ -108,32 +128,155 @@ export function PatternCards({ projectId, participantLabels, readOnly }: Pattern
           </span>
         )}
       </div>
-      <AIRunSteps runKey={patternsRunKey(projectId)} className="mx-3 mt-3 max-w-2xl" />
-      <AIRunSteps runKey={gapsRunKey(projectId)} className="mx-3 mt-3 max-w-2xl" />
-      {list.length > 0 && (
-        <ul
-          role="list"
-          aria-label="Pattern cards"
-          className="grid gap-3 p-3 md:grid-cols-2 xl:grid-cols-3"
-        >
-          {list.map((s) => (
-            <PatternCard
-              key={s.id}
-              projectId={projectId}
-              signal={s}
-              participantLabels={participantLabels}
-              readOnly={readOnly}
-              busy={actions.makeTheme.isPending || actions.dismiss.isPending}
-              onTheme={() => actions.makeTheme.mutate(s)}
-              onDismiss={() => actions.dismiss.mutate(s)}
-            />
-          ))}
-        </ul>
-      )}
+      <AIRunSteps
+        runKey={patternsRunKey(projectId)}
+        className="mx-auto mt-3 w-[calc(100%-1.5rem)] max-w-2xl"
+      />
+      <AIRunSteps
+        runKey={gapsRunKey(projectId)}
+        className="mx-auto mt-3 w-[calc(100%-1.5rem)] max-w-2xl"
+      />
+      {list.length > 0 &&
+        (view === 'list' ? (
+          <ul role="list" aria-label="Pattern cards" className={cn('m-3', SUGGESTION_LIST)}>
+            {list.map((s) => (
+              <PatternRow key={s.id} {...cardProps(s)} />
+            ))}
+          </ul>
+        ) : (
+          <ul
+            role="list"
+            aria-label="Pattern cards"
+            className="grid gap-3 p-3 md:grid-cols-2 xl:grid-cols-3"
+          >
+            {list.map((s) => (
+              <PatternCard key={s.id} {...cardProps(s)} />
+            ))}
+          </ul>
+        ))}
     </section>
   );
 }
 
+/** List view: one line, quotes under the chevron. */
+function PatternRow({
+  projectId,
+  signal: s,
+  participantLabels,
+  readOnly,
+  busy,
+  onTheme,
+  onDismiss,
+}: {
+  projectId: string;
+  signal: ResearchSignal;
+  participantLabels: Map<string, string>;
+  readOnly?: boolean;
+  busy: boolean;
+  onTheme: () => void;
+  onDismiss: () => void;
+}) {
+  const total = s.supports.length + s.contradicts.length;
+  const kind = KIND[s.kind];
+  const pushBack =
+    s.kind === 'pattern' && s.contradicts.length > 0
+      ? `${plural(s.contradicts.length, 'quote pushes', 'quotes push')} back.`
+      : null;
+  return (
+    <li aria-label={`${kind.label}: ${s.topic}`}>
+      <SuggestionRow
+        tag={
+          s.kind === 'pattern' ? (
+            <AITag title={kind.caption} srText={` suggestion. ${kind.caption}.`} />
+          ) : (
+            <AITag tone="warning" title={kind.caption} srText={`. AI suggestion. ${kind.caption}.`}>
+              {kind.label}
+            </AITag>
+          )
+        }
+        title={<span className="type-label">“{s.topic}”</span>}
+        titleHint={s.topic}
+        meta={
+          <span className="flex items-center gap-2">
+            <span data-testid="pattern-counts">
+              {s.kind === 'gap' && total === 0 ? 'No quotes yet' : patternCountLine(s)}
+            </span>
+            {pushBack && (
+              <span className="flex items-center gap-1 text-warning-text" title={pushBack}>
+                <TriangleAlert size={12} aria-hidden="true" />
+                <span className="sr-only">{pushBack}</span>
+                <span aria-hidden="true">{s.contradicts.length}</span>
+              </span>
+            )}
+          </span>
+        }
+        reason={s.rationale}
+        toggleLabel={total > 0 ? `Review evidence (${total})` : 'Show details'}
+        actions={
+          <>
+            {!readOnly && s.kind === 'pattern' && (
+              <Button size="sm" leadingIcon={Layers} disabled={busy} onClick={onTheme}>
+                Create theme
+              </Button>
+            )}
+            {s.themeId && s.kind !== 'pattern' && (
+              <Button
+                size="sm"
+                variant="secondary"
+                leadingIcon={Split}
+                onClick={() => showTheme(s.themeId!)}
+              >
+                Open theme
+              </Button>
+            )}
+            <Link
+              href={ROUTES.research(s.topic)}
+              aria-label="Investigate"
+              title="Investigate in Research"
+              className="flex size-7 items-center justify-center rounded-control text-fg-secondary hover:bg-layer-hover hover:text-fg focus-ring"
+            >
+              <Search size={14} aria-hidden="true" />
+            </Link>
+            {!readOnly && (
+              <IconButton
+                icon={X}
+                size="sm"
+                label="Dismiss"
+                tooltipSide="left"
+                disabled={busy}
+                onClick={onDismiss}
+              />
+            )}
+          </>
+        }
+      >
+        {total > 0 && (
+          <>
+            {s.supports.length > 0 && (
+              <QuoteList
+                label={kind.supports}
+                quotes={s.supports}
+                projectId={projectId}
+                participantLabels={participantLabels}
+              />
+            )}
+            {s.contradicts.length > 0 && (
+              <QuoteList
+                label={kind.contradicts}
+                quotes={s.contradicts}
+                projectId={projectId}
+                participantLabels={participantLabels}
+                warning
+              />
+            )}
+          </>
+        )}
+      </SuggestionRow>
+    </li>
+  );
+}
+
+/** Grid view (default): the full card. */
 function PatternCard({
   projectId,
   signal: s,

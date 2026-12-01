@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
+import { AITag } from '@/modules/ai/components/SuggestionRow';
+import { useSuggestionView } from '@/stores/suggestion-view.store';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
 import { Badge } from '@/shared/components/Badge';
@@ -91,6 +93,7 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
   const [relatedTo, setRelatedTo] = useState<Theme | null>(null);
   const [dropTarget, setDropTarget] = useState<ColumnId | undefined>(undefined);
   const [view, setView] = useState<'board' | 'list'>('board');
+  const suggestionView = useSuggestionView();
 
   if (themes.isLoading || observations.isLoading) {
     return <p className="p-4 type-body-sm text-fg-secondary">Loading…</p>;
@@ -205,7 +208,10 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
     return (
       <>
         {toolbar}
-        <AIRunSteps runKey={themesRunKey(projectId)} className="m-3 mb-0" />
+        <AIRunSteps
+          runKey={themesRunKey(projectId)}
+          className="mx-auto mt-3 mb-0 w-[calc(100%-1.5rem)] max-w-2xl"
+        />
         <EmptyState
           size="compact"
           icon={Layers}
@@ -317,7 +323,10 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
     <>
       {toolbar}
       <div className="bg-canvas">
-        <AIRunSteps runKey={themesRunKey(projectId)} className="mx-3 mt-3 max-w-2xl" />
+        <AIRunSteps
+          runKey={themesRunKey(projectId)}
+          className="mx-auto mt-3 w-[calc(100%-1.5rem)] max-w-2xl"
+        />
       </div>
       {view === 'list' ? (
         <ThemeListView
@@ -422,7 +431,7 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
                       />
                     )}
                   </div>
-                  {isSuggestion && (
+                  {isSuggestion && suggestionView === 'grid' && (
                     <div className="flex flex-col gap-2">
                       <span className="flex items-center gap-1.5">
                         <Badge tone="accent">AI suggestion</Badge>
@@ -450,6 +459,37 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
                             Dismiss
                           </Button>
                         </div>
+                      )}
+                    </div>
+                  )}
+                  {isSuggestion && suggestionView === 'list' && (
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <AITag />
+                      <span
+                        className="min-w-0 flex-1 truncate type-caption text-fg-secondary"
+                        title={t.aiRationale ?? undefined}
+                      >
+                        {t.aiRationale}
+                      </span>
+                      {!readOnly && (
+                        <>
+                          <IconButton
+                            icon={Check}
+                            size="sm"
+                            variant="primary"
+                            label="Accept"
+                            disabled={actions.review.isPending}
+                            onClick={() => actions.review.mutate({ id: t.id, accept: true })}
+                          />
+                          <IconButton
+                            icon={X}
+                            size="sm"
+                            label="Dismiss"
+                            tooltipSide="left"
+                            disabled={actions.review.isPending}
+                            onClick={() => actions.review.mutate({ id: t.id, accept: false })}
+                          />
+                        </>
                       )}
                     </div>
                   )}
@@ -520,6 +560,7 @@ function ThemeCard({
   reviewing?: boolean;
   onReview?: (accept: boolean) => void;
 }) {
+  const suggestionView = useSuggestionView();
   const [open, setOpen] = useState(false);
   const people = [...participantsOf([o])]
     .map((id) => participantLabels.get(id))
@@ -538,16 +579,29 @@ function ThemeCard({
         !readOnly && 'cursor-grab active:cursor-grabbing',
       )}
     >
-      {suggestion && (
-        <div className="flex flex-col gap-1.5" data-testid="theme-member-suggestion">
-          <span>
-            <Badge tone="accent">AI suggestion</Badge>
-          </span>
-          {suggestion.aiRationale && (
-            <p className="type-caption text-fg-secondary">{suggestion.aiRationale}</p>
-          )}
-        </div>
-      )}
+      {suggestion &&
+        (suggestionView === 'list' ? (
+          <div className="flex min-w-0 items-center gap-1.5" data-testid="theme-member-suggestion">
+            <AITag />
+            {suggestion.aiRationale && (
+              <span
+                className="min-w-0 flex-1 truncate type-caption text-fg-secondary"
+                title={suggestion.aiRationale}
+              >
+                {suggestion.aiRationale}
+              </span>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1.5" data-testid="theme-member-suggestion">
+            <span>
+              <Badge tone="accent">AI suggestion</Badge>
+            </span>
+            {suggestion.aiRationale && (
+              <p className="type-caption text-fg-secondary">{suggestion.aiRationale}</p>
+            )}
+          </div>
+        ))}
       <div className="flex items-start gap-1">
         <p className="min-w-0 flex-1 type-body-sm text-fg">{o.content}</p>
         {!readOnly && moveItems.length > 0 && (

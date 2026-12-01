@@ -1,16 +1,19 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, Circle, X } from 'lucide-react';
+import { Check, ChevronDown, X } from 'lucide-react';
 import { IconButton } from '@/shared/components/IconButton';
 import { SignalLoader } from '@/shared/components/SignalLoader';
 import { SignalTrace } from '@/shared/components/SignalTrace';
 import { cn } from '@/shared/utils/cn';
-import { useAIRun, useAIRunStore } from '../hooks/use-ai-run';
+import { useAIRun, useAIRunStore, type AIRunStep } from '../hooks/use-ai-run';
 
 /**
- * What the AI is doing, step by step, while a run streams in: what it may
- * read, what it reads, how it checks its work, and what waits for review.
+ * What the AI is doing while a run streams in, as one compact line: the run,
+ * the step it is on and that step's detail, plus a dot per step. The line keeps
+ * the same height from "Starting…" to "done", so the cards under it don't jump.
+ * "Steps" opens the full list (what it may read, what it reads, how it checks
+ * its work, and what waits for review); the list is always there for screen readers.
  * A finished run closes itself after 5 seconds (held, showing "Reading", while the pointer or
  * focus is on the card) or with the close button; a failed run stays until closed.
  */
@@ -20,9 +23,15 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
   const run = useAIRun(runKey);
   const clear = useAIRunStore((s) => s.set);
   const [paused, setPaused] = useState(false);
+  const [open, setOpen] = useState(false);
   if (!run) return null;
   const running = run.status === 'running';
+  const failed = run.status === 'failed';
   const close = () => clear(runKey, undefined);
+  // The line shows the step in progress (or the one that failed), else the last one.
+  const current =
+    run.steps.find((s) => s.state !== 'done') ?? run.steps[run.steps.length - 1] ?? null;
+  const listId = `ai-run-steps-${runKey}`;
 
   return (
     <section
@@ -36,20 +45,60 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false);
       }}
       className={cn(
-        'flex flex-col gap-3 rounded-card border bg-surface-raised p-3',
-        run.status === 'failed' ? 'border-danger-text' : 'border-accent-border',
+        'flex flex-col rounded-card border bg-surface-raised',
+        failed ? 'border-danger-text' : 'border-accent-border',
         className,
       )}
     >
-      <header className="flex items-center gap-2">
+      <header className="flex h-10 items-center gap-2 pr-1.5 pl-3">
         {/* Fragments → signal while the run works; the resolved mark once it stops. */}
         <SignalLoader size="inline" decorative animated={running} />
-        <h3 className="min-w-0 flex-1 type-label text-fg">
-          {run.title}{' '}
-          <span className="ml-1 font-normal text-fg-secondary">
-            {running ? '· working…' : run.status === 'done' ? '· done' : '· stopped'}
+        <h3 className="shrink-0 type-label text-fg">
+          {run.title}
+          <span className="sr-only">
+            {running ? ', working' : run.status === 'done' ? ', done' : ', stopped'}
           </span>
         </h3>
+        <p
+          className="flex min-w-0 flex-1 items-baseline gap-1.5 truncate type-body-sm"
+          aria-hidden="true"
+        >
+          <span className="text-fg-muted">·</span>
+          {failed && run.error ? (
+            <span className="truncate text-danger-text">{run.error}</span>
+          ) : current ? (
+            <>
+              <span
+                className={cn(
+                  'shrink-0',
+                  current.state === 'failed' ? 'text-danger-text' : 'text-fg-secondary',
+                )}
+              >
+                {running ? current.label : run.status === 'done' ? 'Done' : 'Stopped'}
+              </span>
+              {current.detail && <span className="truncate text-fg-muted">{current.detail}</span>}
+            </>
+          ) : (
+            <span className="text-fg-muted">Starting…</span>
+          )}
+        </p>
+        <StepDots steps={run.steps} running={running} />
+        {run.steps.length > 0 && (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={listId}
+            onClick={() => setOpen((o) => !o)}
+            className="flex h-7 shrink-0 items-center gap-1 rounded-control px-2 type-caption text-fg-secondary transition-colors duration-fast ease-standard hover:bg-layer-hover hover:text-fg focus-ring"
+          >
+            Steps
+            <ChevronDown
+              size={14}
+              aria-hidden="true"
+              className={cn('transition-transform', open && 'rotate-180')}
+            />
+          </button>
+        )}
         {run.status === 'done' && <AutoClose key={run.id} paused={paused} onClose={close} />}
         {!running && (
           <IconButton
@@ -61,12 +110,15 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
           />
         )}
       </header>
-      <ol className="flex flex-col gap-2.5">
+      <ol
+        id={listId}
+        className={cn(open ? 'flex flex-col gap-2 border-t border-border px-3 py-2.5' : 'sr-only')}
+      >
         {run.steps.map((s, i) => (
           <li key={s.id} className="flex gap-2.5">
             <span
               className={cn(
-                'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border',
+                'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border',
                 s.state === 'done' && 'border-transparent bg-success-subtle text-success-text',
                 s.state === 'running' && 'border-accent-border text-accent-text',
                 s.state === 'failed' && 'border-transparent bg-danger-subtle text-danger-text',
@@ -74,14 +126,14 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
               aria-hidden="true"
             >
               {s.state === 'done' ? (
-                <Check size={12} />
+                <Check size={10} />
               ) : s.state === 'running' ? (
-                <SignalTrace size="inherit" decorative className="size-3" />
+                <SignalTrace size="inherit" decorative className="size-2.5" />
               ) : (
-                <X size={12} />
+                <X size={10} />
               )}
             </span>
-            <div className="flex min-w-0 flex-col gap-0.5">
+            <div className="flex min-w-0 flex-col">
               <span className="type-body-sm text-fg">
                 <span className="sr-only">
                   Step {i + 1}, {s.state === 'running' ? 'in progress' : s.state}:{' '}
@@ -92,20 +144,36 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
             </div>
           </li>
         ))}
-        {running && run.steps.length === 0 && (
-          <li className="flex gap-2.5 text-fg-muted">
-            <span
-              className="mt-0.5 flex size-5 shrink-0 items-center justify-center"
-              aria-hidden="true"
-            >
-              <Circle size={10} />
-            </span>
-            <span className="type-body-sm">Starting…</span>
-          </li>
-        )}
+        {running && run.steps.length === 0 && <li>Starting…</li>}
       </ol>
-      {run.error && <p className="type-body-sm text-danger-text">{run.error}</p>}
+      {run.error && <p className="sr-only">{run.error}</p>}
     </section>
+  );
+}
+
+/** One dot per step: green when done, accent and pulsing while running, red when failed. */
+function StepDots({ steps, running }: { steps: AIRunStep[]; running: boolean }) {
+  if (steps.length === 0) return null;
+  const done = steps.filter((s) => s.state === 'done').length;
+  return (
+    <span
+      className="flex shrink-0 items-center gap-1"
+      aria-hidden="true"
+      title={`${done} of ${steps.length} steps done`}
+    >
+      {steps.map((s) => (
+        <span
+          key={s.id}
+          className={cn(
+            'size-1.5 rounded-full',
+            s.state === 'done' && 'bg-success-text',
+            s.state === 'running' && 'bg-accent-text',
+            s.state === 'running' && running && 'motion-safe:animate-pulse',
+            s.state === 'failed' && 'bg-danger-text',
+          )}
+        />
+      ))}
+    </span>
   );
 }
 
@@ -121,7 +189,7 @@ function AutoClose({ paused, onClose }: { paused: boolean; onClose: () => void }
     if (left === 0) onClose();
   }, [left, onClose]);
   return (
-    <span className="shrink-0 type-caption text-fg-muted" aria-hidden="true">
+    <span className="shrink-0 type-caption text-fg-muted tabular-nums" aria-hidden="true">
       {paused ? 'Reading' : `Closes in ${left}s`}
     </span>
   );
