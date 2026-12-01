@@ -1,0 +1,152 @@
+import { z } from 'zod/v4';
+import type { AIProvider, AIProviderResult, AITask, ModelTier } from '../types';
+
+/**
+ * OpenRouter, for testing AI features at no cost on free (":free") models.
+ * OpenRouter speaks the OpenAI chat completions API, so this is a plain fetch.
+ * It is a test engine: free endpoints may log prompts, so it is only used
+ * where AI_PROVIDER=openrouter is set outside production (see providers/index.ts),
+ * and only with synthetic research data. The run pipeline still validates the
+ * reply against the task schema and checks every citation, and suggestions.server
+ * still drops any quote it can't find word for word in the source.
+ */
+
+export const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+
+/** Free model per tier (checked on openrouter.ai, 1 Dec 2026). Override with OPENROUTER_MODEL_FAST / _BALANCED / _DEEP. */
+export const OPENROUTER_DEFAULT_MODELS: Record<ModelTier, string> = {
+  // Extraction, observations, tags: small, quick, 256K context.
+  fast: 'google/gemma-4-26b-a4b-it:free',
+  // Patterns, clustering, insight drafts: larger model, 1M context.
+  balanced: 'nvidia/nemotron-3-ultra-550b-a55b:free',
+  deep: 'nvidia/nemotron-3-ultra-550b-a55b:free',
+};
+
+/** Tried when the tier's model is busy or down (free models are rate limited). Override with OPENROUTER_MODEL_BACKUP. */
+export const OPENROUTER_DEFAULT_BACKUP = 'google/gemma-4-31b-it:free';
+
+export interface OpenRouterOptions {
+  models?: Partial<Record<ModelTier, string>>;
+  backup?: string | null;
+  /** For tests. */
+  fetch?: typeof fetch;
+  /** Sent as HTTP-Referer so runs show up under the app on openrouter.ai. */
+  appUrl?: string;
+}
+
+interface ChatCompletion {
+  model?: string;
+  choices?: { finish_reason?: string | null; message?: { content?: string | null } }[];
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
+  error?: { message?: string; code?: number };
+}
+
+export class OpenRouterProvider implements AIProvider {
+  readonly id = 'openrouter';
+  /** Only :free models are used, so runs cost nothing and skip the monthly cap. */
+  readonly free = true;
+
+  constructor(
+    private readonly apiKey: string,
+    private readonly options: OpenRouterOptions = {},
+  ) {}
+
+  modelFor(tier: ModelTier): string {
+    return this.options.models?.[tier] ?? OPENROUTER_DEFAULT_MODELS[tier];
+  }
+
+  async runTask<I, O>(task: AITask<I, O>, input: I): Promise<AIProviderResult> {
+    const model = this.modelFor(task.tier);
+    const backup =
+      this.options.backup === undefined ? OPENROUTER_DEFAULT_BACKUP : this.options.backup;
+    const models = [model, ...(backup && backup !== model ? [backup] : [])];
+    const schema = z.toJSONSchema(task.output as z.ZodType, { target: 'draft-7' });
+
+    const doFetch = this.options.fetch ?? fetch;
+    let response: Response;
+    try {
+      response = await doFetch(OPENROUTER_URL, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.apiKey}`,
+          'Content-Type': 'application/json',
+          ...(this.options.appUrl ? { 'HTTP-Referer': this.options.appUrl } : {}),
+          'X-Title': 'Resigna (test)',
+        },
+        body: JSON.stringify({
+          model,
+          // OpenRouter tries these in order when one is rate limited or down.
+          models,
+          max_tokens: task.maxOutputTokens ?? 8000,
+          temperature: 0.2,
+          messages: [
+            {
+              role: 'system',
+              // Not every free endpoint enforces response_format, so the schema is in the prompt too.
+              content: `${task.system}\n\nReply with one JSON object only, no prose and no code fences. It must match this JSON schema:\n${JSON.stringify(schema)}`,
+            },
+            { role: 'user', content: task.buildPrompt(input) },
+          ],
+          response_format: {
+            type: 'json_schema',
+            json_schema: { name: task.id.replace(/[^a-zA-Z0-9_-]/g, '_'), strict: false, schema },
+          },
+        }),
+        signal: AbortSignal.timeout(110_000),
+      });
+    } catch (error) {
+      throw new Error(
+        `Couldn't reach OpenRouter: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+
+    const body = (await response.json().catch(() => ({}))) as ChatCompletion;
+    if (!response.ok || body.error) {
+      const status = body.error?.code ?? response.status;
+      if (status === 429) {
+        throw new Error(
+          'The free model is busy or the daily free limit is used up. Try again in a minute.',
+        );
+      }
+      if (status === 401) throw new Error('OpenRouter rejected the API key (OPENROUTER_API_KEY).');
+      throw new Error(`OpenRouter error ${status}: ${body.error?.message ?? 'no details'}`);
+    }
+
+    const usedModel = body.model ?? model;
+    const usage = {
+      inputTokens: body.usage?.prompt_tokens ?? 0,
+      outputTokens: body.usage?.completion_tokens ?? 0,
+      costUsd: 0,
+    };
+    const choice = body.choices?.[0];
+    if (choice?.finish_reason === 'length') {
+      throw new Error('The reply was too long and was cut off. Try a shorter source.');
+    }
+    const text = choice?.message?.content ?? '';
+    const output = parseJson(text);
+    if (output === undefined) {
+      throw new Error(`${usedModel} returned something that was not JSON.`);
+    }
+    return { output, usage, model: usedModel };
+  }
+}
+
+/** The JSON object in a reply, tolerating code fences or a sentence around it. */
+export function parseJson(text: string): unknown {
+  const trimmed = text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '');
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    const start = trimmed.indexOf('{');
+    const end = trimmed.lastIndexOf('}');
+    if (start === -1 || end <= start) return undefined;
+    try {
+      return JSON.parse(trimmed.slice(start, end + 1));
+    } catch {
+      return undefined;
+    }
+  }
+}
