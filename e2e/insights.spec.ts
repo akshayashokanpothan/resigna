@@ -87,6 +87,8 @@ test.describe('Insights', () => {
     await expect(card).toContainText('The participant runs into trouble with “invoice”.');
     await expect(card).toContainText('AI suggestion');
     await expect(card).toContainText('Low confidence');
+    // A draft is one line; its details open under it.
+    await card.getByRole('button', { name: 'Show details' }).click();
     await expect(card).toContainText(
       'Why low: 1 of 1 participant, 2 supporting quotes, 1 quote pushes back (P01).',
     );

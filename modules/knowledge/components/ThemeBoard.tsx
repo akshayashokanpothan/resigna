@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
+import { AITag } from '@/modules/ai/components/SuggestionRow';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
 import { Badge } from '@/shared/components/Badge';
@@ -423,33 +424,33 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
                     )}
                   </div>
                   {isSuggestion && (
-                    <div className="flex flex-col gap-2">
-                      <span className="flex items-center gap-1.5">
-                        <Badge tone="accent">AI suggestion</Badge>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <AITag />
+                      <span
+                        className="min-w-0 flex-1 truncate type-caption text-fg-secondary"
+                        title={t.aiRationale ?? undefined}
+                      >
+                        {t.aiRationale}
                       </span>
-                      {t.aiRationale && (
-                        <p className="type-caption text-fg-secondary">{t.aiRationale}</p>
-                      )}
                       {!readOnly && (
-                        <div className="flex gap-2">
-                          <Button
+                        <>
+                          <IconButton
+                            icon={Check}
                             size="sm"
-                            leadingIcon={Check}
+                            variant="primary"
+                            label="Accept"
                             disabled={actions.review.isPending}
                             onClick={() => actions.review.mutate({ id: t.id, accept: true })}
-                          >
-                            Accept
-                          </Button>
-                          <Button
+                          />
+                          <IconButton
+                            icon={X}
                             size="sm"
-                            variant="ghost"
-                            leadingIcon={X}
+                            label="Dismiss"
+                            tooltipSide="left"
                             disabled={actions.review.isPending}
                             onClick={() => actions.review.mutate({ id: t.id, accept: false })}
-                          >
-                            Dismiss
-                          </Button>
-                        </div>
+                          />
+                        </>
                       )}
                     </div>
                   )}
@@ -539,12 +540,15 @@ function ThemeCard({
       )}
     >
       {suggestion && (
-        <div className="flex flex-col gap-1.5" data-testid="theme-member-suggestion">
-          <span>
-            <Badge tone="accent">AI suggestion</Badge>
-          </span>
+        <div className="flex min-w-0 items-center gap-1.5" data-testid="theme-member-suggestion">
+          <AITag />
           {suggestion.aiRationale && (
-            <p className="type-caption text-fg-secondary">{suggestion.aiRationale}</p>
+            <span
+              className="min-w-0 flex-1 truncate type-caption text-fg-secondary"
+              title={suggestion.aiRationale}
+            >
+              {suggestion.aiRationale}
+            </span>
           )}
         </div>
       )}

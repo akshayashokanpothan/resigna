@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Check, EyeOff, MessageSquarePlus, Pencil, Quote, Tag as TagIcon, X } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
-import { Badge } from '@/shared/components/Badge';
+import { AITag, SUGGESTION_LIST, SuggestionRow } from '@/modules/ai/components/SuggestionRow';
 import { Button } from '@/shared/components/Button';
 import { IconButton } from '@/shared/components/IconButton';
 import { Skeleton } from '@/shared/components/Skeleton';
@@ -180,44 +180,42 @@ export function AISuggestionsPanel({
               )
             }
           />
-          <ul className="flex flex-col gap-2">
+          <ul className={SUGGESTION_LIST}>
             {s.evidence.map((e) => {
               const who = e.participantId ? participantLabels.get(e.participantId) : null;
               return (
-                <li
-                  key={e.id}
-                  id={`suggestion-${e.id}`}
-                  className={cn(
-                    'flex flex-col gap-2 rounded-control border border-dashed bg-surface p-3',
-                    focusedId === e.id
-                      ? 'border-accent bg-accent-subtle/40'
-                      : 'border-accent-border',
-                  )}
-                >
-                  <button
-                    type="button"
-                    onClick={() => onFocusEvidence(e.id)}
-                    className="text-left type-body-sm text-fg focus-ring rounded-xs"
-                    aria-label={`Show in source: ${e.content.slice(0, 80)}`}
+                <li key={e.id} id={`suggestion-${e.id}`}>
+                  <SuggestionRow
+                    highlighted={focusedId === e.id}
+                    tag={<AITag />}
+                    title={
+                      <button
+                        type="button"
+                        onClick={() => onFocusEvidence(e.id)}
+                        className="block w-full truncate rounded-xs text-left focus-ring"
+                        aria-label={`Show in source: ${e.content.slice(0, 80)}`}
+                      >
+                        <span>“{e.content}”</span>
+                      </button>
+                    }
+                    titleHint={e.content}
+                    meta={
+                      who ?? (e.speaker ? <span className="font-mono">{e.speaker}</span> : null)
+                    }
+                    actions={
+                      !readOnly && (
+                        <ReviewButtons
+                          onAccept={() => review.evidence.mutate({ ids: [e.id], accept: true })}
+                          onDismiss={() => review.evidence.mutate({ ids: [e.id], accept: false })}
+                          disabled={review.evidence.isPending}
+                          label="evidence"
+                        />
+                      )
+                    }
                   >
-                    <span className="line-clamp-4">“{e.content}”</span>
-                  </button>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge tone="accent">AI suggestion</Badge>
-                    {who && <Badge tone="neutral">{who}</Badge>}
-                    {!who && e.speaker && (
-                      <span className="font-mono type-caption text-fg-secondary">{e.speaker}</span>
-                    )}
-                  </div>
-                  {e.aiRationale && <Why>{e.aiRationale}</Why>}
-                  {!readOnly && (
-                    <ReviewButtons
-                      onAccept={() => review.evidence.mutate({ ids: [e.id], accept: true })}
-                      onDismiss={() => review.evidence.mutate({ ids: [e.id], accept: false })}
-                      disabled={review.evidence.isPending}
-                      label="evidence"
-                    />
-                  )}
+                    <p className="type-body-sm text-fg">“{e.content}”</p>
+                    {e.aiRationale && <Why>{e.aiRationale}</Why>}
+                  </SuggestionRow>
                 </li>
               );
             })}
@@ -236,44 +234,47 @@ export function AISuggestionsPanel({
             Confirmed personal data is hidden from AI from now on. The source text itself never
             changes.
           </p>
-          <ul className="flex flex-col gap-2">
+          <ul className={cn(SUGGESTION_LIST, 'border-border-strong')}>
             {s.personalData.map((f) => (
-              <li
-                key={f.id}
-                id={`pii-${f.id}`}
-                className={cn(
-                  'flex flex-col gap-2 rounded-control border border-dashed bg-surface p-3',
-                  focusedId === `pii:${f.id}` ? 'border-warning' : 'border-border-strong',
-                )}
-              >
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono type-body-sm text-fg">{f.content}</span>
-                  <Badge tone="warning">{PII_LABELS[f.category]}</Badge>
-                  <Badge tone={f.detector === 'ai' ? 'accent' : 'neutral'}>
-                    {f.detector === 'ai' ? 'AI suggestion' : 'Pattern match'}
-                  </Badge>
-                </div>
-                {f.rationale && <Why>{f.rationale}</Why>}
-                {!readOnly && (
-                  <div className="flex gap-2">
-                    <Button
-                      size="sm"
-                      leadingIcon={EyeOff}
-                      disabled={review.pii.isPending}
-                      onClick={() => review.pii.mutate({ id: f.id, accept: true })}
+              <li key={f.id} id={`pii-${f.id}`}>
+                <SuggestionRow
+                  highlighted={focusedId === `pii:${f.id}`}
+                  tag={
+                    <AITag
+                      tone={f.detector === 'ai' ? 'accent' : 'neutral'}
+                      srText={f.detector === 'ai' ? ' suggestion' : ''}
                     >
-                      Hide from AI
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={review.pii.isPending}
-                      onClick={() => review.pii.mutate({ id: f.id, accept: false })}
-                    >
-                      Not personal data
-                    </Button>
-                  </div>
-                )}
+                      {f.detector === 'ai' ? 'AI' : 'Pattern match'}
+                    </AITag>
+                  }
+                  title={<span className="font-mono">{f.content}</span>}
+                  titleHint={f.content}
+                  meta={<span className="text-warning-text">{PII_LABELS[f.category]}</span>}
+                  actions={
+                    !readOnly && (
+                      <>
+                        <IconButton
+                          icon={EyeOff}
+                          size="sm"
+                          variant="primary"
+                          label="Hide from AI"
+                          disabled={review.pii.isPending}
+                          onClick={() => review.pii.mutate({ id: f.id, accept: true })}
+                        />
+                        <IconButton
+                          icon={X}
+                          size="sm"
+                          label="Not personal data"
+                          tooltipSide="left"
+                          disabled={review.pii.isPending}
+                          onClick={() => review.pii.mutate({ id: f.id, accept: false })}
+                        />
+                      </>
+                    )
+                  }
+                >
+                  {f.rationale ? <Why>{f.rationale}</Why> : null}
+                </SuggestionRow>
               </li>
             ))}
           </ul>
@@ -287,43 +288,45 @@ export function AISuggestionsPanel({
             title="Observations"
             count={s.observations.length}
           />
-          <ul className="flex flex-col gap-2">
+          <ul className={SUGGESTION_LIST}>
             {s.observations.map((o) => (
-              <li
-                key={o.id}
-                className="flex flex-col gap-2 rounded-control border border-dashed border-accent-border bg-surface p-3"
-              >
-                <p className="type-body-sm text-fg">{o.content}</p>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge tone="accent">AI suggestion</Badge>
-                  {o.kind && <Badge tone="neutral">{OBSERVATION_KIND_LABELS[o.kind]}</Badge>}
-                </div>
-                {o.aiRationale && <Why>{o.aiRationale}</Why>}
-                <ul
-                  className="flex flex-col gap-1 border-l-2 border-accent-border pl-2"
-                  aria-label="Evidence it rests on"
+              <li key={o.id}>
+                <SuggestionRow
+                  tag={<AITag />}
+                  title={o.content}
+                  titleHint={o.content}
+                  meta={o.kind ? OBSERVATION_KIND_LABELS[o.kind] : null}
+                  actions={
+                    !readOnly && (
+                      <ReviewButtons
+                        onAccept={() => review.observation.mutate({ id: o.id, accept: true })}
+                        onEdit={() => onEditObservation(o)}
+                        onDismiss={() => review.observation.mutate({ id: o.id, accept: false })}
+                        disabled={review.observation.isPending}
+                        label="observation"
+                      />
+                    )
+                  }
                 >
-                  {o.evidence.map((ev) => (
-                    <li key={ev.linkId}>
-                      <button
-                        type="button"
-                        onClick={() => onFocusEvidence(ev.evidenceId)}
-                        className="text-left type-caption text-fg-secondary hover:text-fg focus-ring rounded-xs"
-                      >
-                        <span className="line-clamp-2">“{ev.content}”</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {!readOnly && (
-                  <ReviewButtons
-                    onAccept={() => review.observation.mutate({ id: o.id, accept: true })}
-                    onEdit={() => onEditObservation(o)}
-                    onDismiss={() => review.observation.mutate({ id: o.id, accept: false })}
-                    disabled={review.observation.isPending}
-                    label="observation"
-                  />
-                )}
+                  <p className="type-body-sm text-fg">{o.content}</p>
+                  {o.aiRationale && <Why>{o.aiRationale}</Why>}
+                  <ul
+                    className="flex flex-col gap-1 border-l-2 border-accent-border pl-2"
+                    aria-label="Evidence it rests on"
+                  >
+                    {o.evidence.map((ev) => (
+                      <li key={ev.linkId}>
+                        <button
+                          type="button"
+                          onClick={() => onFocusEvidence(ev.evidenceId)}
+                          className="text-left type-caption text-fg-secondary hover:text-fg focus-ring rounded-xs"
+                        >
+                          <span className="line-clamp-2">“{ev.content}”</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </SuggestionRow>
               </li>
             ))}
           </ul>
@@ -333,32 +336,34 @@ export function AISuggestionsPanel({
       {show('tags') && (
         <section className="flex flex-col gap-2" aria-label="Suggested tags">
           <SectionHeader icon={TagIcon} title="Tags" count={s.tags.length} />
-          <ul className="flex flex-col gap-2">
+          <ul className={SUGGESTION_LIST}>
             {s.tags.map((t) => (
-              <li
-                key={t.id}
-                className="flex flex-col gap-1.5 rounded-control border border-dashed border-accent-border bg-surface p-3"
-              >
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge tone="accent">{t.tag.name}</Badge>
-                  {t.tagIsNew && <span className="type-caption text-fg-secondary">new tag</span>}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onFocusEvidence(t.evidenceId)}
-                  className="text-left type-caption text-fg-secondary hover:text-fg focus-ring rounded-xs"
+              <li key={t.id}>
+                <SuggestionRow
+                  tag={<AITag />}
+                  title={<span className="type-label text-accent-text">{t.tag.name}</span>}
+                  titleHint={t.tag.name}
+                  meta={t.tagIsNew ? 'new tag' : null}
+                  actions={
+                    !readOnly && (
+                      <ReviewButtons
+                        onAccept={() => review.tag.mutate({ suggestion: t, accept: true })}
+                        onDismiss={() => review.tag.mutate({ suggestion: t, accept: false })}
+                        disabled={review.tag.isPending}
+                        label="tag"
+                      />
+                    )
+                  }
                 >
-                  <span className="line-clamp-2">on “{t.evidenceContent}”</span>
-                </button>
-                {t.rationale && <Why>{t.rationale}</Why>}
-                {!readOnly && (
-                  <ReviewButtons
-                    onAccept={() => review.tag.mutate({ suggestion: t, accept: true })}
-                    onDismiss={() => review.tag.mutate({ suggestion: t, accept: false })}
-                    disabled={review.tag.isPending}
-                    label="tag"
-                  />
-                )}
+                  <button
+                    type="button"
+                    onClick={() => onFocusEvidence(t.evidenceId)}
+                    className="text-left type-caption text-fg-secondary hover:text-fg focus-ring rounded-xs"
+                  >
+                    <span className="line-clamp-2">on “{t.evidenceContent}”</span>
+                  </button>
+                  {t.rationale && <Why>{t.rationale}</Why>}
+                </SuggestionRow>
               </li>
             ))}
           </ul>
@@ -382,28 +387,26 @@ function ReviewButtons({
   label: string;
 }) {
   return (
-    <div className="flex items-center gap-1">
-      <Button size="sm" leadingIcon={Check} disabled={disabled} onClick={onAccept}>
-        Accept
-      </Button>
+    <>
+      <IconButton
+        icon={Check}
+        size="sm"
+        variant="primary"
+        label="Accept"
+        disabled={disabled}
+        onClick={onAccept}
+      />
       {onEdit && (
-        <Button
-          size="sm"
-          variant="secondary"
-          leadingIcon={Pencil}
-          disabled={disabled}
-          onClick={onEdit}
-        >
-          Edit
-        </Button>
+        <IconButton icon={Pencil} size="sm" label="Edit" disabled={disabled} onClick={onEdit} />
       )}
       <IconButton
         icon={X}
         label={`Dismiss ${label} suggestion`}
         size="sm"
+        tooltipSide="left"
         disabled={disabled}
         onClick={onDismiss}
       />
-    </div>
+    </>
   );
 }
