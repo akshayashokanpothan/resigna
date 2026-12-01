@@ -21,11 +21,15 @@ export const ROUTES = {
       | 'themes'
       | 'insights'
       | 'opportunities'
-      | 'decisions',
+      | 'decisions'
+      | 'artifacts',
   ) => (tab ? `/projects/${id}?tab=${tab}` : `/projects/${id}`),
   study: (projectId: string, studyId: string) => `/projects/${projectId}/studies/${studyId}`,
   source: (projectId: string, sourceId: string, evidenceId?: string) =>
     `/projects/${projectId}/sources/${sourceId}${evidenceId ? `?evidence=${evidenceId}` : ''}`,
+  artifact: (projectId: string, artifactId: string) =>
+    `/projects/${projectId}/artifacts/${artifactId}`,
+  artifacts: '/artifacts',
   participant: (projectId: string, participantId: string) =>
     `/projects/${projectId}/participants/${participantId}`,
   research: (query?: string) => (query ? `/research?q=${encodeURIComponent(query)}` : '/research'),

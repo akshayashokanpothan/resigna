@@ -1,0 +1,273 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { History, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { useCurrentUser } from '@/modules/auth';
+import { useInsights } from '@/modules/knowledge';
+import { useProject } from '@/modules/projects';
+import { PageActions } from '@/modules/shell';
+import { Badge } from '@/shared/components/Badge';
+import { Button, buttonVariants } from '@/shared/components/Button';
+import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog';
+import { NetworkError, NotFound } from '@/shared/components/ErrorPage';
+import { IconButton } from '@/shared/components/IconButton';
+import { Notification } from '@/shared/components/Notification';
+import { Skeleton } from '@/shared/components/Skeleton';
+import { ROUTES } from '@/shared/constants/routes';
+import { cn } from '@/shared/utils/cn';
+import { formatRelativeDate } from '@/shared/utils/format';
+import { ARTIFACT_TYPE_LABELS, flaggedLines } from '../domain/persona.domain';
+import { useArtifact, useArtifactActions, useArtifactVersion } from '../hooks/use-artifacts';
+import type { ArtifactVersionSummary, PersonaDoc } from '../types/artifacts.types';
+import { PersonaEditor } from './PersonaEditor';
+import { PersonaView } from './PersonaView';
+
+interface ArtifactDetailProps {
+  projectId: string;
+  artifactId: string;
+  participantLabels: Map<string, string>;
+}
+
+function versionNote(v: ArtifactVersionSummary): string {
+  if (v.restoredFrom) return `Restored version ${v.restoredFrom}`;
+  if (v.origin === 'ai') return 'Saved from an AI draft';
+  if (v.origin === 'import') return 'Imported';
+  return 'Edited';
+}
+
+/**
+ * One persona (Phase 6b): read it with every citation, edit it (a save is a
+ * new version), look back at any version and restore it (a restore is a new
+ * version too; history is never rewritten). Lines whose citations no longer
+ * hold are flagged.
+ */
+export function ArtifactDetail({ projectId, artifactId, participantLabels }: ArtifactDetailProps) {
+  const router = useRouter();
+  const { user } = useCurrentUser();
+  const { data: project } = useProject(projectId);
+  const artifact = useArtifact(projectId, artifactId);
+  const insights = useInsights(projectId);
+  const actions = useArtifactActions(projectId, user?.id);
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<PersonaDoc | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const a = artifact.data;
+  const currentId = a?.currentVersionId ?? null;
+  const shownId = viewing ?? currentId;
+  const version = useArtifactVersion(projectId, shownId);
+
+  if (artifact.isLoading) {
+    return (
+      <div className="px-6 py-6" role="status" aria-live="polite">
+        <span className="sr-only">Loading persona</span>
+        <Skeleton className="mb-3 h-7 w-64" />
+        <Skeleton className="mb-8 h-4 w-96" />
+        <Skeleton className="h-96 w-full rounded-card" />
+      </div>
+    );
+  }
+  if (artifact.isError) return <NetworkError onRetry={() => artifact.refetch()} />;
+  if (!a || a.projectId !== projectId) {
+    return (
+      <NotFound
+        resource="Artifact"
+        action={
+          <Link
+            href={ROUTES.project(projectId, 'artifacts')}
+            className={buttonVariants({ variant: 'secondary' })}
+          >
+            Back to artifacts
+          </Link>
+        }
+      />
+    );
+  }
+
+  const readOnly = project?.status === 'archived';
+  const isOld = !!viewing && viewing !== currentId;
+  const shown = a.versions.find((v) => v.id === shownId);
+  const doc = version.data?.doc;
+  const flags = doc ? flaggedLines(doc) : 0;
+  const accepted = (insights.data ?? []).filter((i) => i.validationStatus === 'accepted');
+
+  return (
+    <div className="flex min-h-full flex-col">
+      <PageActions>
+        {!readOnly && !editing && (
+          <>
+            <IconButton
+              icon={Pencil}
+              label="Edit persona"
+              size="sm"
+              disabled={!doc || isOld}
+              onClick={() => doc && setEditing(structuredClone(doc))}
+            />
+            <IconButton
+              icon={Trash2}
+              label="Delete persona"
+              size="sm"
+              onClick={() => setDeleting(true)}
+            />
+          </>
+        )}
+      </PageActions>
+
+      <div className="flex flex-col gap-2 border-b border-border px-5 py-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="neutral">{ARTIFACT_TYPE_LABELS[a.type]}</Badge>
+          {shown && <Badge tone={isOld ? 'warning' : 'accent'}>Version {shown.version}</Badge>}
+          {flags > 0 && !editing && (
+            <Badge tone="warning">
+              {flags} {flags === 1 ? 'line needs' : 'lines need'} a look
+            </Badge>
+          )}
+        </div>
+        <h1 className="type-heading-md text-fg">{a.title}</h1>
+      </div>
+
+      <div className="flex flex-1 flex-col gap-4 p-5 lg:flex-row lg:items-start">
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          {isOld && shown && (
+            <Notification
+              tone="info"
+              title={`You're looking at version ${shown.version}`}
+              action={
+                !readOnly && doc ? (
+                  <Button
+                    size="sm"
+                    leadingIcon={RotateCcw}
+                    isLoading={actions.restore.isPending}
+                    loadingText="Restoring…"
+                    onClick={async () => {
+                      try {
+                        await actions.restore.mutateAsync({
+                          artifactId,
+                          doc,
+                          version: shown.version,
+                        });
+                        setViewing(null);
+                      } catch {
+                        // The mutation shows the error.
+                      }
+                    }}
+                  >
+                    Restore this version
+                  </Button>
+                ) : undefined
+              }
+            >
+              Restoring saves it as a new version. Every version stays in the history.
+            </Notification>
+          )}
+          {flags > 0 && !editing && !isOld && (
+            <Notification tone="warning" title="Some lines have lost their footing">
+              What they cite was deleted, dismissed, or hidden because a participant withdrew
+              consent. Edit the persona to cite something else or remove the line.
+            </Notification>
+          )}
+
+          {editing ? (
+            <>
+              <PersonaEditor
+                projectId={projectId}
+                value={editing}
+                onChange={setEditing}
+                insights={accepted}
+                participantLabels={participantLabels}
+              />
+              <div className="flex justify-end gap-2">
+                <Button
+                  variant="secondary"
+                  disabled={actions.save.isPending}
+                  onClick={() => setEditing(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  isLoading={actions.save.isPending}
+                  loadingText="Saving…"
+                  onClick={async () => {
+                    try {
+                      await actions.save.mutateAsync({ artifactId, doc: editing });
+                      setEditing(null);
+                      setViewing(null);
+                    } catch {
+                      // The mutation shows the error.
+                    }
+                  }}
+                >
+                  Save as new version
+                </Button>
+              </div>
+            </>
+          ) : version.isLoading || !doc ? (
+            version.isError ? (
+              <NetworkError onRetry={() => version.refetch()} />
+            ) : (
+              <Skeleton className="h-96 w-full rounded-card" />
+            )
+          ) : (
+            <PersonaView projectId={projectId} doc={doc} showName={false} />
+          )}
+        </div>
+
+        <aside
+          aria-label="Version history"
+          className="flex w-full shrink-0 flex-col gap-2 rounded-card border border-border bg-surface-raised p-3 lg:w-64"
+        >
+          <h2 className="flex items-center gap-1.5 type-label text-fg">
+            <History size={14} aria-hidden="true" />
+            Versions
+          </h2>
+          <ol role="list" aria-label="Versions" className="flex flex-col gap-1">
+            {a.versions.map((v) => {
+              const selected = v.id === shownId;
+              return (
+                <li key={v.id}>
+                  <button
+                    type="button"
+                    disabled={!!editing}
+                    aria-current={selected ? 'true' : undefined}
+                    onClick={() => setViewing(v.id === currentId ? null : v.id)}
+                    className={cn(
+                      'flex w-full flex-col items-start rounded-sm px-2 py-1.5 text-left transition-colors focus-ring disabled:opacity-60',
+                      selected ? 'bg-accent-subtle' : 'hover:bg-layer-hover',
+                    )}
+                  >
+                    <span className="flex items-center gap-1.5 text-[13px] font-medium text-fg">
+                      Version {v.version}
+                      {v.id === currentId && <Badge tone="accent">Current</Badge>}
+                    </span>
+                    <span className="type-caption text-fg-secondary">
+                      {versionNote(v)} · {formatRelativeDate(v.createdAt)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </aside>
+      </div>
+
+      <ConfirmDeleteDialog
+        open={deleting}
+        title="Delete this persona?"
+        description="Its versions are deleted with it. The insights and quotes it cites stay. You can't undo this."
+        confirmLabel="Delete persona"
+        isPending={actions.remove.isPending}
+        onClose={() => setDeleting(false)}
+        onConfirm={async () => {
+          try {
+            await actions.remove.mutateAsync(artifactId);
+            router.push(ROUTES.project(projectId, 'artifacts'));
+          } catch {
+            setDeleting(false);
+          }
+        }}
+      />
+    </div>
+  );
+}

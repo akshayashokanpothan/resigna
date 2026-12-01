@@ -49,6 +49,12 @@ export const queryKeys = {
     opportunities: (projectId: string) => ['research', projectId, 'opportunities'] as const,
     decisions: (projectId: string) => ['research', projectId, 'decisions'] as const,
     insightRisks: (projectId: string) => ['research', projectId, 'insight-risks'] as const,
+    artifacts: (projectId: string) => ['research', projectId, 'artifacts'] as const,
+    artifact: (projectId: string, artifactId: string) =>
+      ['research', projectId, 'artifact', artifactId] as const,
+    artifactVersion: (projectId: string, versionId: string) =>
+      ['research', projectId, 'artifact-version', versionId] as const,
+    workspaceArtifacts: (workspaceId: string) => ['research', 'artifacts', workspaceId] as const,
     signals: (projectId: string) => ['research', projectId, 'signals'] as const,
     related: (kind: string, id: string) => ['research', 'related', kind, id] as const,
     overview: (workspaceId: string) => ['research', 'overview', workspaceId] as const,
