@@ -281,3 +281,39 @@
     }
   }
 }
+
+/* ── Paper (6d): light colours for printing and saving as PDF ──────────────────── */
+.paper {
+  /* Utilities read the brand primitives directly (@theme inline), so paper swaps those. */
+  color-scheme: light;
+  --resigna-bg: #ffffff;
+  --resigna-surface: #ffffff;
+  --resigna-surface-elevated: #ffffff;
+  --resigna-border: #d9dde3;
+  --resigna-text-primary: #111827;
+  --resigna-text-secondary: #4b5563;
+  --resigna-text-muted: #6b7280;
+  --resigna-gray-hover: #f3f4f6;
+  --resigna-gray-selected: #e5e7eb;
+  --resigna-gray-strong: #9ca3af;
+  --resigna-accent-light: #4c3fd1;
+  --resigna-warning: #b45309;
+  --resigna-danger-light: #b91c1c;
+  background: #ffffff;
+  color: #111827;
+}
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+  }
+  .paper table,
+  .paper section,
+  .paper li {
+    break-inside: avoid;
+  }
+}

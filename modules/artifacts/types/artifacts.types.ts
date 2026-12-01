@@ -189,3 +189,23 @@ export interface ArtifactDraftResult {
   dropped: number;
   draft: ArtifactDraft;
 }
+
+// Sharing (6d) ----------------------------------------------------------------------------
+
+/** A read-only link to an artifact, for people without an account. */
+export interface ArtifactShare {
+  id: string;
+  token: string;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+/** What a share link shows (shared_artifact): ids, sources and people left out. */
+export interface SharedArtifact {
+  type: string;
+  title: string;
+  version: number;
+  updatedAt: string;
+  doc: ArtifactDoc;
+}

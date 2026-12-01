@@ -9,8 +9,8 @@ import { templateOf, type SectionDef } from '../domain/templates';
 import type { ArtifactDoc, ArtifactLine, Cite, Stage } from '../types/artifacts.types';
 
 /** Where a citation opens: the card it names, or the quote in its source. */
-export function citeHref(projectId: string, cite: Cite): string | null {
-  if (!cite.id) return null;
+export function citeHref(projectId: string | null, cite: Cite): string | null {
+  if (!projectId || !cite.id || cite.id === 'shared') return null;
   switch (cite.kind) {
     case 'insight':
       return `${ROUTES.project(projectId, 'insights')}#insight-${cite.id}`;
@@ -33,7 +33,7 @@ export function CiteChip({
   cite,
   onRemove,
 }: {
-  projectId: string;
+  projectId: string | null;
   cite: Cite;
   onRemove?: () => void;
 }) {
@@ -68,7 +68,12 @@ export function CiteChip({
           {body}
         </Link>
       ) : (
-        <span className={chip} aria-label={name} title={cite.label} role="note">
+        <span
+          className={chip}
+          aria-label={name}
+          title={cite.label}
+          role={cite.risk ? 'note' : undefined}
+        >
           {body}
         </span>
       )}
@@ -102,7 +107,7 @@ export function LineFlag({ line, section }: { line: ArtifactLine; section?: Sect
   );
 }
 
-function QuoteLine({ projectId, line }: { projectId: string; line: ArtifactLine }) {
+function QuoteLine({ projectId, line }: { projectId: string | null; line: ArtifactLine }) {
   const quote = line.cites.find((c) => c.kind === 'evidence');
   const hidden = !quote || !quote.id || quote.risk === 'consent_withdrawn' || !quote.label;
   return (
@@ -130,7 +135,7 @@ function QuoteLine({ projectId, line }: { projectId: string; line: ArtifactLine 
         {!hidden && quote && citeHref(projectId, quote) && (
           <Link
             href={citeHref(projectId, quote)!}
-            className="rounded-xs type-caption text-accent-text hover:underline focus-ring"
+            className="rounded-xs type-caption text-accent-text hover:underline focus-ring print:hidden"
           >
             Open in source
           </Link>
@@ -150,7 +155,7 @@ function Line({
   line,
   section,
 }: {
-  projectId: string;
+  projectId: string | null;
   line: ArtifactLine;
   section: SectionDef;
 }) {
@@ -165,7 +170,7 @@ function Line({
           ))}
         </div>
       )}
-      <LineFlag line={line} section={section} />
+      {projectId && <LineFlag line={line} section={section} />}
     </li>
   );
 }
@@ -176,7 +181,7 @@ function Section({
   lines,
   wide,
 }: {
-  projectId: string;
+  projectId: string | null;
   section: SectionDef;
   lines: ArtifactLine[];
   wide?: boolean;
@@ -191,7 +196,9 @@ function Section({
     >
       <header>
         <h3 className="type-heading-sm text-fg">{section.label}</h3>
-        <p className="type-caption text-fg-secondary">{section.hint}</p>
+        <p className="type-caption text-fg-secondary">
+          {section.quotes && !projectId ? 'Their own words, by participant code.' : section.hint}
+        </p>
       </header>
       {lines.length === 0 ? (
         <p className="type-caption text-fg-secondary">Nothing here yet.</p>
@@ -216,7 +223,7 @@ export function journeyColumns(doc: ArtifactDoc): (Stage | null)[] {
 }
 
 /** A journey map: stages across, lanes down; each cell lists its lines and what they cite. */
-function JourneyGrid({ projectId, doc }: { projectId: string; doc: ArtifactDoc }) {
+function JourneyGrid({ projectId, doc }: { projectId: string | null; doc: ArtifactDoc }) {
   const t = templateOf(doc.type);
   const columns = journeyColumns(doc);
   const ids = new Set(doc.stages.map((s) => s.id));
@@ -283,14 +290,19 @@ export function ArtifactView({
   doc,
   showName = true,
 }: {
-  projectId: string;
+  /** Null on a share link: nothing links into the project and no line is flagged. */
+  projectId: string | null;
   doc: ArtifactDoc;
   /** Off when the page title already shows the name. */
   showName?: boolean;
 }) {
   const t = templateOf(doc.type);
   return (
-    <article aria-label={`${t.label}: ${doc.name}`} className="flex flex-col gap-4">
+    <article
+      aria-label={`${t.label}: ${doc.name}`}
+      data-export="artifact"
+      className="flex flex-col gap-4"
+    >
       <header className="flex flex-col gap-1.5">
         <h2 className={showName ? 'type-heading-md text-fg' : 'sr-only'}>{doc.name}</h2>
         {doc.summary && <p className="max-w-3xl type-body text-fg">{doc.summary}</p>}

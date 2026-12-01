@@ -30,6 +30,11 @@ export const ROUTES = {
   artifact: (projectId: string, artifactId: string) =>
     `/projects/${projectId}/artifacts/${artifactId}`,
   artifacts: '/artifacts',
+  /** A read-only link anyone can open (6d). */
+  shared: (token: string) => `/s/${token}`,
+  /** The print layout of an artifact, for Save as PDF (6d). */
+  artifactPrint: (projectId: string, artifactId: string) =>
+    `/print/projects/${projectId}/artifacts/${artifactId}`,
   participant: (projectId: string, participantId: string) =>
     `/projects/${projectId}/participants/${participantId}`,
   research: (query?: string) => (query ? `/research?q=${encodeURIComponent(query)}` : '/research'),
