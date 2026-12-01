@@ -192,6 +192,20 @@ async function place(message: Extract<ToMain, { type: 'place' }>) {
       }
     }
 
+    // Resigna's colours: yellow observations, blue quotes (fixes boards made by older versions).
+    for (const { node, card } of current) {
+      if (node.type !== 'STICKY' || node.removed || card.kind === 'theme') continue;
+      const want = card.kind === 'evidence' ? QUOTE_FILL : OBSERVATION_FILL;
+      const fill = Array.isArray(node.fills) ? (node.fills as Paint[])[0] : undefined;
+      const c = fill && fill.type === 'SOLID' ? fill.color : null;
+      const same =
+        c &&
+        Math.abs(c.r - want.color.r) < 0.01 &&
+        Math.abs(c.g - want.color.g) < 0.01 &&
+        Math.abs(c.b - want.color.b) < 0.01;
+      if (!same) node.fills = [want];
+    }
+
     const sections = new Map<string, SectionNode>();
     for (const c of current) {
       if (c.node.type === 'SECTION' && !c.node.removed) sections.set(cardKey(c.card), c.node);
