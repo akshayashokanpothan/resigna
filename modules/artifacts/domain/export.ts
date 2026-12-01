@@ -48,7 +48,7 @@ export function toMarkdown(doc: ArtifactDoc): string {
     const ids = new Set(doc.stages.map((s) => s.id));
     const columns = [
       ...doc.stages.map((s) => ({ name: s.name, has: (l: ArtifactLine) => l.stage === s.id })),
-      { name: 'No stage yet', has: (l: ArtifactLine) => !l.stage || !ids.has(l.stage) },
+      { name: t.stages.none, has: (l: ArtifactLine) => !l.stage || !ids.has(l.stage) },
     ];
     for (const col of columns) {
       const lanes = t.sections

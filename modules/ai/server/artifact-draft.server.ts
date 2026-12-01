@@ -218,7 +218,7 @@ export async function runArtifactDraft(
       const o = run.output;
       const sections = new Set(DRAFT_SECTIONS[args.type]);
       const stages =
-        args.type === 'journey_map'
+        args.type === 'journey_map' || args.type === 'opportunity_map'
           ? o.stages
               .slice(0, 8)
               .map((name) => ({ id: crypto.randomUUID().slice(0, 8), name: name.trim() }))

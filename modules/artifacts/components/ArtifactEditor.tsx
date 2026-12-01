@@ -45,6 +45,8 @@ export function ArtifactEditor({
   participantLabels,
 }: ArtifactEditorProps) {
   const t = templateOf(value.type);
+  const cols = t.stages;
+  const One = cols ? cols.one[0]!.toUpperCase() + cols.one.slice(1) : '';
   const [citing, setCiting] = useState<{ section: SectionDef; lineId: string } | null>(null);
   const [addingQuotes, setAddingQuotes] = useState<string | null>(null);
 
@@ -111,17 +113,15 @@ export function ArtifactEditor({
         </div>
       </div>
 
-      {t.stages && (
+      {cols && (
         <section
-          aria-label="Edit stages"
+          aria-label={`Edit ${cols.label.toLowerCase()}`}
           className="flex flex-col gap-3 rounded-card border border-border bg-surface-raised p-4"
         >
           <header className="flex items-start justify-between gap-3">
             <div>
-              <h3 className="type-heading-sm text-fg">Stages</h3>
-              <p className="type-caption text-fg-secondary">
-                The steps of the journey, in order. They become the map’s columns.
-              </p>
+              <h3 className="type-heading-sm text-fg">{cols.label}</h3>
+              <p className="type-caption text-fg-secondary">{cols.hint}</p>
             </div>
             <Button
               size="sm"
@@ -131,11 +131,11 @@ export function ArtifactEditor({
               onClick={() =>
                 onChange({
                   ...value,
-                  stages: [...value.stages, newStage(`Stage ${value.stages.length + 1}`)],
+                  stages: [...value.stages, newStage(`${One} ${value.stages.length + 1}`)],
                 })
               }
             >
-              Add stage
+              Add {cols.one}
             </Button>
           </header>
           <ol role="list" className="flex flex-wrap gap-2">
@@ -143,7 +143,7 @@ export function ArtifactEditor({
               <li key={stage.id} className="flex items-center gap-1">
                 <Input
                   size="sm"
-                  aria-label={`Stage ${n + 1} name`}
+                  aria-label={`${One} ${n + 1} name`}
                   value={stage.name}
                   maxLength={60}
                   className="w-40"
@@ -159,7 +159,7 @@ export function ArtifactEditor({
                 <IconButton
                   icon={Trash2}
                   size="sm"
-                  label={`Remove stage ${n + 1}`}
+                  label={`Remove ${cols.one} ${n + 1}`}
                   onClick={() =>
                     onChange({ ...value, stages: value.stages.filter((s) => s.id !== stage.id) })
                   }
@@ -243,10 +243,10 @@ export function ArtifactEditor({
                           className="min-w-0 flex-1"
                         />
                       )}
-                      {t.stages && !isQuotes && (
+                      {cols && !isQuotes && (
                         <Select
                           size="sm"
-                          aria-label={`Stage for ${label} line ${n + 1}`}
+                          aria-label={`${One} for ${label} line ${n + 1}`}
                           value={
                             line.stage && value.stages.some((s) => s.id === line.stage)
                               ? line.stage
@@ -257,10 +257,10 @@ export function ArtifactEditor({
                           }
                           className="w-36"
                         >
-                          <option value="">No stage yet</option>
+                          <option value="">{cols.none}</option>
                           {value.stages.map((s) => (
                             <option key={s.id} value={s.id}>
-                              {s.name || 'Unnamed stage'}
+                              {s.name || `Unnamed ${cols.one}`}
                             </option>
                           ))}
                         </Select>
