@@ -118,7 +118,9 @@ export const config = {
      *   so the sign-in page and link previews can load them without a session
      * - api/auth/ (OAuth callback and email link routes must be public)
      * - api/inngest (background jobs; Inngest signs every request, see modules/jobs)
+     * - api/v1/ (public API for plugins and scripts; every call carries a Resigna token,
+     *   checked in modules/integrations, never a session cookie)
      */
-    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|brand/|icon\\.png|apple-icon\\.png|manifest\\.webmanifest|opengraph-image|twitter-image|api/auth/|api/inngest).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|brand/|icon\\.png|apple-icon\\.png|manifest\\.webmanifest|opengraph-image|twitter-image|api/auth/|api/inngest|api/v1/).*)',
   ],
 };

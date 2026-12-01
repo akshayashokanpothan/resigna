@@ -1,0 +1,197 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { signIn } from './support/auth';
+import { createConfirmedUser } from './support/users';
+
+/**
+ * Phase 7a, the API and plugin sign-in. A person makes a personal access
+ * token in Settings → Integrations and uses it against /api/v1; the FigJam
+ * plugin's device-code sign-in is approved in the browser; writes need a
+ * write token; revoking a token or disconnecting a plugin stops it.
+ */
+
+async function createProjectWithStudy(page: Page, name: string) {
+  await page.goto('/projects');
+  await page.getByRole('button', { name: 'New project' }).first().click();
+  await page.getByLabel('Name').fill(name);
+  await page.getByRole('button', { name: 'Create project' }).click();
+  await page.getByRole('tab', { name: /Studies/ }).click();
+  await page.getByRole('button', { name: 'New study' }).click();
+  const study = page.getByRole('dialog', { name: 'New study' });
+  await study.getByLabel('Title').fill(`${name} interviews`);
+  await study.getByRole('button', { name: 'Create study' }).click();
+  await expect(study).toBeHidden();
+}
+
+async function createToken(page: Page, name: string, access: 'Read only' | 'Read and write') {
+  await page.goto('/settings?tab=integrations');
+  await page.getByRole('button', { name: 'New token' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New personal access token' });
+  await dialog.getByLabel('Name').fill(name);
+  await dialog.getByLabel('Access').selectOption({ label: access });
+  await dialog.getByRole('button', { name: 'Create token' }).click();
+  const shown = page.getByRole('dialog', { name: 'Copy your new token' });
+  const token = await shown.getByLabel('New token').inputValue();
+  expect(token).toMatch(/^rsg_[0-9a-f]{64}$/);
+  await shown.getByRole('button', { name: 'Done' }).click();
+  return token;
+}
+
+const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+async function getJson(request: APIRequestContext, url: string, token: string) {
+  const res = await request.get(url, { headers: auth(token) });
+  expect(res.status(), url).toBe(200);
+  return res.json();
+}
+
+test.describe('API and plugin sign-in', () => {
+  test.beforeEach(async ({ page }) => {
+    await signIn(page, await createConfirmedUser('api'));
+  });
+
+  test('a personal token reads and writes through /api/v1, then stops when revoked', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(120_000);
+    await createProjectWithStudy(page, 'Checkout');
+
+    // Without a token, nothing.
+    expect((await request.get('/api/v1/projects')).status()).toBe(401);
+
+    const reader = await createToken(page, 'Read script', 'Read only');
+    const writer = await createToken(page, 'Sync script', 'Read and write');
+    await expect(page.getByText('Read script')).toBeVisible();
+    await expect(page.getByText('Sync script')).toBeVisible();
+
+    const me = await getJson(request, '/api/v1/me', reader);
+    expect(me.scopes).toEqual(['read']);
+    const { projects } = await getJson(request, '/api/v1/projects', reader);
+    expect(projects).toHaveLength(1);
+    const projectId: string = projects[0].id;
+    const base = `/api/v1/projects/${projectId}`;
+    const { studies } = await getJson(request, `${base}/studies`, reader);
+    expect(studies[0].title).toBe('Checkout interviews');
+    const { cursor: start } = await getJson(request, `${base}/changes`, reader);
+
+    // A read-only token can't write.
+    const refused = await request.post(`${base}/themes`, {
+      headers: auth(reader),
+      data: { name: 'Nope' },
+    });
+    expect(refused.status()).toBe(403);
+
+    // The plugin's writes: two draft themes, a draft observation, a move, a rename.
+    const a = await request.post(`${base}/themes`, {
+      headers: auth(writer),
+      data: { name: 'Trust', studyId: studies[0].id },
+    });
+    expect(a.status()).toBe(201);
+    const themeA: string = (await a.json()).theme.id;
+    const themeB: string = (
+      await (
+        await request.post(`${base}/themes`, { headers: auth(writer), data: { name: 'Speed' } })
+      ).json()
+    ).theme.id;
+    const obs = await request.post(`${base}/observations`, {
+      headers: auth(writer),
+      data: { content: 'People abandon checkout when shipping is a surprise', themeId: themeA },
+    });
+    expect(obs.status()).toBe(201);
+    const observationId: string = (await obs.json()).observation.id;
+    expect((await obs.json()).observation.status).toBe('draft');
+
+    const move = await request.post(`${base}/observations/${observationId}/move`, {
+      headers: auth(writer),
+      data: { toThemeId: themeB, fromThemeId: themeA },
+    });
+    expect(await move.json()).toEqual({ changed: true });
+    const rename = await request.patch(`${base}/themes/${themeA}`, {
+      headers: auth(writer),
+      data: { name: 'Trust and surprises' },
+    });
+    expect((await rename.json()).theme.name).toBe('Trust and surprises');
+
+    const { themes } = await getJson(request, `${base}/themes`, reader);
+    const byName = Object.fromEntries(
+      themes.map((t: { name: string; observations: { observationId: string }[] }) => [
+        t.name,
+        t.observations.map((o) => o.observationId),
+      ]),
+    );
+    expect(byName).toEqual({ 'Trust and surprises': [], Speed: [observationId] });
+
+    const feed = await getJson(request, `${base}/changes?since=${start}`, reader);
+    expect(feed.changes.map((c: { entity: string; op: string }) => `${c.entity}:${c.op}`)).toEqual([
+      'theme:insert',
+      'theme:insert',
+      'observation:insert',
+      'theme_observation:insert',
+      'theme_observation:delete',
+      'theme_observation:insert',
+      'theme:update',
+    ]);
+
+    // Someone else's project, or a made-up one, is not found.
+    expect(
+      (
+        await request.get('/api/v1/projects/00000000-0000-4000-8000-000000000000/themes', {
+          headers: auth(reader),
+        })
+      ).status(),
+    ).toBe(404);
+
+    // Revoke in Settings: the token stops working at once.
+    await page.goto('/settings?tab=integrations');
+    await page.getByRole('button', { name: 'Revoke Read script' }).click();
+    await page.getByRole('button', { name: 'Revoke token' }).click();
+    await expect(page.getByText('Read script', { exact: true })).toBeHidden();
+    expect((await request.get('/api/v1/me', { headers: auth(reader) })).status()).toBe(401);
+  });
+
+  test('the FigJam plugin signs in with a code approved in the browser', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(90_000);
+    const start = await request.post('/api/v1/auth/device', {
+      data: { clientName: 'FigJam plugin' },
+    });
+    expect(start.status()).toBe(200);
+    const device = await start.json();
+    expect(device.userCode).toMatch(/^[A-Z]{4}-[A-Z]{4}$/);
+    expect(device.interval).toBe(3);
+
+    const poll = () =>
+      request.post('/api/v1/auth/token', { data: { deviceCode: device.deviceCode } });
+    const pending = await poll();
+    expect(pending.status()).toBe(400);
+    expect((await pending.json()).error).toBe('authorization_pending');
+
+    // The person types the code (any case), checks it, and approves.
+    await page.goto('/connect');
+    await page.getByLabel('Code').fill(device.userCode.toLowerCase().replace('-', ' '));
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Connect FigJam plugin to Resigna?' }),
+    ).toBeVisible();
+    await expect(page.getByLabel('Sign-in code')).toHaveText(device.userCode);
+    await page.getByRole('button', { name: 'Approve' }).click();
+    await expect(page.getByRole('heading', { name: 'FigJam plugin is connected' })).toBeVisible();
+
+    await page.waitForTimeout(2_100); // the plugin waits between polls
+    const done = await poll();
+    expect(done.status()).toBe(200);
+    const { accessToken, scopes } = await done.json();
+    expect(scopes).toEqual(['read', 'write']);
+    expect((await getJson(request, '/api/v1/me', accessToken)).scopes).toEqual(['read', 'write']);
+    expect((await poll()).status()).toBe(400); // a code works once
+
+    // It shows under Connected plugins; disconnecting signs it out.
+    await page.goto('/settings?tab=integrations');
+    await page.getByRole('button', { name: 'Disconnect FigJam plugin' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click();
+    await expect(page.getByText('No plugins connected')).toBeVisible();
+    expect((await request.get('/api/v1/me', { headers: auth(accessToken) })).status()).toBe(401);
+  });
+});

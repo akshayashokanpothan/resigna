@@ -41,4 +41,7 @@ export const ROUTES = {
   settings: '/settings',
   settingsSection: (tab: string) => `/settings?tab=${tab}`,
   designSystem: '/design-system',
+  /** Where a person approves a plugin sign-in (7a): type the code, or open it with the code. */
+  connect: '/connect',
+  connectCode: (userCode: string) => `/connect/${encodeURIComponent(userCode)}`,
 } as const;
