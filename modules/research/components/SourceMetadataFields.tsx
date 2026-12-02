@@ -4,6 +4,7 @@ import type { FieldErrors, UseFormRegister } from 'react-hook-form';
 import { Checkbox } from '@/shared/components/Choice';
 import { Field } from '@/shared/components/Field';
 import { Input, Select } from '@/shared/components/Input';
+import { DateInput } from '@/shared/components/DateInput';
 import { CONSENT_META, SOURCE_TYPE_LABELS } from '../domain/research.domain';
 import { SOURCE_TITLE_MAX, type SourceMetadataValues } from '../schemas/research.schema';
 import { SOURCE_TYPES, type Participant } from '../types/research.types';
@@ -44,7 +45,7 @@ export function SourceMetadataFields({
           </Select>
         </Field>
         <Field id="source-date" label="Date conducted" optional error={errors.conductedAt?.message}>
-          <Input type="date" {...register('conductedAt')} />
+          <DateInput {...register('conductedAt')} />
         </Field>
       </div>
 
