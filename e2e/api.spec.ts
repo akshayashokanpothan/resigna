@@ -187,11 +187,12 @@ test.describe('API and plugin sign-in', () => {
     expect((await getJson(request, '/api/v1/me', accessToken)).scopes).toEqual(['read', 'write']);
     expect((await poll()).status()).toBe(400); // a code works once
 
-    // It shows under Connected plugins; disconnecting signs it out.
+    // It shows on the FigJam card; disconnecting signs it out.
     await page.goto('/settings?tab=integrations');
+    await page.getByRole('button', { name: 'Manage: FigJam' }).click();
     await page.getByRole('button', { name: 'Disconnect FigJam plugin' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click();
-    await expect(page.getByText('No plugins connected')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Get the plugin: FigJam' })).toBeVisible();
     expect((await request.get('/api/v1/me', { headers: auth(accessToken) })).status()).toBe(401);
   });
 
