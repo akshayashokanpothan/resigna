@@ -1,12 +1,12 @@
 'use client';
 
-import { WorkspaceOverview } from '@/modules/knowledge';
+import { HomeScreen } from '@/modules/agent';
 
-export default function OverviewPage() {
+export default function HomePage() {
   return (
     <>
-      <h1 className="sr-only">Overview</h1>
-      <WorkspaceOverview />
+      <h1 className="sr-only">Home</h1>
+      <HomeScreen />
     </>
   );
 }
