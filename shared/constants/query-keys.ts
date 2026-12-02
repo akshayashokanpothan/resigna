@@ -35,6 +35,11 @@ export const queryKeys = {
     search: (workspaceId: string, term: string) => ['research-search', workspaceId, term] as const,
     knowledgeSearch: (workspaceId: string, term: string) =>
       ['research-search', workspaceId, term, 'knowledge'] as const,
+    /** The Research page start screen (library overview). */
+    library: (workspaceId: string) => ['research-library', workspaceId] as const,
+    libraryBrowse: (workspaceId: string, kind: string) =>
+      ['research-library', workspaceId, 'browse', kind] as const,
+    createdDates: (ids: string) => ['research-library', 'dates', ids] as const,
     segments: (projectId: string, sourceId: string) =>
       ['research', projectId, 'segments', sourceId] as const,
     speakers: (projectId: string, sourceId: string) =>

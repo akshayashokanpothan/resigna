@@ -419,3 +419,73 @@ export interface WorkspaceSignal {
   rationale: string;
   createdAt: string;
 }
+
+// Research library (Research page start screen and "See all" lists, 2 Dec 2026) ---------
+
+export type LibraryKind = 'insight' | 'theme' | 'quote' | 'source';
+
+export interface LibraryInsight {
+  id: string;
+  projectId: string;
+  statement: string;
+  description: string | null;
+  status: 'accepted' | 'draft';
+  confidence: 'low' | 'medium' | 'high' | null;
+  /** Quotes linked as support (not rejected). */
+  quoteCount: number;
+  createdAt: string;
+}
+
+export interface LibraryTheme {
+  id: string;
+  projectId: string;
+  name: string;
+  description: string | null;
+  /** Accepted observations sorted into the theme. */
+  observationCount: number;
+  createdAt: string;
+}
+
+export interface LibrarySource {
+  id: string;
+  projectId: string;
+  title: string;
+  sourceType: string;
+  participantLabel: string | null;
+  createdAt: string;
+}
+
+export interface LibraryQuote {
+  id: string;
+  projectId: string;
+  sourceId: string;
+  text: string;
+  sourceTitle: string;
+  /** Participant label, else the speaker name, if known. */
+  speaker: string | null;
+  createdAt: string;
+}
+
+/** What the Research page shows before anything is typed. */
+export interface LibraryOverview {
+  insights: LibraryInsight[];
+  insightCount: number;
+  /** Most-used themes first. */
+  themes: LibraryTheme[];
+  themeCount: number;
+  sources: LibrarySource[];
+  sourceCount: number;
+  quotes: LibraryQuote[];
+  /** Short search ideas from the most-used tags (else theme names). */
+  suggestions: string[];
+}
+
+/** Every item of one kind, newest first (most-used first for themes), for "See all". */
+export type LibraryBrowse =
+  | { kind: 'insight'; items: LibraryInsight[] }
+  | { kind: 'theme'; items: LibraryTheme[] }
+  | { kind: 'quote'; items: LibraryQuote[] }
+  | { kind: 'source'; items: LibrarySource[] };
+
+/** Created dates of search results, by id, for the Date filter. */
+export type CreatedDates = Record<string, string>;
