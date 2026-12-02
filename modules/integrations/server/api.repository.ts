@@ -254,6 +254,10 @@ export class ApiRepository {
     }
     const content = version ? { ...(version.content as Row) } : null;
     if (content) delete content.restoredFrom;
+    const quoteIds = [
+      ...new Set(citations.map((c) => str(c.evidence_id)).filter((id): id is string => !!id)),
+    ];
+    const quotes = await this.quotesByIds(projectId, quoteIds);
     return {
       ...mapArtifact(artifact),
       version: version ? (version.version as number) : null,
@@ -267,7 +271,63 @@ export class ApiRepository {
         quoteId: str(c.evidence_id),
         opportunityId: str(c.opportunity_id),
       })),
+      quotes,
     };
+  }
+
+  /**
+   * The cited quotes' words, by the same rules as api_quotes (0023): none that
+   * were rejected, come from a sensitive source, or are from someone who
+   * withdrew consent. A quote left out here stays a citation without words.
+   */
+  private async quotesByIds(projectId: string, ids: string[]) {
+    if (ids.length === 0) return [];
+    const { data, error } = await this.supabase
+      .from('evidence')
+      .select('id, content, source_id, participant_id, validation_status')
+      .eq('project_id', projectId)
+      .in('id', ids.slice(0, 500));
+    check(error);
+    const evidence = rows(data).filter((e) => e.validation_status !== 'rejected');
+    if (evidence.length === 0) return [];
+    const sourceIds = [...new Set(evidence.map((e) => e.source_id as string))];
+    const sources = await this.supabase
+      .from('research_sources')
+      .select('id, is_sensitive, participant_id')
+      .eq('project_id', projectId)
+      .in('id', sourceIds);
+    check(sources.error);
+    const sourceById = new Map(rows(sources.data).map((s) => [s.id as string, s]));
+    const participantIds = new Set<string>();
+    for (const e of evidence) {
+      const source = sourceById.get(e.source_id as string);
+      const pid = str(e.participant_id) ?? str(source?.participant_id);
+      if (pid) participantIds.add(pid);
+    }
+    const people = participantIds.size
+      ? await this.supabase
+          .from('participants')
+          .select('id, label, consent_status')
+          .eq('project_id', projectId)
+          .in('id', [...participantIds])
+      : { data: [], error: null };
+    check(people.error);
+    const personById = new Map(rows(people.data).map((p) => [p.id as string, p]));
+    const out: { id: string; content: string; participant: string | null; sourceId: string }[] = [];
+    for (const e of evidence) {
+      const source = sourceById.get(e.source_id as string);
+      if (!source || source.is_sensitive) continue;
+      const pid = str(e.participant_id) ?? str(source.participant_id);
+      const person = pid ? personById.get(pid) : undefined;
+      if (person?.consent_status === 'withdrawn') continue;
+      out.push({
+        id: e.id as string,
+        content: e.content as string,
+        participant: str(person?.label),
+        sourceId: e.source_id as string,
+      });
+    }
+    return out;
   }
 
   /** Changes after `since` in sequence order (the change feed, 0023). */
