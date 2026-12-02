@@ -55,18 +55,45 @@ export function useUpdateProject() {
   });
 }
 
-export function useDeleteProject() {
+/**
+ * Moves an archived project to the trash (migration 0028). The server checks the
+ * confirmation phrase and the caller's role again.
+ */
+export function useTrashProject() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: projectsService.delete,
-    onSuccess: () => {
-      // The deleted project's workspace isn't known here, so refresh every project query.
+    mutationFn: ({ id, confirmation }: { id: string; confirmation: string }) =>
+      projectsService.trash(id, confirmation),
+    onSuccess: (_purgeAfter, { id }) => {
+      // Drop it from every project list at once; the trash list refetches.
+      queryClient.setQueriesData<Project[] | Project | null>(
+        { queryKey: queryKeys.projects.root() },
+        (data) => (Array.isArray(data) ? data.filter((project) => project.id !== id) : data),
+      );
+      queryClient.removeQueries({ queryKey: queryKeys.projects.detail(id) });
+      queryClient.removeQueries({ queryKey: queryKeys.projects.deleteSummary(id) });
       queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() });
-      toast.success('Project deleted');
     },
     onError: (error) => {
-      toast.error('Failed to delete project', error);
+      toast.error(
+        error instanceof Error ? error.message : 'Could not delete the project. Please try again.',
+        error,
+      );
+    },
+  });
+}
+
+export function useRestoreProject() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => projectsService.restore(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() });
+    },
+    onError: (error) => {
+      toast.error('Could not restore the project. Please try again.', error);
     },
   });
 }

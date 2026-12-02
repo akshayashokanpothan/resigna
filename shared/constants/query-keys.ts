@@ -15,6 +15,8 @@ export const queryKeys = {
     root: () => ['projects'] as const,
     all: (workspaceId: string) => ['projects', workspaceId] as const,
     detail: (id: string) => ['projects', 'detail', id] as const,
+    deleteSummary: (id: string) => ['projects', 'delete-summary', id] as const,
+    trash: (workspaceId: string) => ['projects', 'trash', workspaceId] as const,
   },
   research: {
     /** Everything research-related for one project; invalidate this after any write. */

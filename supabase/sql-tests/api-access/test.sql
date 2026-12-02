@@ -254,11 +254,10 @@ do $$ begin
 end $$;
 select 'ok: outsiders can''t read the feed or quotes, or move anything';
 
+-- Since 0028 people move projects to the trash; the row is removed later by
+-- the daily job (service role), which is what this delete stands for.
 reset role;
-select set_config('request.jwt.claim.sub','aaaaaaaa-0000-0000-0000-000000000001',false);
-set role authenticated;
 delete from projects where id = :P1;
-reset role;
 do $$ begin
   if (select count(*) from change_feed) <> 0 then raise exception 'feed should go with the project'; end if;
 end $$;

@@ -17,3 +17,16 @@ export interface CreateProjectInput {
 }
 
 export type UpdateProjectInput = Partial<Pick<Project, 'name' | 'description' | 'status'>>;
+
+/** A project in the trash (migration 0028). */
+export interface TrashedProject {
+  id: string;
+  name: string;
+  description: string | null;
+  deletedAt: string;
+  deletedByEmail: string | null;
+  /** When the daily job removes it for good. */
+  purgeAfter: string;
+  /** Workspace owners and admins can restore. */
+  canRestore: boolean;
+}
