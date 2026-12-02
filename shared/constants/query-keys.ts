@@ -75,5 +75,6 @@ export const queryKeys = {
     meetingSetup: () => ['integrations', 'meeting-setup'] as const,
     meetings: (connectionId: string, projectId: string) =>
       ['integrations', 'meetings', connectionId, projectId] as const,
+    miroBoards: (connectionId: string) => ['integrations', 'miro-boards', connectionId] as const,
   },
 } as const;

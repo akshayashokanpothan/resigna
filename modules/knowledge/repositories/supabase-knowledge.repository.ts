@@ -904,7 +904,7 @@ export class SupabaseKnowledgeRepository {
     if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
   }
 
-  // From FigJam (Phase 7c) ---------------------------------------------------
+  // From a board: FigJam (Phase 7c) and Miro (7f) ---------------------------------------------------
 
   /** Stickies people added on a linked FigJam board, waiting for review, oldest first. */
   async listBoardSuggestions(projectId: string): Promise<BoardSuggestion[]> {
