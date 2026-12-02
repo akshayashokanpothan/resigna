@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit && tsc -p integrations/figjam",
     "figjam:build": "node integrations/figjam/build.mjs",
     "figjam:watch": "node integrations/figjam/build.mjs --watch",
+    "figjam:release": "node integrations/figjam/build.mjs --release",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
