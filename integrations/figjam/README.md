@@ -1,6 +1,6 @@
-# Resigna for FigJam (Phase 7b)
+# Resigna for FigJam (Phases 7b and 7c)
 
-A FigJam plugin that places a Resigna project on a board and keeps it up to date:
+A FigJam plugin that places a Resigna project on a board and keeps the two in step:
 
 - each accepted **theme** becomes a section, plus a "Not in a theme yet" section;
 - each accepted **observation** becomes a yellow sticky in every theme it belongs to;
@@ -8,14 +8,27 @@ A FigJam plugin that places a Resigna project on a board and keeps it up to date
   back to the source in Resigna. Quotes from people who withdrew consent, from sensitive sources,
   or that were dismissed never leave Resigna.
 
-While the plugin is open it checks Resigna every 5 seconds and updates the board when something
-changed. Resigna owns the words; people own the layout: stickies that are already on the board
-stay where they were moved, a sticky someone deletes stays deleted (until **Put back removed
-stickies**), and a copied sticky becomes an ordinary sticky. Moving stickies between sections and
-writing back to Resigna come in 7c.
+While the plugin is open it compares the board and Resigna every 3 seconds, both ways.
 
-Resigna remembers which sticky is which (the `canvases` and `canvas_nodes` tables, migration
-0024), so later phases can sync the other way.
+**Resigna → FigJam (7b).** Resigna owns the words; people own the layout: stickies that are
+already on the board stay where they were moved, and a sticky someone deletes stays deleted (until
+**Put back removed stickies**).
+
+**FigJam → Resigna (7c).**
+
+- Moving an observation's sticky into another theme's section moves it to that theme; into "Not
+  in a theme yet" takes it out of its theme. Alt-drag (a copy) adds it to the other theme too.
+- Renaming a section renames the theme.
+- A new section, once you name it, becomes a suggested theme; a new sticky in a section becomes a
+  suggested observation. Both wait under **Themes** in Resigna ("From FigJam") to be accepted or
+  dismissed, and until then you can keep editing the sticky's words.
+- Quotes and consent never change from FigJam, words of accepted observations are put back, and
+  deleting a sticky only takes it off the board. Other copies become plain stickies, and sections
+  and stickies that were on the page before two-way sync started stay yours.
+
+Resigna remembers which sticky is which (`canvases`, `canvas_nodes`, migration 0024) and logs
+every change made from a board (`canvas_sync_log`, migration 0025). The plugin's rules are pure
+functions in `src/layout.ts` (`planBoard`, `detectChanges`, `tagsAfterApply`) with tests.
 
 ## Build
 

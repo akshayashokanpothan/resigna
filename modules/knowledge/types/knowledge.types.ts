@@ -172,6 +172,13 @@ export interface ThemeMember {
 }
 
 /** A recurring pattern across observations: a column on the Themes board. */
+/** A sticky someone added on a linked FigJam board, waiting for review (7c). */
+export interface BoardSuggestion {
+  observation: Observation;
+  /** The themes (accepted or still suggested) whose section it was added in. */
+  themeIds: string[];
+}
+
 export interface Theme {
   id: string;
   projectId: string;
