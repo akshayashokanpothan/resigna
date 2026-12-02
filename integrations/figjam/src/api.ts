@@ -2,7 +2,7 @@
  * The panel's calls to the Resigna API (docs/api/v1.md). Runs in the plugin's
  * panel, which may make network calls to the domains in manifest.json.
  */
-import type { Board } from './layout';
+import type { ApplyResult, Board, BoardOp } from './layout';
 import type { SyncNode } from './messages';
 
 export class ApiError extends Error {
@@ -109,6 +109,12 @@ export function createApi(baseUrl: string, getToken: () => string | null) {
       call<{ cards: number }>('PUT', `/projects/${projectId}/canvases/${canvasId}/nodes`, {
         nodes,
       }),
+    applyChanges: (projectId: string, canvasId: string, ops: BoardOp[]) =>
+      call<{ results: ApplyResult[] }>(
+        'POST',
+        `/projects/${projectId}/canvases/${canvasId}/apply`,
+        { ops },
+      ),
   };
 }
 

@@ -376,13 +376,13 @@ export class ApiRepository {
   /**
    * Everything a board shows (7b): accepted themes, accepted observations with
    * the themes they sit in and the quotes they link to, and those quotes
-   * (consent-safe), plus the change-feed cursor to refresh from.
+   * (consent-safe), plus the change-feed cursor to refresh from. Themes and
+   * observations made on a board (7c) stay on it as suggestions until someone
+   * accepts or dismisses them in Resigna.
    */
   async board(projectId: string, studyId: string | null) {
     const cursor = await this.latestChange(projectId);
-    const themes = (await this.listThemes(projectId, studyId)).filter(
-      (t) => t.status === 'accepted',
-    );
+    const themes = (await this.listThemes(projectId, studyId)).filter(onBoard);
     const observations: Awaited<ReturnType<ApiRepository['listObservations']>> = [];
     for (let offset = 0; offset < 5000; offset += 500) {
       const page = await this.listObservations(
@@ -400,10 +400,11 @@ export class ApiRepository {
       if (page.length < 500) break;
     }
     const themeIds = new Set(themes.map((t) => t.id));
-    const accepted = observations.filter((o) => o.status === 'accepted');
+    const accepted = observations.filter(onBoard);
     const quoteById = new Map(quotes.map((q) => [q.id, q]));
     const boardObservations = accepted.map((o) => ({
       id: o.id,
+      status: boardStatus(o.status),
       content: o.content,
       kind: o.kind,
       themeIds: o.themeIds.filter((id) => themeIds.has(id)),
@@ -415,6 +416,7 @@ export class ApiRepository {
       cursor,
       themes: themes.map((t) => ({
         id: t.id,
+        status: boardStatus(t.status),
         name: t.name,
         description: t.description,
       })),
@@ -447,16 +449,20 @@ export class ApiRepository {
     return { id: data as string };
   }
 
-  /** Saves which sticky is which, as the board has it now (0024). */
-  async syncCanvasNodes(projectId: string, canvasId: string, nodes: unknown[]) {
-    const { data: canvas, error: canvasError } = await this.supabase
+  private async requireCanvas(projectId: string, canvasId: string) {
+    const { data: canvas, error } = await this.supabase
       .from('canvases')
       .select('id')
       .eq('project_id', projectId)
       .eq('id', canvasId)
       .maybeSingle();
-    check(canvasError);
+    check(error);
     if (!canvas) throw new ApiFailure('not_found', 'Board not found.');
+  }
+
+  /** Saves which sticky is which, as the board has it now (0024). */
+  async syncCanvasNodes(projectId: string, canvasId: string, nodes: unknown[]) {
+    await this.requireCanvas(projectId, canvasId);
     const { data, error } = await this.supabase.rpc('api_sync_canvas_nodes', {
       p_canvas_id: canvasId,
       p_nodes: nodes,
@@ -465,10 +471,42 @@ export class ApiRepository {
     return { cards: data as number };
   }
 
+  /**
+   * What people did on the board, applied to Resigna (0025): renames, moves,
+   * new sections and stickies (as suggestions) and edits to those. Each op is
+   * applied or skipped on its own.
+   */
+  async applyCanvasOps(projectId: string, canvasId: string, ops: unknown[]) {
+    await this.requireCanvas(projectId, canvasId);
+    const { data, error } = await this.supabase.rpc('api_canvas_apply', {
+      p_canvas_id: canvasId,
+      p_ops: ops,
+    });
+    check(error);
+    return rows(data).map((r) => ({
+      nodeId: str(r.nodeId),
+      op: str(r.op),
+      applied: r.applied === true,
+      id: str(r.id),
+    }));
+  }
+
   async revokeToken(tokenId: string) {
     const { error } = await this.supabase.rpc('api_revoke_token', { p_id: tokenId });
     check(error);
   }
+}
+
+/**
+ * Accepted items, and ones made on a board that still wait for review
+ * (suggested, from import). Drafts from other outside tools are left out.
+ */
+function onBoard(item: { origin: string; status: string }): boolean {
+  return item.status === 'accepted' || (item.origin === 'import' && item.status === 'suggested');
+}
+
+function boardStatus(status: string): 'accepted' | 'suggested' {
+  return status === 'accepted' ? 'accepted' : 'suggested';
 }
 
 function mapProject(p: Row) {

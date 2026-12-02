@@ -40,6 +40,7 @@ import { OBSERVATION_KIND_LABELS } from '../domain/knowledge.domain';
 import { useObservations } from '../hooks/use-knowledge';
 import { themesRunKey, useSuggestThemes, useThemeActions, useThemes } from '../hooks/use-themes';
 import type { Observation, Theme, ThemeMember } from '../types/knowledge.types';
+import { BoardSuggestions } from './BoardSuggestions';
 import { RelatedDialog } from './RelatedKnowledge';
 
 interface ThemeBoardProps {
@@ -53,6 +54,9 @@ interface ThemeBoardProps {
 type ColumnId = string | null;
 
 const DRAG_TYPE = 'application/x-resigna-observation';
+
+/** A theme someone made as a section on a linked FigJam board (7c), not an AI one. */
+const fromFigJam = (t: Theme) => t.origin === 'import';
 
 /** How many people a set of observations rests on, from their evidence. */
 function participantsOf(observations: Observation[]) {
@@ -204,6 +208,16 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
     </div>
   );
 
+  const boardPanel = (
+    <BoardSuggestions
+      projectId={projectId}
+      themes={themeList}
+      readOnly={readOnly}
+      reviewing={actions.reviewBoard.isPending}
+      onReview={(args) => actions.reviewBoard.mutate(args)}
+    />
+  );
+
   if ((observations.data ?? []).length === 0 && themeList.length === 0) {
     return (
       <>
@@ -212,6 +226,7 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
           runKey={themesRunKey(projectId)}
           className="mx-auto mt-3 mb-0 w-[calc(100%-1.5rem)] max-w-2xl"
         />
+        {boardPanel}
         <EmptyState
           size="compact"
           icon={Layers}
@@ -327,6 +342,7 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
           runKey={themesRunKey(projectId)}
           className="mx-auto mt-3 w-[calc(100%-1.5rem)] max-w-2xl"
         />
+        {boardPanel}
       </div>
       {view === 'list' ? (
         <ThemeListView
@@ -434,7 +450,9 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
                   {isSuggestion && suggestionView === 'grid' && (
                     <div className="flex flex-col gap-2">
                       <span className="flex items-center gap-1.5">
-                        <Badge tone="accent">AI suggestion</Badge>
+                        <Badge tone="accent">
+                          {fromFigJam(t) ? 'From FigJam' : 'AI suggestion'}
+                        </Badge>
                       </span>
                       {t.aiRationale && (
                         <p className="type-caption text-fg-secondary">{t.aiRationale}</p>
@@ -464,7 +482,11 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
                   )}
                   {isSuggestion && suggestionView === 'list' && (
                     <div className="flex min-w-0 items-center gap-1.5">
-                      <AITag />
+                      {fromFigJam(t) ? (
+                        <AITag title="Made on a FigJam board">FigJam</AITag>
+                      ) : (
+                        <AITag />
+                      )}
                       <span
                         className="min-w-0 flex-1 truncate type-caption text-fg-secondary"
                         title={t.aiRationale ?? undefined}
@@ -824,7 +846,7 @@ function ThemeListView({
     title: string,
     list: Observation[],
     current: string | null,
-    suggestion?: boolean,
+    suggestion?: 'AI suggestion' | 'From FigJam',
   ) => (
     <section
       key={key}
@@ -833,7 +855,7 @@ function ThemeListView({
     >
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-border px-4 py-2.5">
         <h3 className="type-label text-fg">{title}</h3>
-        {suggestion && <Badge tone="accent">AI suggestion</Badge>}
+        {suggestion && <Badge tone="accent">{suggestion}</Badge>}
         <p className="type-caption text-fg-secondary">{countLine(list, totalParticipants)}</p>
       </header>
       {list.length === 0 ? (
@@ -859,7 +881,11 @@ function ThemeListView({
               )
             : membersOf(t),
           t.id,
-          t.validationStatus === 'suggested',
+          t.validationStatus !== 'suggested'
+            ? undefined
+            : fromFigJam(t)
+              ? 'From FigJam'
+              : 'AI suggestion',
         ),
       )}
       {block('unsorted', 'Unsorted', unsorted, null)}
