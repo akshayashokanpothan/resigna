@@ -62,3 +62,15 @@ export function MicrosoftTeamsLogo({ className }: LogoProps) {
     </svg>
   );
 }
+
+export function MiroLogo({ className }: LogoProps) {
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+      <rect width="48" height="48" rx="11" fill="#FFD02F" />
+      <path
+        fill="#050038"
+        d="M31.6 12h-5.1l4.3 7.5L21.4 12h-5.1l4.3 9.3L11.6 12H6.5l5.1 11.7L6.5 36h5.1l11.1-17.9L18.4 36h5.1l11.1-19.4L30.3 36h5.1L41.5 12h-5.1l-4.6 10.1z"
+      />
+    </svg>
+  );
+}

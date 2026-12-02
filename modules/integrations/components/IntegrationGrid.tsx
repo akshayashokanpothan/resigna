@@ -6,13 +6,20 @@ import { SignalLoader } from '@/shared/components/SignalLoader';
 import { cn } from '@/shared/utils/cn';
 import { COMING_SOON, type IntegrationId, type IntegrationTile } from '../domain/tiles.domain';
 import { connectUrl } from '../meetings/client';
-import { FigJamLogo, GoogleMeetLogo, MicrosoftTeamsLogo, ZoomLogo } from './integration-logos';
+import {
+  FigJamLogo,
+  GoogleMeetLogo,
+  MicrosoftTeamsLogo,
+  MiroLogo,
+  ZoomLogo,
+} from './integration-logos';
 
 const LOGOS: Record<IntegrationId, (p: { className?: string }) => React.ReactElement> = {
   figjam: FigJamLogo,
   google: GoogleMeetLogo,
   zoom: ZoomLogo,
   microsoft: MicrosoftTeamsLogo,
+  miro: MiroLogo,
 };
 
 const STATUS: Record<

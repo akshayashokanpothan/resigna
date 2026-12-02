@@ -7,6 +7,7 @@ import {
 } from '@/modules/integrations/meetings/http.server';
 import { PROVIDERS } from '@/modules/integrations/meetings/providers';
 import { accessToken, listMeetings } from '@/modules/integrations/meetings/meetings.server';
+import { isMeetingProvider } from '@/modules/integrations/meetings/providers';
 
 export const maxDuration = 60;
 
@@ -23,11 +24,14 @@ export async function GET(
   const { supabase, userId } = await signedIn();
   if (!userId) return unauthorized();
   const connection = await ownConnection(supabase, connectionId);
-  if (!connection) return NextResponse.json({ error: 'Connection not found.' }, { status: 404 });
+  if (!connection || !isMeetingProvider(connection.provider)) {
+    return NextResponse.json({ error: 'Connection not found.' }, { status: 404 });
+  }
+  const meeting = { ...connection, provider: connection.provider };
   const projectId = request.nextUrl.searchParams.get('projectId');
   try {
     const token = await accessToken(supabase, connection);
-    const meetings = await listMeetings(connection.provider, token);
+    const meetings = await listMeetings(meeting.provider, token);
     let imported = new Map<string, string>();
     if (projectId && meetings.length) {
       const { data } = await supabase

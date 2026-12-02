@@ -20,7 +20,7 @@ import {
   type MeetingImportResult,
   type MeetingListItem,
 } from './client';
-import { LOOKBACK_DAYS, PROVIDERS } from './providers';
+import { isMeetingProvider, LOOKBACK_DAYS, PROVIDERS } from './providers';
 import { useImportMeetings, useMeetingConnections, useMeetingList } from './use-meetings';
 
 const MAX_AT_ONCE = 20;
@@ -65,7 +65,7 @@ export function MeetingImportPanel({
 }) {
   const pathname = usePathname();
   const connections = useMeetingConnections();
-  const list = connections.data ?? [];
+  const list = (connections.data ?? []).filter((c) => isMeetingProvider(c.provider));
   const [chosenConnection, setChosenConnection] = useState<string | null>(null);
   const connection = list.find((c) => c.id === chosenConnection) ?? list[0] ?? null;
   const meetings = useMeetingList(

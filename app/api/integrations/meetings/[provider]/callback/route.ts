@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { env } from '@/config/env';
 import { signedIn } from '@/modules/integrations/meetings/http.server';
 import { exchangeCode, fetchAccount } from '@/modules/integrations/meetings/meetings.server';
-import { PROVIDERS, isMeetingProvider } from '@/modules/integrations/meetings/providers';
+import { PROVIDERS, isAccountProvider } from '@/modules/integrations/meetings/providers';
 
 /**
  * GET /api/integrations/meetings/:provider/callback?code&state
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ provide
     });
     return response;
   };
-  if (!isMeetingProvider(provider)) return back('/settings?tab=integrations', 'failed');
+  if (!isAccountProvider(provider)) return back('/settings?tab=integrations', 'failed');
 
   let saved: { state?: string; returnTo?: string; userId?: string } = {};
   try {

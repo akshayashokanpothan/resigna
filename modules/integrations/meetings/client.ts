@@ -1,6 +1,6 @@
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 export type ImportOutcome = 'imported' | 'updated' | 'unchanged' | 'failed';
-import type { MeetingProvider, TranscriptState } from './providers';
+import type { AccountProvider, TranscriptState } from './providers';
 
 /**
  * Meeting imports from the browser (Phase 7d). Connections are read, changed
@@ -11,7 +11,7 @@ import type { MeetingProvider, TranscriptState } from './providers';
 
 export interface MeetingConnection {
   id: string;
-  provider: MeetingProvider;
+  provider: AccountProvider;
   accountEmail: string | null;
   accountName: string | null;
   status: 'active' | 'needs_reconnect';
@@ -25,7 +25,7 @@ export interface MeetingConnection {
 
 export interface MeetingSetup {
   /** Which providers this server has app keys for. */
-  providers: Record<MeetingProvider, boolean>;
+  providers: Record<AccountProvider, boolean>;
   /** Whether the daily check for new meetings can run. */
   dailyCheck: boolean;
 }
@@ -96,7 +96,7 @@ export const meetingsClient = {
     if (error) throw new Error(error.message);
     return ((data ?? []) as Row[]).map((r) => ({
       id: r.id as string,
-      provider: r.provider as MeetingProvider,
+      provider: r.provider as AccountProvider,
       accountEmail: (r.account_email as string | null) ?? null,
       accountName: (r.account_name as string | null) ?? null,
       status: r.status as MeetingConnection['status'],
@@ -159,7 +159,7 @@ export const meetingsClient = {
 };
 
 /** Where the Connect button sends people; they come back to `returnTo`. */
-export function connectUrl(provider: MeetingProvider, returnTo: string): string {
+export function connectUrl(provider: AccountProvider, returnTo: string): string {
   return `/api/integrations/meetings/${provider}/connect?returnTo=${encodeURIComponent(returnTo)}`;
 }
 

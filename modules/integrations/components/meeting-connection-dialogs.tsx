@@ -24,6 +24,7 @@ const RESULT_MESSAGES: Record<string, { tone: 'success' | 'error'; text: string 
   connected_google: { tone: 'success', text: 'Google Meet connected' },
   connected_zoom: { tone: 'success', text: 'Zoom connected' },
   connected_microsoft: { tone: 'success', text: 'Microsoft Teams connected' },
+  connected_miro: { tone: 'success', text: 'Miro connected' },
   declined: { tone: 'error', text: 'Access wasn’t allowed, so nothing was connected.' },
   failed: { tone: 'error', text: 'Could not connect the account. Please try again.' },
   not_configured: {

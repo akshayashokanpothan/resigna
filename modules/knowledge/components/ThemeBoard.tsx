@@ -7,6 +7,7 @@ import {
   Check,
   CopyPlus,
   Columns3,
+  Import,
   List,
   ChevronDown,
   ChevronRight,
@@ -40,6 +41,7 @@ import { OBSERVATION_KIND_LABELS } from '../domain/knowledge.domain';
 import { useObservations } from '../hooks/use-knowledge';
 import { themesRunKey, useSuggestThemes, useThemeActions, useThemes } from '../hooks/use-themes';
 import type { Observation, Theme, ThemeMember } from '../types/knowledge.types';
+import { MiroImportDialog } from '@/modules/integrations/miro/MiroImportDialog';
 import { BoardSuggestions } from './BoardSuggestions';
 import { RelatedDialog } from './RelatedKnowledge';
 
@@ -93,6 +95,7 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
   const status = useAIStatus();
 
   const [naming, setNaming] = useState<{ theme?: Theme } | null>(null);
+  const [importingMiro, setImportingMiro] = useState(false);
   const [deleting, setDeleting] = useState<Theme | null>(null);
   const [relatedTo, setRelatedTo] = useState<Theme | null>(null);
   const [dropTarget, setDropTarget] = useState<ColumnId | undefined>(undefined);
@@ -202,6 +205,19 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
             <Button size="sm" variant="secondary" leadingIcon={Plus} onClick={() => setNaming({})}>
               New theme
             </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              leadingIcon={Import}
+              onClick={() => setImportingMiro(true)}
+            >
+              Import from Miro
+            </Button>
+            <MiroImportDialog
+              projectId={projectId}
+              open={importingMiro}
+              onClose={() => setImportingMiro(false)}
+            />
           </div>
         )}
       </div>
@@ -451,7 +467,7 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
                     <div className="flex flex-col gap-2">
                       <span className="flex items-center gap-1.5">
                         <Badge tone="accent">
-                          {fromFigJam(t) ? 'From FigJam' : 'AI suggestion'}
+                          {fromFigJam(t) ? 'From a board' : 'AI suggestion'}
                         </Badge>
                       </span>
                       {t.aiRationale && (
@@ -483,7 +499,7 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
                   {isSuggestion && suggestionView === 'list' && (
                     <div className="flex min-w-0 items-center gap-1.5">
                       {fromFigJam(t) ? (
-                        <AITag title="Made on a FigJam board">FigJam</AITag>
+                        <AITag title="Made on a FigJam or Miro board">Board</AITag>
                       ) : (
                         <AITag />
                       )}
@@ -846,7 +862,7 @@ function ThemeListView({
     title: string,
     list: Observation[],
     current: string | null,
-    suggestion?: 'AI suggestion' | 'From FigJam',
+    suggestion?: 'AI suggestion' | 'From a board',
   ) => (
     <section
       key={key}
@@ -884,7 +900,7 @@ function ThemeListView({
           t.validationStatus !== 'suggested'
             ? undefined
             : fromFigJam(t)
-              ? 'From FigJam'
+              ? 'From a board'
               : 'AI suggestion',
         ),
       )}

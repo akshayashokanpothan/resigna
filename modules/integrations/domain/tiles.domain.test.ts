@@ -29,15 +29,19 @@ const plugin: ApiToken = {
   revokedAt: null,
   createdAt: at,
 };
-const setup = { providers: { google: true, zoom: true, microsoft: false }, dailyCheck: false };
+const setup = {
+  providers: { google: true, zoom: true, microsoft: false, miro: false },
+  dailyCheck: false,
+};
 
 describe('integration cards', () => {
-  it('lists FigJam, Meet, Zoom and Teams in that order', () => {
+  it('lists FigJam, Meet, Zoom, Teams and Miro in that order', () => {
     expect(buildTiles({ plugins: [], connections: [], setup }).map((t) => t.id)).toEqual([
       'figjam',
       'google',
       'zoom',
       'microsoft',
+      'miro',
     ]);
   });
 
