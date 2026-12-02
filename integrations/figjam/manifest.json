@@ -12,6 +12,6 @@
       "https://appbeta.resigna.akshayashokanpothan.com",
       "http://localhost:3000"
     ],
-    "reasoning": "Signs the person in to Resigna, reads the research project they pick, and saves the board layout back to it. No other hosts."
+    "reasoning": "Signs the person in to Resigna, reads the research project they pick, and saves the board layout and changes made on the board back to it. No other hosts."
   }
 }

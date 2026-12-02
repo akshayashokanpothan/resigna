@@ -67,11 +67,13 @@ export default function PrivacyPage() {
         The plugin only talks to {APP_NAME} at <a href={APP_URL}>{new URL(APP_URL).host}</a>, over
         HTTPS. You sign in by approving a short code in your browser; the plugin then keeps an
         access token in Figma&apos;s storage on your computer. It reads the themes, observations and
-        consent-safe quotes of the project you pick and places them on the board, and it sends back
-        only the layout of the stickies and sections it placed. It does not read anything else in
-        your Figma or FigJam files, and it does not send your board to anyone other than {APP_NAME}.
-        You can disconnect it at any time in {APP_NAME} under Settings → Integrations, which stops
-        it working straight away.
+        consent-safe quotes of the project you pick and places them on the board. From the page you
+        linked, it sends back the positions of sections and stickies, theme names, moves between
+        themes, and the text of new sections and stickies, which arrive as suggestions for you to
+        review. Every change made from a board is logged in {APP_NAME}. It does not read other pages
+        or files, and it does not send your board to anyone other than {APP_NAME}. You can
+        disconnect it at any time in {APP_NAME} under Settings → Integrations, which stops it
+        working straight away.
       </p>
 
       <h2>Who helps us run {APP_NAME}</h2>

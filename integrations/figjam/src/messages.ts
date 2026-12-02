@@ -1,4 +1,4 @@
-import type { Board } from './layout';
+import type { ApplyResult, Board, BoardOp } from './layout';
 
 /** Which Resigna the plugin talks to. */
 export interface Server {
@@ -67,8 +67,17 @@ export type ToMain =
   | { type: 'notify'; text: string; error?: boolean }
   | { type: 'link'; link: PageLink }
   | { type: 'unlink' }
-  | { type: 'place'; board: Board; serverUrl: string; again?: boolean }
-  | { type: 'cursor'; cursor: number };
+  | {
+      type: 'place';
+      board: Board;
+      serverUrl: string;
+      again?: boolean;
+      /** Board changes Resigna just applied: retag before placing. */
+      applied?: { ops: BoardOp[]; results: ApplyResult[] };
+    }
+  | { type: 'cursor'; cursor: number }
+  /** Look for changes people made on the board. */
+  | { type: 'collect' };
 
 /** Main thread → UI. */
 export type ToUi =
@@ -81,4 +90,5 @@ export type ToUi =
       nodes: SyncNode[];
     }
   | { type: 'layout'; nodes: SyncNode[] }
+  | { type: 'collected'; ops: BoardOp[] }
   | { type: 'failed'; message: string };

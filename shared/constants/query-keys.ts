@@ -45,6 +45,8 @@ export const queryKeys = {
       ['research', projectId, 'evidence-usage', evidenceId] as const,
     observations: (projectId: string) => ['research', projectId, 'observations'] as const,
     themes: (projectId: string) => ['research', projectId, 'themes'] as const,
+    /** Observations made on a FigJam board, waiting for review (7c). */
+    boardSuggestions: (projectId: string) => ['research', projectId, 'board-suggestions'] as const,
     insights: (projectId: string) => ['research', projectId, 'insights'] as const,
     opportunities: (projectId: string) => ['research', projectId, 'opportunities'] as const,
     decisions: (projectId: string) => ['research', projectId, 'decisions'] as const,

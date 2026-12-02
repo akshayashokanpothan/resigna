@@ -251,4 +251,79 @@ test.describe('API and plugin sign-in', () => {
       ).status(),
     ).toBe(404);
   });
+
+  test('changes made on a FigJam board come back as suggestions to review', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(120_000);
+    await createProjectWithStudy(page, 'Two-way');
+    const reader = await createToken(page, 'Two-way reader', 'Read only');
+    const writer = await createToken(page, 'Two-way plugin', 'Read and write');
+    const { projects } = await getJson(request, '/api/v1/projects', reader);
+    const projectId: string = projects[0].id;
+    const base = `/api/v1/projects/${projectId}`;
+    const canvasId: string = (
+      await (
+        await request.post(`${base}/canvases`, {
+          headers: auth(writer),
+          data: { fileKey: 'figjam-two-way', name: 'Board' },
+        })
+      ).json()
+    ).canvas.id;
+    const apply = `${base}/canvases/${canvasId}/apply`;
+
+    // Read-only tokens can't change a board; an unknown op is refused as a whole.
+    const ops = [
+      { op: 'create_theme', nodeId: '5:1', name: 'Waiting times' },
+      {
+        op: 'create_observation',
+        nodeId: '5:2',
+        content: 'Queues at the desk',
+        themeNodeId: '5:1',
+      },
+      { op: 'rename_theme', nodeId: '5:9', themeId: 'not-a-theme', name: 'X' },
+    ];
+    expect((await request.post(apply, { headers: auth(reader), data: { ops } })).status()).toBe(
+      403,
+    );
+    expect(
+      (
+        await request.post(apply, { headers: auth(writer), data: { ops: [{ op: 'delete' }] } })
+      ).status(),
+    ).toBe(400);
+
+    const res = await request.post(apply, { headers: auth(writer), data: { ops } });
+    expect(res.status()).toBe(200);
+    const { results } = await res.json();
+    expect(results.map((r: { applied: boolean }) => r.applied)).toEqual([true, true, false]);
+    const themeId: string = results[0].id;
+    const observationId: string = results[1].id;
+
+    // They stay on the board as suggestions until someone reviews them.
+    const { board } = await getJson(request, `${base}/board`, reader);
+    expect(board.themes).toEqual([
+      expect.objectContaining({ id: themeId, name: 'Waiting times', status: 'suggested' }),
+    ]);
+    expect(board.observations).toEqual([
+      expect.objectContaining({ id: observationId, status: 'suggested', themeIds: [themeId] }),
+    ]);
+
+    // In Resigna: the theme waits as a column, the sticky in "From FigJam".
+    await page.goto(`/projects/${projectId}?tab=themes`);
+    const panel = page.getByTestId('board-suggestions');
+    await expect(panel).toContainText('Queues at the desk');
+    await expect(page.getByRole('region', { name: 'Theme: Waiting times' })).toContainText(
+      'From FigJam',
+    );
+    await page
+      .getByRole('region', { name: 'Theme: Waiting times' })
+      .getByRole('button', { name: 'Accept' })
+      .click();
+    await panel.getByRole('button', { name: 'Accept' }).click();
+    await expect(panel).toBeHidden();
+    await expect(page.getByRole('region', { name: 'Theme: Waiting times' })).toContainText(
+      'Queues at the desk',
+    );
+  });
 });

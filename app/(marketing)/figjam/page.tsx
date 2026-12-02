@@ -54,23 +54,32 @@ export default function FigjamHelpPage() {
       </ol>
 
       <h2>Working with the board</h2>
+      <p>
+        The board and {APP_NAME} stay in step both ways while the plugin is open. It compares them
+        every few seconds, or choose <strong>Update now</strong>.
+      </p>
       <ul>
         <li>
           <strong>Move things freely.</strong> {APP_NAME} owns the words; you own the layout.
-          Stickies you move stay where you put them when the board refreshes.
+          Stickies you move stay where you put them.
         </li>
         <li>
-          <strong>Deleted stickies stay deleted</strong> until you choose{' '}
-          <strong>Put back removed stickies</strong>. Deleting a sticky never deletes anything in{' '}
-          {APP_NAME}.
+          <strong>Sort on the board.</strong> Moving an observation into another theme&apos;s
+          section moves it to that theme in {APP_NAME}; Alt-drag adds it to both. Renaming a section
+          renames the theme.
         </li>
         <li>
-          <strong>Copies are yours.</strong> A copied sticky becomes an ordinary FigJam sticky and
-          isn&apos;t updated.
+          <strong>New ideas wait for review.</strong> A new section you name, or a new sticky in a
+          section, arrives in {APP_NAME} as a suggestion under Themes (&ldquo;From FigJam&rdquo;)
+          for you to accept or dismiss. Nothing is accepted automatically.
         </li>
         <li>
-          <strong>Updates arrive while the plugin is open.</strong> It checks {APP_NAME} every few
-          seconds, or choose <strong>Update now</strong>. Close and reopen it to catch up later.
+          <strong>Evidence is protected.</strong> Quotes and consent never change from FigJam, and
+          the words of accepted observations are put back if edited on the board.
+        </li>
+        <li>
+          <strong>Deleting is safe.</strong> Deleting a sticky only takes it off the board, never
+          out of {APP_NAME}. <strong>Put back removed stickies</strong> brings them back.
         </li>
       </ul>
 
@@ -84,8 +93,9 @@ export default function FigjamHelpPage() {
           dismissed quotes never leave {APP_NAME}.
         </li>
         <li>
-          It reads only the project you pick and sends back only the positions of the stickies and
-          sections it placed. It doesn&apos;t read the rest of your file.
+          It reads only the project you pick, and on the board only the sections and stickies on the
+          page you linked. It sends back their positions and the changes listed above, nothing else
+          from your file.
         </li>
         <li>
           Disconnect it any time in {APP_NAME} under Settings → Integrations. Read the full{' '}
