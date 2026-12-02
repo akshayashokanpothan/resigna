@@ -5,6 +5,10 @@
     {
       "path": "/api/cron/meeting-imports",
       "schedule": "30 1 * * *"
+    },
+    {
+      "path": "/api/cron/project-trash",
+      "schedule": "0 2 * * *"
     }
   ]
 }

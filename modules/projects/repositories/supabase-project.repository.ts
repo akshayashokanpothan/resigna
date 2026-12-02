@@ -1,7 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '@/shared/errors/AppError';
 import { ErrorCode } from '@/shared/errors/error-codes';
-import type { Project, CreateProjectInput, UpdateProjectInput } from '../types/project.types';
+import type {
+  Project,
+  CreateProjectInput,
+  UpdateProjectInput,
+  TrashedProject,
+} from '../types/project.types';
+import type { ProjectDeleteSummary } from '../domain/project-delete.domain';
 import type { ProjectRepository } from './project.repository';
 
 function mapRow(row: Record<string, unknown>): Project {
@@ -91,10 +97,92 @@ export class SupabaseProjectRepository implements ProjectRepository {
     return mapRow(data as Record<string, unknown>);
   }
 
-  async delete(id: string): Promise<void> {
-    const { error } = await this.supabase.from('projects').delete().eq('id', id);
+  async deleteSummary(id: string): Promise<ProjectDeleteSummary> {
+    const { data, error } = await this.supabase.rpc('project_delete_summary', {
+      p_project_id: id,
+    });
     if (error) {
-      throw new AppError({ code: ErrorCode.PROJECT_NOT_FOUND, message: error.message });
+      throw new AppError({
+        code: ErrorCode.PROJECT_NOT_FOUND,
+        message: error.message,
+        cause: error,
+      });
+    }
+    const row = (data ?? {}) as Record<string, unknown>;
+    const n = (key: string) => Number(row[key] ?? 0);
+    return {
+      canDelete: row['can_delete'] === true,
+      isArchived: row['is_archived'] === true,
+      trashDays: n('trash_days') || 30,
+      studies: n('studies'),
+      sources: n('sources'),
+      files: n('files'),
+      participants: n('participants'),
+      quotes: n('quotes'),
+      observations: n('observations'),
+      themes: n('themes'),
+      insights: n('insights'),
+      opportunities: n('opportunities'),
+      artifacts: n('artifacts'),
+    };
+  }
+
+  async trash(id: string, confirmation: string): Promise<string> {
+    const { data, error } = await this.supabase.rpc('trash_project', {
+      p_project_id: id,
+      p_confirmation: confirmation,
+    });
+    if (error) {
+      throw new AppError({
+        code: ErrorCode.PROJECT_DELETE_FAILED,
+        message: deleteErrorMessage(error.message),
+        cause: error,
+      });
+    }
+    return data as string;
+  }
+
+  async restore(id: string): Promise<void> {
+    const { error } = await this.supabase.rpc('restore_project', { p_project_id: id });
+    if (error) {
+      throw new AppError({
+        code: ErrorCode.PROJECT_UPDATE_FAILED,
+        message: error.message,
+        cause: error,
+      });
     }
   }
+
+  async findTrashed(workspaceId: string): Promise<TrashedProject[]> {
+    const { data, error } = await this.supabase.rpc('trashed_projects', {
+      p_workspace_id: workspaceId,
+    });
+    if (error) {
+      throw new AppError({
+        code: ErrorCode.PROJECT_NOT_FOUND,
+        message: error.message,
+        cause: error,
+      });
+    }
+    return ((data ?? []) as Record<string, unknown>[]).map((row) => ({
+      id: row['id'] as string,
+      name: row['name'] as string,
+      description: (row['description'] as string | null) ?? null,
+      deletedAt: row['deleted_at'] as string,
+      deletedByEmail: (row['deleted_by_email'] as string | null) ?? null,
+      purgeAfter: row['purge_after'] as string,
+      canRestore: row['can_restore'] === true,
+    }));
+  }
+}
+
+/** Turns trash_project's refusals into something the person can act on. */
+function deleteErrorMessage(message: string): string {
+  if (message.includes('owners and admins')) {
+    return 'Only workspace owners and admins can delete projects.';
+  }
+  if (message.includes('archive the project')) return 'Archive the project before deleting it.';
+  if (message.includes('to confirm'))
+    return 'The confirmation text does not match the project name.';
+  return 'Could not delete the project. Please try again.';
 }

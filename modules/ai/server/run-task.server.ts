@@ -33,6 +33,8 @@ export async function runAITask<I, O>(
     .from('projects')
     .select('id, workspace_id')
     .eq('id', args.projectId)
+    // Background jobs use the service role, which sees projects in the trash too.
+    .is('deleted_at', null)
     .maybeSingle();
   if (error || !project) throw new Error('project not found');
   const workspaceId = project.workspace_id as string;

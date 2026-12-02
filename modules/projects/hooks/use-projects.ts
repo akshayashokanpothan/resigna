@@ -55,3 +55,22 @@ export function usePrefetchProject() {
     [queryClient],
   );
 }
+
+/** Projects in the workspace's trash, newest first. */
+export function useTrashedProjects(workspaceId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.projects.trash(workspaceId ?? ''),
+    queryFn: () => projectsService.getTrashed(workspaceId!),
+    enabled: !!workspaceId,
+  });
+}
+
+/** What deleting a project removes; loaded when the delete dialog opens. */
+export function useProjectDeleteSummary(projectId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.projects.deleteSummary(projectId),
+    queryFn: () => projectsService.deleteSummary(projectId),
+    enabled,
+    staleTime: 0,
+  });
+}

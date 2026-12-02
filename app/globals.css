@@ -303,6 +303,78 @@
   color: #111827;
 }
 
+/* ── Dropdown lists and date fields ─────────────────────────────────────────
+ * Native selects open the OS list (white, system font) unless the browser can
+ * style it. Where it can (customisable select: Chrome, Edge), the list takes the
+ * app's menu look: raised surface, 13px rows, hover and selected layers. The
+ * select keeps native keyboard, form and screen-reader behaviour everywhere. */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+  /* Keep the chosen label centred in the control, like text inputs. */
+  select {
+    display: inline-flex;
+    align-items: center;
+  }
+  /* Controls draw their own chevron. */
+  select::picker-icon {
+    display: none;
+  }
+  ::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    min-width: anchor-size(width);
+    max-height: min(320px, 60vh);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-raised);
+    color: var(--color-fg);
+    box-shadow: var(--shadow-overlay);
+    font-family: inherit;
+    overflow-y: auto;
+  }
+  select option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    padding: 5px 10px 5px 8px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--color-fg);
+    background: transparent;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  select option:hover,
+  select option:focus-visible {
+    background: var(--color-layer-hover);
+    outline: none;
+  }
+  select option:checked {
+    background: var(--color-layer-selected);
+    font-weight: 500;
+  }
+  select option:disabled {
+    color: var(--color-fg-muted);
+    cursor: not-allowed;
+  }
+  select option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--color-accent-text);
+    content: '✓';
+  }
+}
+
+/* Date fields open Resigna's own calendar (DateInput), not the browser's. */
+input[type='date']::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
 @media print {
   @page {
     margin: 14mm;

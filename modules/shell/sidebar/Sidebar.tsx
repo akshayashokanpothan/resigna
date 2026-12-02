@@ -37,6 +37,8 @@ export function Sidebar() {
   const inSettings = usePathname().startsWith(ROUTES.settings);
 
   useKeyboardShortcut({ key: 'k', meta: true }, openPalette);
+  // ⌘J opens R-Agent from anywhere.
+  useKeyboardShortcut({ key: 'j', meta: true }, () => router.push(ROUTES.agent()));
   // G then S opens Settings (Linear's shortcut), shown in the workspace menu.
   useKeySequence(['g', 's'], () => router.push(ROUTES.settings));
 

@@ -9,6 +9,7 @@ import { Checkbox } from '@/shared/components/Choice';
 import { Dialog } from '@/shared/components/Dialog';
 import { Field } from '@/shared/components/Field';
 import { Input, Select, Textarea } from '@/shared/components/Input';
+import { DateInput } from '@/shared/components/DateInput';
 import { toast } from '@/shared/utils/toast';
 import {
   emptyToNull,
@@ -188,10 +189,10 @@ export function StudyFormDialog({
             </Select>
           </Field>
           <Field id="study-starts" label="Starts" optional error={errors.startsOn?.message}>
-            <Input type="date" {...register('startsOn')} />
+            <DateInput {...register('startsOn')} />
           </Field>
           <Field id="study-ends" label="Ends" optional error={errors.endsOn?.message}>
-            <Input type="date" {...register('endsOn')} />
+            <DateInput {...register('endsOn')} />
           </Field>
         </div>
 

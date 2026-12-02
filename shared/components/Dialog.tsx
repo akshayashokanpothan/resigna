@@ -46,6 +46,8 @@ export function Dialog({
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        // Escape on an open dropdown list closes only the list.
+        if (event.defaultPrevented || isOpenSelect(event.target)) return;
         event.stopPropagation();
         onClose();
         return;
@@ -134,4 +136,16 @@ export function Dialog({
       )}
     </AnimatePresence>
   );
+}
+
+/** A select whose list is open (customisable select); older browsers never match. */
+function isOpenSelect(target: EventTarget | null) {
+  // Focus sits on the select, or on one of its options while the list is open.
+  const select = target instanceof Element ? target.closest('select') : null;
+  if (!select) return false;
+  try {
+    return select.matches(':open');
+  } catch {
+    return false;
+  }
 }

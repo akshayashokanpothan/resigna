@@ -18,3 +18,5 @@ export * from './hooks/use-signals';
 export { PatternCards } from './components/PatternCards';
 export { WorkspaceOverview } from './components/WorkspaceOverview';
 export { LinkPicker } from './components/LinkPicker';
+export { nextSteps, overviewTotals, type NextStep } from './domain/overview.domain';
+export { useWorkspaceOverview } from './hooks/use-overview';

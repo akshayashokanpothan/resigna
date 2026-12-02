@@ -166,11 +166,13 @@ export async function autoImport(
     auto_title_filter: string | null;
   },
 ): Promise<ImportResult[]> {
-  // The service role skips RLS, so check the owner still belongs to the project.
+  // The service role skips RLS, so check the owner still belongs to the project,
+  // and that the project isn't in the trash (migration 0028).
   const { data: project } = await admin
     .from('projects')
     .select('workspace_id')
     .eq('id', connection.auto_project_id)
+    .is('deleted_at', null)
     .maybeSingle();
   if (!project) return [];
   const { data: member } = await admin
