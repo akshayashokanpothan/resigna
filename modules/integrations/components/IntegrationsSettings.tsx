@@ -15,6 +15,8 @@ import { toast } from '@/shared/utils/toast';
 import { isLiveToken } from '../domain/api.domain';
 import { useApiTokenActions, useApiTokens } from '../hooks/use-api-tokens';
 import type { ApiToken, CreateApiTokenInput, NewApiToken } from '../types/integrations.types';
+import { MeetingConnectionsSettings } from './MeetingConnectionsSettings';
+import { Section } from './SettingsSection';
 
 const COPY = {
   pluginsTitle: 'Connected plugins',
@@ -39,7 +41,7 @@ const EXPIRY_OPTIONS = [
   { value: '', label: 'Never' },
 ];
 
-/** Settings → Integrations (7a): connected plugins and personal access tokens. */
+/** Settings → Integrations: connected plugins (7a), meeting accounts (7d) and personal access tokens. */
 export function IntegrationsSettings() {
   const tokens = useApiTokens();
   const actions = useApiTokenActions();
@@ -84,6 +86,8 @@ export function IntegrationsSettings() {
           <TokenList tokens={plugins} onRevoke={setRevoking} revokeLabel="Disconnect" />
         )}
       </Section>
+
+      <MeetingConnectionsSettings />
 
       <Section
         title={COPY.tokensTitle}
@@ -158,34 +162,6 @@ export function IntegrationsSettings() {
         </div>
       </Dialog>
     </div>
-  );
-}
-
-function Section({
-  title,
-  description,
-  action,
-  children,
-}: {
-  title: string;
-  description: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  const id = `integrations-${title.toLowerCase().replace(/[^a-z]+/g, '-')}`;
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
-      <div className="flex items-end justify-between gap-4">
-        <div>
-          <h2 id={id} className="text-[15px] font-semibold text-fg">
-            {title}
-          </h2>
-          <p className="mt-0.5 type-body-sm text-fg-secondary">{description}</p>
-        </div>
-        {action}
-      </div>
-      <div className="rounded-card border border-border bg-surface">{children}</div>
-    </section>
   );
 }
 

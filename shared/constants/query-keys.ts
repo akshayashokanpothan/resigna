@@ -71,5 +71,9 @@ export const queryKeys = {
   integrations: {
     tokens: () => ['integrations', 'tokens'] as const,
     device: (userCode: string) => ['integrations', 'device', userCode] as const,
+    meetingConnections: () => ['integrations', 'meeting-connections'] as const,
+    meetingSetup: () => ['integrations', 'meeting-setup'] as const,
+    meetings: (connectionId: string, projectId: string) =>
+      ['integrations', 'meetings', connectionId, projectId] as const,
   },
 } as const;

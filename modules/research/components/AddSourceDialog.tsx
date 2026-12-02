@@ -30,11 +30,12 @@ import type { Participant, Study } from '../types/research.types';
 import { SourceMetadataFields } from './SourceMetadataFields';
 import { RecordingTranscriber } from './RecordingTranscriber';
 import { useTranscription, useTranscriptionAllowance } from '../transcription/use-transcription';
+import { MeetingImportPanel } from '@/modules/integrations/meetings/MeetingImportPanel';
 
 const addSourceSchema = sourceMetadataSchema
   .extend({
     studyId: z.string().min(1, 'Choose the study this source belongs to'),
-    mode: z.enum(['paste', 'file', 'record']),
+    mode: z.enum(['paste', 'file', 'record', 'meeting']),
     contentText: z.string().optional(),
   })
   .superRefine((v, ctx) => {
@@ -71,6 +72,7 @@ const MODES = [
   { id: 'paste', label: 'Paste text' },
   { id: 'file', label: 'Upload a file' },
   { id: 'record', label: 'Transcribe a recording' },
+  { id: 'meeting', label: 'From a meeting' },
 ];
 
 export function AddSourceDialog({
@@ -133,6 +135,7 @@ export function AddSourceDialog({
   const mode = useWatch({ control, name: 'mode' });
   const allowance = useTranscriptionAllowance(projectId, open && mode === 'record');
   const pasted = useWatch({ control, name: 'contentText' }) ?? '';
+  const chosenStudy = useWatch({ control, name: 'studyId' });
 
   const chooseFile = (chosen: File | undefined) => {
     if (!chosen) return;
@@ -207,7 +210,7 @@ export function AddSourceDialog({
       onClose={close}
       size="lg"
       title="Add source"
-      description="Bring in an interview transcript, notes, a document or a recording. The original is kept exactly as you add it."
+      description="Bring in an interview transcript, notes, a document, a recording or a meeting. The original is kept exactly as you add it."
     >
       <form
         onSubmit={(e) => {
@@ -264,6 +267,8 @@ export function AddSourceDialog({
                   />
                 </Field>
               </div>
+            ) : selected === 'meeting' ? (
+              <MeetingImportPanel projectId={projectId} studyId={chosenStudy} onClose={close} />
             ) : selected === 'record' ? (
               <RecordingTranscriber
                 file={recording}
@@ -362,9 +367,11 @@ export function AddSourceDialog({
           }
         </Tabs>
 
-        <SourceMetadataFields register={register} errors={errors} participants={participants} />
+        {mode !== 'meeting' && (
+          <SourceMetadataFields register={register} errors={errors} participants={participants} />
+        )}
 
-        <div className="mt-2 flex justify-end gap-2">
+        <div className={cn('mt-2 flex justify-end gap-2', mode === 'meeting' && 'hidden')}>
           <Button variant="secondary" onClick={close} disabled={create.isPending}>
             Cancel
           </Button>
