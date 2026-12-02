@@ -1,7 +1,7 @@
 # Publishing the Resigna FigJam plugin to Figma
 
-1 December 2026. Covers the first public release of the 7b plugin (Resigna → FigJam, read-only
-apart from saving the layout) and later updates. Steps marked **Akshay** need the Figma account
+1 December 2026. Covers the first public release of the plugin (7b placing plus 7c two-way
+sync) and later updates. Steps marked **Akshay** need the Figma account
 owner; everything else is already prepared in the repo or in project files
 (`/mnt/project-files/phase7/figma-publish/`).
 
@@ -95,7 +95,7 @@ Press **Publish**. The plugin shows "In review" under Published, and Figma email
 
 - Updates: **Plugins → Manage plugins → Resigna → Publish new version**, add release notes,
   Publish. Small updates normally go live without another full review, but Figma re-reviews
-  material changes. 7c (two-way sync) is a material change, so expect a second review.
+  material changes. Submitting with 7c already included avoids a second review for two-way sync.
 - Always run `npm run figjam:release` (not `figjam:build`) before publishing a version.
 - Name, description, tags and images can be edited any time from the listing (Manage resource →
   Edit this page) without a new version.
