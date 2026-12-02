@@ -116,7 +116,7 @@ export const settingsNavGroups: SettingsNavGroup[] = [
         id: 'integrations',
         label: 'Integrations',
         icon: Blocks,
-        description: 'Plugins you signed in to, and tokens for the Resigna API.',
+        description: 'Connect the apps you already use, and create tokens for the Resigna API.',
       },
     ],
   },
