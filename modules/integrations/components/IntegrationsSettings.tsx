@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Copy, KeyRound, Plug, Plus, Trash2 } from 'lucide-react';
+import { Copy, KeyRound, Plus, Trash2 } from 'lucide-react';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
 import { Dialog } from '@/shared/components/Dialog';
@@ -15,16 +15,20 @@ import { toast } from '@/shared/utils/toast';
 import { isLiveToken } from '../domain/api.domain';
 import { useApiTokenActions, useApiTokens } from '../hooks/use-api-tokens';
 import type { ApiToken, CreateApiTokenInput, NewApiToken } from '../types/integrations.types';
-import { MeetingConnectionsSettings } from './MeetingConnectionsSettings';
+import { buildTiles, type IntegrationId } from '../domain/tiles.domain';
+import type { MeetingConnection } from '../meetings/client';
+import { PROVIDERS } from '../meetings/providers';
+import {
+  useMeetingConnectionActions,
+  useMeetingConnections,
+  useMeetingSetup,
+} from '../meetings/use-meetings';
+import { IntegrationGrid } from './IntegrationGrid';
+import { IntegrationManageDialog } from './IntegrationManageDialog';
+import { AutoImportDialog, useMeetingResultToast } from './meeting-connection-dialogs';
 import { Section } from './SettingsSection';
 
 const COPY = {
-  pluginsTitle: 'Connected plugins',
-  pluginsDescription:
-    'Apps you signed in to Resigna, such as the FigJam plugin. Each acts as you and sees only what you can see.',
-  pluginsEmpty: 'No plugins connected',
-  pluginsEmptyDescription:
-    'When you sign in from the Resigna plugin in FigJam, it shows up here. You can disconnect it at any time.',
   tokensTitle: 'Personal access tokens',
   tokensDescription:
     'For your own scripts and tools calling the Resigna API. Treat a token like a password.',
@@ -34,6 +38,8 @@ const COPY = {
   loadError: 'Could not load your connections.',
 };
 
+const RETURN_TO = '/settings?tab=integrations';
+
 const EXPIRY_OPTIONS = [
   { value: '30', label: '30 days' },
   { value: '90', label: '90 days' },
@@ -41,29 +47,42 @@ const EXPIRY_OPTIONS = [
   { value: '', label: 'Never' },
 ];
 
-/** Settings → Integrations: connected plugins (7a), meeting accounts (7d) and personal access tokens. */
+/** Settings → Integrations: app cards (FigJam, Meet, Zoom, Teams) and personal access tokens. */
 export function IntegrationsSettings() {
+  useMeetingResultToast();
   const tokens = useApiTokens();
   const actions = useApiTokenActions();
+  const connections = useMeetingConnections();
+  const setup = useMeetingSetup();
+  const meetingActions = useMeetingConnectionActions();
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<NewApiToken | null>(null);
   const [revoking, setRevoking] = useState<ApiToken | null>(null);
+  const [managing, setManaging] = useState<IntegrationId | null>(null);
+  const [dailyImport, setDailyImport] = useState<MeetingConnection | null>(null);
+  const [disconnecting, setDisconnecting] = useState<MeetingConnection | null>(null);
   const [now] = useState(() => Date.now());
 
-  if (tokens.isLoading) {
+  if (tokens.isLoading || connections.isLoading) {
     return (
-      <div className="flex flex-col gap-3" role="status">
+      <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4" role="status">
         <span className="sr-only">Loading your connections</span>
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="aspect-square w-full" />
+        ))}
       </div>
     );
   }
-  if (tokens.isError) {
+  if (tokens.isError || connections.isError) {
     return (
       <div className="flex flex-col items-start gap-3 rounded-card border border-border bg-surface p-4">
         <p className="type-body-sm text-fg-secondary">{COPY.loadError}</p>
-        <RetryButton onClick={() => void tokens.refetch()} />
+        <RetryButton
+          onClick={() => {
+            void tokens.refetch();
+            void connections.refetch();
+          }}
+        />
       </div>
     );
   }
@@ -71,23 +90,66 @@ export function IntegrationsSettings() {
   const live = (tokens.data ?? []).filter((t) => isLiveToken(t, now));
   const plugins = live.filter((t) => t.kind === 'plugin');
   const personal = live.filter((t) => t.kind === 'personal');
+  const meetingList = connections.data ?? [];
+  const tiles = buildTiles({ plugins, connections: meetingList, setup: setup.data });
 
   return (
-    <div className="flex flex-col gap-8">
-      <Section title={COPY.pluginsTitle} description={COPY.pluginsDescription}>
-        {plugins.length === 0 ? (
-          <EmptyState
-            size="compact"
-            icon={Plug}
-            title={COPY.pluginsEmpty}
-            description={COPY.pluginsEmptyDescription}
-          />
-        ) : (
-          <TokenList tokens={plugins} onRevoke={setRevoking} revokeLabel="Disconnect" />
-        )}
-      </Section>
+    <div className="flex flex-col gap-10">
+      <section aria-label="Apps" className="flex flex-col gap-3">
+        <IntegrationGrid tiles={tiles} returnTo={RETURN_TO} onManage={setManaging} />
+      </section>
 
-      <MeetingConnectionsSettings />
+      <IntegrationManageDialog
+        id={managing}
+        plugins={plugins}
+        connections={meetingList}
+        returnTo={RETURN_TO}
+        onClose={() => setManaging(null)}
+        onDailyImport={(c) => {
+          setManaging(null);
+          setDailyImport(c);
+        }}
+        onDisconnectMeeting={(c) => {
+          setManaging(null);
+          setDisconnecting(c);
+        }}
+        onDisconnectPlugin={(t) => {
+          setManaging(null);
+          setRevoking(t);
+        }}
+      />
+      <AutoImportDialog
+        connection={dailyImport}
+        dailyCheck={setup.data?.dailyCheck ?? true}
+        onClose={() => setDailyImport(null)}
+      />
+      <Dialog
+        open={!!disconnecting}
+        onClose={() => setDisconnecting(null)}
+        size="sm"
+        title={`Disconnect ${disconnecting ? PROVIDERS[disconnecting.provider].meetingLabel : ''}?`}
+        description="Resigna forgets the sign-in and stops any daily import. Sources you already imported stay in their projects."
+      >
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => setDisconnecting(null)}>
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            leadingIcon={Trash2}
+            isLoading={meetingActions.disconnect.isPending}
+            loadingText="Disconnecting…"
+            onClick={() =>
+              disconnecting &&
+              meetingActions.disconnect.mutate(disconnecting.id, {
+                onSuccess: () => setDisconnecting(null),
+              })
+            }
+          >
+            Disconnect
+          </Button>
+        </div>
+      </Dialog>
 
       <Section
         title={COPY.tokensTitle}
