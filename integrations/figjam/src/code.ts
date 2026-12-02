@@ -6,12 +6,15 @@
 import {
   cardKey,
   desiredCards,
+  detectChanges,
   keyHash,
   planBoard,
   syncPayload,
+  tagsAfterApply,
   type CardKind,
   type CardTag,
   type ExistingCard,
+  type LooseNode,
 } from './layout';
 import type { PageLink, Saved, ToMain, ToUi } from './messages';
 
@@ -20,6 +23,10 @@ const LINK = 'resigna.link';
 const PLACED = 'resigna.placed';
 const FILE_ID = 'resigna.file';
 const SAVED = 'resigna.saved';
+/** On a node: not Resigna's and not to be sent (a copy, or there before two-way sync). */
+const IGNORE = 'resigna.ignore';
+/** On the page: two-way sync has started (older nodes were marked IGNORE). */
+const TWO_WAY = 'resigna.twoWay';
 const QUOTE_FILL: SolidPaint = { type: 'SOLID', color: { r: 0.82, g: 0.9, b: 1 } };
 const OBSERVATION_FILL: SolidPaint = { type: 'SOLID', color: { r: 1, g: 0.89, b: 0.55 } };
 
@@ -68,9 +75,24 @@ function readTag(node: BaseNode): CardTag | null {
 function writeTag(node: BaseNode, tag: CardTag) {
   node.setPluginData(
     TAG,
-    JSON.stringify({ kind: tag.kind, itemId: tag.itemId, themeId: tag.themeId }),
+    JSON.stringify({
+      kind: tag.kind,
+      itemId: tag.itemId,
+      themeId: tag.themeId,
+      seen: tag.seen,
+      draft: tag.draft === true ? true : undefined,
+    }),
   );
 }
+
+function patchTag(node: BaseNode, patch: Partial<CardTag>) {
+  const tag = readTag(node);
+  const next = { ...(tag ?? {}), ...patch };
+  if (next.kind && next.itemId) writeTag(node, next as CardTag);
+}
+
+/** Changes Resigna turned down this session; not sent again. */
+const turnedDown = new Set<string>();
 
 type CardNode = SectionNode | StickyNode;
 
@@ -99,6 +121,56 @@ function tagged(): { node: CardNode; card: ExistingCard }[] {
     });
   }
   return out;
+}
+
+/** Sections and stickies people made, that Resigna doesn't know yet. */
+function looseNodes(): { node: SectionNode | StickyNode; loose: LooseNode }[] {
+  const nodes = figma.currentPage.findAllWithCriteria({ types: ['SECTION', 'STICKY'] });
+  const out: { node: SectionNode | StickyNode; loose: LooseNode }[] = [];
+  for (const node of nodes) {
+    if (node.getPluginData(TAG) || node.getPluginData(IGNORE)) continue;
+    const parent = node.parent;
+    out.push({
+      node,
+      loose: {
+        nodeId: node.id,
+        type: node.type === 'SECTION' ? 'section' : 'sticky',
+        text: node.type === 'SECTION' ? node.name : node.text.characters,
+        sectionNodeId: parent && parent.type === 'SECTION' ? parent.id : null,
+      },
+    });
+  }
+  return out;
+}
+
+/** Only what people make from now on goes to Resigna, not what was on the page before. */
+function startTwoWay() {
+  if (figma.currentPage.getPluginData(TWO_WAY)) return;
+  for (const { node } of looseNodes()) node.setPluginData(IGNORE, '1');
+  figma.currentPage.setPluginData(TWO_WAY, '1');
+}
+
+/** What people changed on the board since the last look (sent to the panel to apply). */
+function collect() {
+  if (busy || !readLink()) {
+    send({ type: 'collected', ops: [] });
+    return;
+  }
+  startTwoWay();
+  const current = tagged();
+  const byId = new Map(current.map((c) => [c.node.id, c.node]));
+  const { ops, ignore } = detectChanges(
+    current.map((c) => c.card),
+    looseNodes().map((l) => l.loose),
+    turnedDown,
+  );
+  for (const id of ignore) {
+    const node = byId.get(id);
+    if (!node) continue;
+    node.setPluginData(TAG, '');
+    node.setPluginData(IGNORE, '1');
+  }
+  send({ type: 'collected', ops });
 }
 
 async function loadFonts(sticky: StickyNode) {
@@ -132,6 +204,14 @@ async function place(message: Extract<ToMain, { type: 'place' }>) {
   if (!link) throw new Error('This page is not linked to a Resigna project yet.');
   busy = true;
   try {
+    if (message.applied) {
+      const { tags, failed } = tagsAfterApply(message.applied.ops, message.applied.results);
+      for (const sig of failed) turnedDown.add(sig);
+      for (const t of tags) {
+        const node = await figma.getNodeByIdAsync(t.nodeId);
+        if (node && !node.removed) patchTag(node, t.patch);
+      }
+    }
     const placed = message.again ? new Set<string>() : readPlaced();
     const desired = desiredCards(message.board, link.projectId);
     const current = tagged();
@@ -151,13 +231,20 @@ async function place(message: Extract<ToMain, { type: 'place' }>) {
       sticky.fills = [c.kind === 'evidence' ? QUOTE_FILL : OBSERVATION_FILL];
       sticky.authorVisible = false;
       await setStickyText(sticky, c.text, c.kind, c.linkPath ? base + c.linkPath : null);
-      writeTag(sticky, c);
+      writeTag(sticky, { ...c, seen: c.text });
       stickies.set(c.key, sticky);
       heights.set(c.key, sticky.height);
     }
     const plan = planBoard(desired, existing, placed, origin, heights);
 
-    for (const id of plan.untag) byId.get(id)?.setPluginData(TAG, '');
+    for (const id of plan.untag) {
+      byId.get(id)?.setPluginData(TAG, '');
+      byId.get(id)?.setPluginData(IGNORE, '1');
+    }
+    for (const r of plan.retag) {
+      const node = byId.get(r.nodeId);
+      if (node && !node.removed) patchTag(node, { seen: r.seen, draft: r.draft });
+    }
 
     // Stickies first, then sections; a person's own stickies in a section stay on the board.
     const removing = new Set(plan.remove);
@@ -221,7 +308,7 @@ async function place(message: Extract<ToMain, { type: 'place' }>) {
         section.x = c.x;
         section.y = c.y;
         section.resizeWithoutConstraints(c.width ?? 1200, c.height ?? 600);
-        writeTag(section, c);
+        writeTag(section, { ...c, seen: c.text });
         sections.set(c.key, section);
         made.push(section);
         continue;
@@ -263,6 +350,7 @@ async function place(message: Extract<ToMain, { type: 'place' }>) {
 function unlink() {
   for (const { node } of tagged()) node.setPluginData(TAG, '');
   figma.currentPage.setPluginData(PLACED, '');
+  figma.currentPage.setPluginData(TWO_WAY, '');
   writeLink(null);
 }
 
@@ -322,6 +410,9 @@ figma.ui.onmessage = async (message: ToMain) => {
       }
       case 'place':
         await place(message);
+        break;
+      case 'collect':
+        collect();
         break;
     }
   } catch (error) {

@@ -3,6 +3,7 @@
  * It talks to Resigna; the main thread (code.ts) changes the board.
  */
 import { ApiError, createApi, type Api, type Project, type Study } from './api';
+import type { ApplyResult, BoardOp } from './layout';
 import {
   SERVERS,
   type PageLink,
@@ -13,7 +14,8 @@ import {
   type ToUi,
 } from './messages';
 
-const REFRESH_MS = 5000;
+/** How often the board and Resigna are compared, both ways. */
+const REFRESH_MS = 3000;
 
 interface State {
   saved: Saved;
@@ -234,13 +236,41 @@ function scheduleRefresh() {
 }
 
 let placing = false;
+let sent = 0;
 
-/** Places the board when something changed in Resigna (or when asked). */
+let collecting: ((ops: BoardOp[]) => void) | null = null;
+
+/** Asks the main thread what people changed on the board. */
+function collect(): Promise<BoardOp[]> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => finish([]), 5000);
+    function finish(ops: BoardOp[]) {
+      clearTimeout(timer);
+      collecting = null;
+      resolve(ops);
+    }
+    collecting = finish;
+    post({ type: 'collect' });
+  });
+}
+
+/**
+ * One round: sends what people changed on the board to Resigna, then places
+ * the board again when anything changed there (or when asked).
+ */
 async function refresh(force: boolean, again = false) {
   const link = state.link;
   if (!link || !state.saved.token || placing) return;
   stopRefresh();
   try {
+    const ops = await collect();
+    let applied: { ops: BoardOp[]; results: ApplyResult[] } | undefined;
+    if (ops.length > 0) {
+      const { results } = await api.applyChanges(link.projectId, link.canvasId, ops);
+      applied = { ops, results };
+      sent = results.filter((r) => r.applied).length;
+      force = true;
+    }
     if (!force) {
       const { changes } = await api.changes(link.projectId, link.cursor);
       clearError();
@@ -254,7 +284,7 @@ async function refresh(force: boolean, again = false) {
     state.status = 'Updating the board…';
     render();
     const board = await api.board(link.projectId, link.studyId);
-    post({ type: 'place', board, serverUrl: server().url, again });
+    post({ type: 'place', board, serverUrl: server().url, again, applied });
     state.link = { ...link, cursor: board.cursor };
   } catch (error) {
     placing = false;
@@ -312,9 +342,13 @@ onmessage = (event: MessageEvent<{ pluginMessage?: ToUi }>) => {
       placing = false;
       state.working = false;
       const changed = message.created + message.updated + message.removed;
+      const toResigna = sent
+        ? ` Sent ${sent} ${sent === 1 ? 'change' : 'changes'} to Resigna.`
+        : '';
+      sent = 0;
       state.status = changed
-        ? `Updated at ${time()}: ${message.created} added, ${message.updated} changed, ${message.removed} removed.`
-        : `Up to date at ${time()}.`;
+        ? `Updated at ${time()}: ${message.created} added, ${message.updated} changed, ${message.removed} removed.${toResigna}`
+        : `Up to date at ${time()}.${toResigna}`;
       render();
       void syncLayout(message.nodes);
       scheduleRefresh();
@@ -322,6 +356,9 @@ onmessage = (event: MessageEvent<{ pluginMessage?: ToUi }>) => {
     }
     case 'layout':
       void syncLayout(message.nodes);
+      break;
+    case 'collected':
+      collecting?.(message.ops);
       break;
     case 'failed':
       placing = false;
@@ -381,7 +418,7 @@ function render() {
                   ${state.studies.map((s) => `<option value="${s.id}" ${s.id === state.studyId ? 'selected' : ''}>${esc(s.title)}</option>`).join('')}
                 </select>
               </label>
-              <p class="muted small">Only accepted themes and observations are placed. Quotes from people who withdrew consent or from sensitive sources stay in Resigna.</p>
+              <p class="muted small">Accepted themes and observations are placed, plus ones made on this board that are waiting for review. Quotes from people who withdrew consent or from sensitive sources stay in Resigna.</p>
               <button id="place" class="primary" ${busy || (state.projectId ? '' : 'disabled')}>Place on this page</button>`
         }
         <button id="sign-out" class="link">Sign out</button>`;
@@ -389,7 +426,7 @@ function render() {
     case 'linked':
       body = `
         <h1>${esc(state.link?.projectName ?? '')}</h1>
-        <p class="muted">This page shows the project from ${esc(server().label)}. Changes in Resigna appear here within a few seconds while the plugin is open. Move stickies freely; Resigna keeps the words up to date.</p>
+        <p class="muted">This page and ${esc(server().label)} stay in step while the plugin is open. Move a sticky to another section to move it to that theme (hold Alt to copy it); rename a section to rename the theme. New named sections and stickies you add to a section wait in Resigna for review.</p>
         <p class="status" aria-live="polite">${esc(state.status)}</p>
         <button id="refresh" class="primary" ${busy}>Update now</button>
         <button id="again" ${busy}>Put back removed stickies</button>

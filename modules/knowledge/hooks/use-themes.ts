@@ -16,6 +16,14 @@ export function useThemes(projectId: string) {
   });
 }
 
+/** Stickies added on a linked FigJam board, waiting for review (7c). */
+export function useBoardSuggestions(projectId: string) {
+  return useQuery({
+    queryKey: keys.boardSuggestions(projectId),
+    queryFn: () => knowledgeService().listBoardSuggestions(projectId),
+  });
+}
+
 /** Where the Themes board's AI run shows its steps. */
 export const themesRunKey = (projectId: string) => `themes:${projectId}`;
 
@@ -149,5 +157,18 @@ export function useThemeActions(projectId: string, userId: string | undefined) {
     onError,
   });
 
-  return { create, rename, remove, move, review, reviewMember };
+  /** Accepts or dismisses a sticky added on a FigJam board. */
+  const reviewBoard = useMutation({
+    mutationFn: (args: { id: string; accept: boolean; acceptedThemeIds: string[] }) =>
+      repo().reviewBoardObservation(args.id, need(), args.accept, args.acceptedThemeIds),
+    onSuccess: (_r, args) => {
+      settle();
+      toast.success(
+        args.accept ? 'Observation accepted' : 'Dismissed. It leaves the FigJam board.',
+      );
+    },
+    onError,
+  });
+
+  return { create, rename, remove, move, review, reviewMember, reviewBoard };
 }

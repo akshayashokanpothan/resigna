@@ -2,6 +2,7 @@ import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '@/shared/errors/AppError';
 import { ErrorCode } from '@/shared/errors/error-codes';
 import type {
+  BoardSuggestion,
   CreateEvidenceInput,
   Evidence,
   EvidenceUsage,
@@ -901,6 +902,58 @@ export class SupabaseKnowledgeRepository {
       .eq('observation_id', observationId)
       .eq('validation_status', 'suggested');
     if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+  }
+
+  // From FigJam (Phase 7c) ---------------------------------------------------
+
+  /** Stickies people added on a linked FigJam board, waiting for review, oldest first. */
+  async listBoardSuggestions(projectId: string): Promise<BoardSuggestion[]> {
+    const { data, error } = await this.supabase
+      .from('observations')
+      .select(`${OBSERVATION_COLUMNS}, theme_observations(theme_id, validation_status)`)
+      .eq('project_id', projectId)
+      .eq('origin', 'import')
+      .in('validation_status', ['suggested', 'draft'])
+      .order('created_at');
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    return (data ?? []).map((r) => {
+      const row = r as Row;
+      return {
+        observation: mapObservation(row),
+        themeIds: ((row['theme_observations'] as Row[] | null) ?? [])
+          .filter((l) => l['validation_status'] !== 'rejected')
+          .map((l) => l['theme_id'] as string),
+      };
+    });
+  }
+
+  /**
+   * Accepts or dismisses a sticky from FigJam. Accepting also accepts its
+   * place in themes that are accepted (a FigJam theme still waiting is
+   * accepted with its stickies); dismissing takes it out of every theme.
+   */
+  async reviewBoardObservation(
+    id: string,
+    userId: string,
+    accept: boolean,
+    acceptedThemeIds: string[],
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .from('observations')
+      .update(this.reviewFields(userId, accept))
+      .eq('id', id)
+      .eq('origin', 'import')
+      .in('validation_status', ['suggested', 'draft']);
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
+    if (accept && acceptedThemeIds.length === 0) return;
+    let links = this.supabase
+      .from('theme_observations')
+      .update(this.reviewFields(userId, accept))
+      .eq('observation_id', id)
+      .eq('validation_status', 'suggested');
+    if (accept) links = links.in('theme_id', acceptedThemeIds);
+    const { error: linkError } = await links;
+    if (linkError) fail(ErrorCode.RESEARCH_SAVE_FAILED, linkError);
   }
 
   // Insights (Phase 4b) --------------------------------------------------------

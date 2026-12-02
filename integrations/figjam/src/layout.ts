@@ -5,18 +5,28 @@
  * decide where things sit: a sticky that is already on the board keeps its
  * place, and only new ones are laid out. A sticky someone deleted stays
  * deleted until they choose "Place everything again".
+ *
+ * What people do on the board comes back too (7c, detectChanges): moving a
+ * sticky to another section, renaming a section, and new sections and
+ * stickies, which wait in Resigna as suggestions. Evidence never changes from
+ * the board, and words of an accepted observation are put back.
  */
 
 export type CardKind = 'theme' | 'observation' | 'evidence';
 
+/** "suggested": made on a board, waiting for review in Resigna. */
+export type BoardStatus = 'accepted' | 'suggested';
+
 export interface BoardTheme {
   id: string;
+  status?: BoardStatus;
   name: string;
   description: string | null;
 }
 
 export interface BoardObservation {
   id: string;
+  status?: BoardStatus;
   content: string;
   kind: string | null;
   themeIds: string[];
@@ -45,6 +55,10 @@ export interface CardTag {
   itemId: string;
   /** The theme section the card belongs to; null = "Not in a theme yet". */
   themeId: string | null;
+  /** The words Resigna last had for it; a difference is a change made on the board. */
+  seen?: string;
+  /** Made on a board and not reviewed yet: its words may still be edited here. */
+  draft?: boolean;
 }
 
 /** A Resigna node as it is on the board now. Sticky positions are inside their section. */
@@ -66,6 +80,7 @@ export interface DesiredCard extends CardTag {
   linkPath: string | null;
   /** For a quote, the observation it sits under. */
   ownerKey: string | null;
+  draft: boolean;
 }
 
 export interface CardToCreate extends DesiredCard {
@@ -87,8 +102,10 @@ export interface Plan {
   create: CardToCreate[];
   update: { nodeId: string; key: string; text: string }[];
   remove: string[];
-  /** Copies of a Resigna sticky: their tag is taken off, so they become plain stickies. */
+  /** Copies of a Resigna section: their tag is taken off. (Sticky copies: detectChanges.) */
   untag: string[];
+  /** Kept cards whose remembered words or review state changed. */
+  retag: { nodeId: string; seen: string; draft: boolean }[];
   /** Sections that must grow to fit what was added. */
   grow: SectionSize[];
 }
@@ -147,6 +164,7 @@ export function desiredCards(board: Board, projectId: string): DesiredCard[] {
         text: NOT_IN_A_THEME,
         linkPath: observationsTab,
         ownerKey: null,
+        draft: false,
       });
     } else {
       out.push({
@@ -157,6 +175,7 @@ export function desiredCards(board: Board, projectId: string): DesiredCard[] {
         text: clip(theme?.name ?? 'Theme', 200),
         linkPath: themesTab,
         ownerKey: null,
+        draft: theme?.status === 'suggested',
       });
     }
     const placedQuotes = new Set<string>();
@@ -175,6 +194,7 @@ export function desiredCards(board: Board, projectId: string): DesiredCard[] {
         text: clip(o.content),
         linkPath: observationsTab,
         ownerKey: null,
+        draft: o.status === 'suggested',
       });
       for (const quoteId of o.quoteIds) {
         const q = quotes.get(quoteId);
@@ -190,6 +210,7 @@ export function desiredCards(board: Board, projectId: string): DesiredCard[] {
             ? `/projects/${projectId}/sources/${q.sourceId}?evidence=${quoteId}`
             : null,
           ownerKey: obsKey,
+          draft: false,
         });
       }
     }
@@ -198,21 +219,40 @@ export function desiredCards(board: Board, projectId: string): DesiredCard[] {
 }
 
 /**
- * Copies of a Resigna sticky carry the same tag. The first one (by node id
- * order as Figma returns them) keeps it; the rest become plain stickies.
+ * Copies of a Resigna card carry the same tag. One keeps it: for a sticky, the
+ * one still in its own section, else the first (in the order Figma returns
+ * them). `untag` lists copies of sections; sticky copies are left to
+ * detectChanges, which may turn an Alt-drag copy into a move.
  */
 export function splitCopies(existing: ExistingCard[]): {
   cards: Map<string, ExistingCard>;
   untag: string[];
+  copies: ExistingCard[];
 } {
   const cards = new Map<string, ExistingCard>();
   const untag: string[] = [];
+  const copies: ExistingCard[] = [];
   for (const card of existing) {
+    if (card.kind !== 'theme') continue;
     const key = cardKey(card);
     if (cards.has(key)) untag.push(card.nodeId);
     else cards.set(key, card);
   }
-  return { cards, untag };
+  const home = (c: ExistingCard) => cards.get(sectionKey(c.themeId))?.nodeId;
+  const stickies = existing.filter((c) => c.kind !== 'theme');
+  const atHome = stickies.filter((c) => c.sectionNodeId !== null && c.sectionNodeId === home(c));
+  const elsewhere = stickies.filter((c) => !atHome.includes(c));
+  for (const card of [...atHome, ...elsewhere]) {
+    const key = cardKey(card);
+    if (cards.has(key)) copies.push(card);
+    else cards.set(key, card);
+  }
+  return { cards, untag, copies };
+}
+
+/** Same words, ignoring spacing (stickies keep line breaks; Resigna shows one line). */
+function sameText(kind: CardKind, a: string, b: string): boolean {
+  return kind === 'evidence' ? a === b : clip(a) === clip(b);
 }
 
 /** Lays cells out in COLUMNS columns, each cell going under the shortest column. */
@@ -262,10 +302,24 @@ export function planBoard(
   for (const [key, card] of cards) if (!wanted.has(key)) remove.push(card.nodeId);
 
   const update: Plan['update'] = [];
+  const retag: Plan['retag'] = [];
   for (const d of desired) {
     const card = cards.get(d.key);
-    if (card && card.text !== d.text)
-      update.push({ nodeId: card.nodeId, key: d.key, text: d.text });
+    if (!card) continue;
+    let seen = d.text;
+    if (!sameText(d.kind, card.text, d.text)) {
+      // A section renamed, or a waiting sticky edited, on the board and not yet sent:
+      // the board's words win and go to Resigna next. Anything else is put back.
+      const editedHere =
+        card.seen !== undefined &&
+        !sameText(d.kind, card.text, card.seen) &&
+        ((d.kind === 'theme' && d.itemId !== 'none') || (d.kind === 'observation' && d.draft));
+      if (editedHere) seen = card.seen!;
+      else update.push({ nodeId: card.nodeId, key: d.key, text: d.text });
+    }
+    if (seen !== card.seen || d.draft !== (card.draft === true)) {
+      retag.push({ nodeId: card.nodeId, seen, draft: d.draft });
+    }
   }
 
   // New cards, grouped by section, as cells (an observation with its new quotes).
@@ -361,6 +415,7 @@ export function planBoard(
     update,
     remove,
     untag,
+    retag,
     grow,
   };
 }
@@ -392,4 +447,253 @@ export function syncPayload(existing: ExistingCard[]) {
       width: Math.round(c.width),
       height: Math.round(c.height),
     }));
+}
+
+// ── FigJam → Resigna (7c) ─────────────────────────────────────────────────────
+
+/** A section or sticky on the page that Resigna doesn't know yet. */
+export interface LooseNode {
+  nodeId: string;
+  type: 'section' | 'sticky';
+  /** A section's name, a sticky's words. */
+  text: string;
+  /** The section a sticky sits in, if any. */
+  sectionNodeId: string | null;
+}
+
+/** One change made on the board (POST …/canvases/:id/apply). */
+export type BoardOp =
+  | { op: 'rename_theme'; nodeId: string; themeId: string; name: string }
+  | {
+      op: 'move';
+      nodeId: string;
+      observationId: string;
+      from: string | null;
+      /** The theme now; null = "Not in a theme yet". */
+      to: string | null;
+      /** A section made in this same batch. */
+      toNodeId?: string;
+      /** Alt-drag copy: also stays where it was. */
+      keep?: boolean;
+    }
+  | { op: 'create_theme'; nodeId: string; name: string }
+  | {
+      op: 'create_observation';
+      nodeId: string;
+      content: string;
+      themeId: string | null;
+      themeNodeId?: string;
+    }
+  | { op: 'edit_observation'; nodeId: string; observationId: string; content: string };
+
+export interface ApplyResult {
+  nodeId: string | null;
+  op: string | null;
+  applied: boolean;
+  id: string | null;
+}
+
+/** A section FigJam named for you: wait until the person names it. */
+const DEFAULT_SECTION = /^section(\s+\d+)?$/i;
+const MAX_CONTENT = 2000;
+
+export function opSignature(op: BoardOp): string {
+  return JSON.stringify(op);
+}
+
+/**
+ * What people changed on the board since Resigna last saw it.
+ *
+ * @param skip opSignature() of changes Resigna already turned down; not sent again.
+ * @returns the changes, in an order the server can apply them in, and the
+ *   copies of Resigna stickies to turn into plain stickies.
+ */
+export function detectChanges(
+  existing: ExistingCard[],
+  loose: LooseNode[],
+  skip: ReadonlySet<string> = new Set(),
+): { ops: BoardOp[]; ignore: string[] } {
+  const { cards, untag, copies } = splitCopies(existing);
+  const ignore = [...untag];
+  const creates: BoardOp[] = [];
+  const renames: BoardOp[] = [];
+  const moves: BoardOp[] = [];
+  const stickies: BoardOp[] = [];
+  const edits: BoardOp[] = [];
+
+  // Sections: tagged ones by theme, and new ones the person named.
+  const sectionTheme = new Map<string, string | null>();
+  for (const c of cards.values()) {
+    if (c.kind !== 'theme') continue;
+    const themeId = c.itemId === 'none' ? null : c.itemId;
+    sectionTheme.set(c.nodeId, themeId);
+    if (themeId === null || c.seen === undefined) continue;
+    const name = clip(c.text, 200);
+    if (name && name !== clip(c.seen, 200)) {
+      renames.push({ op: 'rename_theme', nodeId: c.nodeId, themeId, name });
+    }
+  }
+  const newSections = new Set<string>();
+  for (const l of loose) {
+    if (l.type !== 'section') continue;
+    const name = clip(l.text, 200);
+    if (!name || DEFAULT_SECTION.test(name)) continue;
+    newSections.add(l.nodeId);
+    creates.push({ op: 'create_theme', nodeId: l.nodeId, name });
+  }
+
+  /** A known section: its theme (null = no theme), or a new section made in this batch. */
+  type Where = { themeId: string | null; nodeId: string | null };
+  const where = (sectionNodeId: string | null): Where | null => {
+    if (!sectionNodeId) return null;
+    if (sectionTheme.has(sectionNodeId))
+      return { themeId: sectionTheme.get(sectionNodeId)!, nodeId: null };
+    if (newSections.has(sectionNodeId)) return { themeId: null, nodeId: sectionNodeId };
+    return null;
+  };
+  const homeOf = (c: ExistingCard) => cards.get(sectionKey(c.themeId))?.nodeId ?? null;
+
+  // Where each observation sits on the board now (by theme), to spot a copy into a section it is in.
+  const themesOf = new Map<string, Set<string | null>>();
+  for (const c of cards.values()) {
+    if (c.kind !== 'observation') continue;
+    const set = themesOf.get(c.itemId) ?? new Set();
+    set.add(c.themeId);
+    themesOf.set(c.itemId, set);
+  }
+
+  for (const c of cards.values()) {
+    if (c.kind !== 'observation') continue;
+    if (c.draft && c.seen !== undefined) {
+      const content = c.text.trim().slice(0, MAX_CONTENT);
+      if (clip(content) && clip(content) !== clip(c.seen)) {
+        edits.push({ op: 'edit_observation', nodeId: c.nodeId, observationId: c.itemId, content });
+      }
+    }
+    if (c.sectionNodeId === homeOf(c)) continue;
+    const to = where(c.sectionNodeId);
+    if (!to) continue; // on the page, or in a section Resigna doesn't know: only the layout changed
+    if (to.nodeId) {
+      moves.push({
+        op: 'move',
+        nodeId: c.nodeId,
+        observationId: c.itemId,
+        from: c.themeId,
+        to: null,
+        toNodeId: to.nodeId,
+      });
+    } else if (to.themeId !== c.themeId) {
+      moves.push({
+        op: 'move',
+        nodeId: c.nodeId,
+        observationId: c.itemId,
+        from: c.themeId,
+        to: to.themeId,
+      });
+    }
+  }
+
+  for (const c of copies) {
+    const to = c.kind === 'observation' ? where(c.sectionNodeId) : null;
+    const inThemes = themesOf.get(c.itemId) ?? new Set<string | null>();
+    if (to?.nodeId) {
+      moves.push({
+        op: 'move',
+        nodeId: c.nodeId,
+        observationId: c.itemId,
+        from: c.themeId,
+        to: null,
+        toNodeId: to.nodeId,
+        keep: true,
+      });
+    } else if (to && to.themeId !== null && !inThemes.has(to.themeId)) {
+      inThemes.add(to.themeId);
+      themesOf.set(c.itemId, inThemes);
+      moves.push({
+        op: 'move',
+        nodeId: c.nodeId,
+        observationId: c.itemId,
+        from: c.themeId,
+        to: to.themeId,
+        keep: true,
+      });
+    } else {
+      ignore.push(c.nodeId);
+    }
+  }
+
+  for (const l of loose) {
+    if (l.type !== 'sticky') continue;
+    const content = l.text.trim().slice(0, MAX_CONTENT);
+    const to = where(l.sectionNodeId);
+    if (!clip(content) || !to) continue;
+    stickies.push(
+      to.nodeId
+        ? {
+            op: 'create_observation',
+            nodeId: l.nodeId,
+            content,
+            themeId: null,
+            themeNodeId: to.nodeId,
+          }
+        : { op: 'create_observation', nodeId: l.nodeId, content, themeId: to.themeId },
+    );
+  }
+
+  const ops = [...creates, ...renames, ...moves, ...stickies, ...edits].filter(
+    (op) => !skip.has(opSignature(op)),
+  );
+  return { ops, ignore };
+}
+
+/**
+ * How the board's tags change once Resigna has applied `ops`: new items get
+ * their ids, moved stickies their new section. Changes Resigna turned down are
+ * returned as `failed` (opSignature) so they aren't sent again.
+ */
+export function tagsAfterApply(
+  ops: BoardOp[],
+  results: ApplyResult[],
+): { tags: { nodeId: string; patch: Partial<CardTag> }[]; failed: string[] } {
+  const tags: { nodeId: string; patch: Partial<CardTag> }[] = [];
+  const failed: string[] = [];
+  const made = new Map<string, string>();
+  ops.forEach((op, i) => {
+    const r = results[i];
+    if (!r || !r.applied) {
+      failed.push(opSignature(op));
+      return;
+    }
+    switch (op.op) {
+      case 'create_theme':
+        if (!r.id) return;
+        made.set(op.nodeId, r.id);
+        tags.push({
+          nodeId: op.nodeId,
+          patch: { kind: 'theme', itemId: r.id, themeId: r.id, seen: op.name, draft: true },
+        });
+        return;
+      case 'rename_theme':
+        tags.push({ nodeId: op.nodeId, patch: { seen: op.name } });
+        return;
+      case 'move': {
+        const to = op.toNodeId ? (made.get(op.toNodeId) ?? null) : op.to;
+        tags.push({ nodeId: op.nodeId, patch: { themeId: to } });
+        return;
+      }
+      case 'create_observation': {
+        if (!r.id) return;
+        const themeId = op.themeNodeId ? (made.get(op.themeNodeId) ?? null) : op.themeId;
+        tags.push({
+          nodeId: op.nodeId,
+          patch: { kind: 'observation', itemId: r.id, themeId, seen: op.content, draft: true },
+        });
+        return;
+      }
+      case 'edit_observation':
+        tags.push({ nodeId: op.nodeId, patch: { seen: op.content } });
+        return;
+    }
+  });
+  return { tags, failed };
 }
