@@ -11,7 +11,8 @@ const LINK_ERROR_MESSAGES: Record<string, string> = {
   auth_failed:
     "Sign-in didn't complete. If you just confirmed your email, sign in below; otherwise please try again.",
   oauth_failed:
-    "Sign-in didn't complete. If you just confirmed your email, sign in below; otherwise please try again.",
+    "Sign-in with Google or Microsoft didn't complete. Please try again, or use your email below.",
+  oauth_cancelled: 'Sign-in was cancelled. Choose an account to continue, or use your email below.',
 };
 
 /** Email sign-in on the login page: password, or a one-time link and code. */

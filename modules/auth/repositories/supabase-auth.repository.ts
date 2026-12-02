@@ -12,19 +12,21 @@ import type { AuthRepository } from './auth.repository';
 import { env } from '@/config/env';
 import { toAuthError } from '../utils/auth-errors';
 import { buildEmailRedirectUrl } from '../utils/email-link';
+import { buildOAuthRedirectUrl, providerOptions } from '../utils/oauth-providers';
 import { ROUTES } from '@/shared/constants/routes';
 
 function mapUser(user: {
   id: string;
   email?: string;
-  user_metadata?: { name?: string; avatar_url?: string };
+  user_metadata?: { name?: string; full_name?: string; avatar_url?: string; picture?: string };
   created_at?: string;
 }): AuthUser {
   return {
     id: user.id,
     email: user.email ?? '',
-    name: user.user_metadata?.name ?? null,
-    avatarUrl: user.user_metadata?.avatar_url ?? null,
+    // Google and Microsoft sign-ins may only fill full_name / picture.
+    name: user.user_metadata?.name || user.user_metadata?.full_name || null,
+    avatarUrl: user.user_metadata?.avatar_url || user.user_metadata?.picture || null,
     createdAt: user.created_at ?? new Date().toISOString(),
   };
 }
@@ -99,11 +101,12 @@ export class SupabaseAuthRepository implements AuthRepository {
     return { user, session };
   }
 
-  async signInWithOAuth(provider: OAuthProvider): Promise<void> {
+  async signInWithOAuth(provider: OAuthProvider, next: string = ROUTES.projects): Promise<void> {
     const { error } = await this.supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: `${env.NEXT_PUBLIC_APP_URL}/api/auth/callback`,
+        redirectTo: buildOAuthRedirectUrl(env.NEXT_PUBLIC_APP_URL, next),
+        ...providerOptions(provider),
       },
     });
     if (error) throw toAuthError(error, ErrorCode.OAUTH_FAILED);
