@@ -1,12 +1,15 @@
 /**
  * The plugin panel: sign in, pick a project, place it, and keep it fresh.
- * It talks to Resigna; the main thread (code.ts) changes the board.
+ * It talks to Resigna; the main thread (code.ts) changes the page. In FigJam
+ * it keeps a board in step; in a Figma design file it places artifacts.
  */
 import { ApiError, createApi, type Api, type Project, type Study } from './api';
+import { designModel, modelHash, PLACEABLE, type ArtifactSummary, type PlacedTag } from './design';
 import type { ApplyResult, BoardOp } from './layout';
 import {
   SERVERS,
   type PageLink,
+  type PlacedFrame,
   type Saved,
   type Server,
   type SyncNode,
@@ -18,11 +21,13 @@ import {
 const REFRESH_MS = 3000;
 
 interface State {
+  /** FigJam board, or Figma design file. */
+  mode: 'board' | 'design';
   saved: Saved;
   link: PageLink | null;
   fileKey: string;
   fileName: string;
-  view: 'loading' | 'signed-out' | 'code' | 'pick' | 'linked';
+  view: 'loading' | 'signed-out' | 'code' | 'pick' | 'linked' | 'design';
   userCode: string | null;
   projects: Project[];
   studies: Study[];
@@ -31,9 +36,14 @@ interface State {
   status: string;
   error: string | null;
   working: boolean;
+  /** Design mode: the project's artifacts, the one chosen, and those on this page. */
+  artifacts: ArtifactSummary[];
+  artifactId: string;
+  placed: PlacedFrame[];
 }
 
 const state: State = {
+  mode: 'board',
   saved: { serverId: 'ga', token: null },
   link: null,
   fileKey: '',
@@ -47,6 +57,9 @@ const state: State = {
   status: '',
   error: null,
   working: false,
+  artifacts: [],
+  artifactId: '',
+  placed: [],
 };
 
 let api: Api = createApi(SERVERS[0]!.url, () => state.saved.token);
@@ -82,7 +95,10 @@ function fail(error: unknown) {
     save();
     stopRefresh();
     state.view = 'signed-out';
-    state.error = 'You were signed out. Sign in again to keep this board up to date.';
+    state.error =
+      state.mode === 'design'
+        ? 'You were signed out. Sign in again to keep using Resigna here.'
+        : 'You were signed out. Sign in again to keep this board up to date.';
   } else if (error instanceof ApiError && error.code === 'not_configured') {
     state.error = `${server().label} isn’t ready for plugins yet. Try again later.`;
   } else if (error instanceof TypeError) {
@@ -102,7 +118,7 @@ async function signIn() {
   state.working = true;
   render();
   try {
-    const start = await api.startSignIn();
+    const start = await api.startSignIn(state.mode === 'design' ? 'Figma plugin' : 'FigJam plugin');
     state.userCode = start.userCode;
     state.view = 'code';
     state.working = false;
@@ -139,6 +155,10 @@ async function signIn() {
 }
 
 async function afterSignIn() {
+  if (state.mode === 'design') {
+    await loadDesign();
+    return;
+  }
   if (state.link && state.link.serverId === state.saved.serverId) {
     state.view = 'linked';
     render();
@@ -173,6 +193,133 @@ async function loadProjects() {
     state.projectId = state.projects[0]?.id ?? '';
     await loadStudies();
   } catch (error) {
+    fail(error);
+  }
+}
+
+// ── Figma design files ─────────────────────────────────────────────────────
+
+const ARTIFACT_LABEL: Record<string, string> = {
+  persona: 'Persona',
+  journey_map: 'Journey map',
+  report: 'Report',
+  summary: 'Summary',
+  opportunity_map: 'Opportunity map',
+};
+
+async function loadDesign() {
+  state.view = 'design';
+  state.working = true;
+  render();
+  try {
+    state.projects = (await api.projects()).projects;
+    if (!state.projects.some((p) => p.id === state.projectId)) {
+      state.projectId = state.projects[0]?.id ?? '';
+    }
+    await loadArtifacts();
+    if (state.placed.length) await updatePlaced(false);
+  } catch (error) {
+    fail(error);
+  }
+}
+
+async function loadArtifacts() {
+  state.artifacts = [];
+  state.artifactId = '';
+  if (state.projectId) {
+    state.artifacts = (await api.artifacts(state.projectId)).artifacts.filter((a) =>
+      PLACEABLE.includes(a.type),
+    );
+    state.artifactId = state.artifacts[0]?.id ?? '';
+  }
+  state.working = false;
+  render();
+}
+
+let drawing: (() => void) | null = null;
+
+/** Asks the main thread to draw, and waits until it has. */
+function draw(message: Extract<ToMain, { type: 'draw' }>): Promise<void> {
+  return new Promise((resolve) => {
+    drawing = () => {
+      drawing = null;
+      resolve();
+    };
+    post(message);
+  });
+}
+
+async function drawArtifact(projectId: string, artifactId: string, replaceNodeId?: string) {
+  const artifact = await api.artifact(projectId, artifactId);
+  if (artifact.version === null || !artifact.content) {
+    throw new Error(`“${artifact.title}” has nothing saved yet. Save it in Resigna first.`);
+  }
+  const model = designModel(artifact, projectId, server().url);
+  const tag: PlacedTag = {
+    serverId: state.saved.serverId,
+    projectId,
+    artifactId,
+    version: model.version,
+    hash: modelHash(model),
+  };
+  return { model, tag, replaceNodeId };
+}
+
+async function placeArtifact() {
+  if (!state.projectId || !state.artifactId) return;
+  state.error = null;
+  state.working = true;
+  state.status = 'Placing…';
+  render();
+  try {
+    const job = await drawArtifact(state.projectId, state.artifactId);
+    await draw({ type: 'draw', ...job });
+    state.status = `Placed at ${time()}. Each line links to its evidence in Resigna.`;
+    state.working = false;
+    render();
+  } catch (error) {
+    state.status = '';
+    fail(error);
+  }
+}
+
+/** Redraws placed artifacts that changed in Resigna (a new version, or a quote that was withdrawn). */
+async function updatePlaced(announce: boolean) {
+  const mine = state.placed.filter((p) => p.tag.serverId === state.saved.serverId);
+  if (mine.length === 0) return;
+  state.error = null;
+  state.working = true;
+  state.status = 'Checking for changes…';
+  render();
+  let updated = 0;
+  let gone = 0;
+  try {
+    for (const placed of mine) {
+      let job;
+      try {
+        job = await drawArtifact(placed.tag.projectId, placed.tag.artifactId, placed.nodeId);
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 404 || error.status === 403)) {
+          gone++;
+          continue;
+        }
+        throw error;
+      }
+      if (job.tag.hash === placed.tag.hash) continue;
+      await draw({ type: 'draw', ...job });
+      updated++;
+    }
+    const missing = gone
+      ? ` ${gone} ${gone === 1 ? 'artifact is' : 'artifacts are'} no longer in Resigna or not shared with you.`
+      : '';
+    state.status =
+      updated || announce || gone
+        ? `${updated ? `Updated ${updated} at ${time()}.` : `Up to date at ${time()}.`}${missing}`
+        : '';
+    state.working = false;
+    render();
+  } catch (error) {
+    state.status = '';
     fail(error);
   }
 }
@@ -338,6 +485,27 @@ onmessage = (event: MessageEvent<{ pluginMessage?: ToUi }>) => {
       } else void afterSignIn();
       break;
     }
+    case 'init-design': {
+      state.mode = 'design';
+      state.saved = message.saved;
+      selectServer(message.saved.serverId);
+      state.placed = message.placed;
+      state.error = null;
+      state.status = '';
+      if (!state.saved.token) {
+        state.view = 'signed-out';
+        render();
+      } else void afterSignIn();
+      break;
+    }
+    case 'drawn':
+      state.placed = message.placed;
+      drawing?.();
+      break;
+    case 'placed-list':
+      state.placed = message.placed;
+      render();
+      break;
     case 'placed': {
       placing = false;
       state.working = false;
@@ -361,6 +529,7 @@ onmessage = (event: MessageEvent<{ pluginMessage?: ToUi }>) => {
       collecting?.(message.ops);
       break;
     case 'failed':
+      drawing?.();
       placing = false;
       state.working = false;
       state.error = message.message;
@@ -384,8 +553,13 @@ function render() {
       break;
     case 'signed-out':
       body = `
-        <h1>Bring your research into FigJam</h1>
-        <p class="muted">Place a project’s themes as sections and its observations and quotes as stickies. The board stays up to date while this plugin is open.</p>
+        ${
+          state.mode === 'design'
+            ? `<h1>Bring your research into Figma</h1>
+        <p class="muted">Place a persona, journey map or report as frames. Every line links to the evidence behind it, and you can update it when it changes in Resigna.</p>`
+            : `<h1>Bring your research into FigJam</h1>
+        <p class="muted">Place a project’s themes as sections and its observations and quotes as stickies. The board stays up to date while this plugin is open.</p>`
+        }
         <label>Server
           <select id="server" ${busy}>
             ${SERVERS.map((s) => `<option value="${s.id}" ${s.id === state.saved.serverId ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}
@@ -435,6 +609,40 @@ function render() {
           <button id="sign-out" class="link">Sign out</button>
         </div>`;
       break;
+    case 'design': {
+      const placed = state.placed.filter((p) => p.tag.serverId === state.saved.serverId);
+      body = `
+        <h1>Place an artifact</h1>
+        ${
+          state.projects.length === 0 && !state.working
+            ? `<p class="muted">You don’t have any projects in ${esc(server().label)} yet.</p>`
+            : `<label>Project
+                <select id="project" ${busy}>
+                  ${state.projects.map((p) => `<option value="${p.id}" ${p.id === state.projectId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+                </select>
+              </label>
+              ${
+                state.artifacts.length === 0 && !state.working
+                  ? `<p class="muted">This project has no personas, journey maps or reports yet. Make one in Resigna, then come back.</p>`
+                  : `<label>Artifact
+                      <select id="artifact" ${busy}>
+                        ${state.artifacts.map((a) => `<option value="${a.id}" ${a.id === state.artifactId ? 'selected' : ''}>${esc(`${ARTIFACT_LABEL[a.type] ?? 'Artifact'} · ${a.title}`)}</option>`).join('')}
+                      </select>
+                    </label>
+                    <button id="place-artifact" class="primary" ${busy || (state.artifactId ? '' : 'disabled')}>Place on this page</button>`
+              }`
+        }
+        ${
+          placed.length
+            ? `<p class="muted small">${placed.length} ${placed.length === 1 ? 'artifact' : 'artifacts'} from ${esc(server().label)} on this page. Updating redraws any that changed in Resigna, where they are.</p>
+               <button id="update-placed" ${busy}>Update placed artifacts</button>`
+            : ''
+        }
+        <p class="status" aria-live="polite">${esc(state.status)}</p>
+        <p class="muted small">Quotes from people who withdrew consent or from sensitive sources stay in Resigna.</p>
+        <button id="sign-out" class="link">Sign out</button>`;
+      break;
+    }
   }
   app.innerHTML = body + error;
   bind();
@@ -460,8 +668,13 @@ function bind() {
     state.projectId = (e.target as HTMLSelectElement).value;
     state.working = true;
     render();
-    loadStudies().catch(fail);
+    (state.mode === 'design' ? loadArtifacts() : loadStudies()).catch(fail);
   });
+  on('artifact', 'change', (e) => {
+    state.artifactId = (e.target as HTMLSelectElement).value;
+  });
+  on('place-artifact', 'click', () => void placeArtifact());
+  on('update-placed', 'click', () => void updatePlaced(true));
   on('study', 'change', (e) => {
     state.studyId = (e.target as HTMLSelectElement).value;
   });

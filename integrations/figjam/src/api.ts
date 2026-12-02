@@ -2,6 +2,7 @@
  * The panel's calls to the Resigna API (docs/api/v1.md). Runs in the plugin's
  * panel, which may make network calls to the domains in manifest.json.
  */
+import type { ArtifactDetail, ArtifactSummary } from './design';
 import type { ApplyResult, Board, BoardOp } from './layout';
 import type { SyncNode } from './messages';
 
@@ -65,7 +66,8 @@ export function createApi(baseUrl: string, getToken: () => string | null) {
   }
 
   return {
-    startSignIn: () => call<DeviceStart>('POST', '/auth/device', { clientName: 'FigJam plugin' }),
+    startSignIn: (clientName = 'FigJam plugin') =>
+      call<DeviceStart>('POST', '/auth/device', { clientName }),
     /** null while the person hasn't approved yet. */
     async finishSignIn(deviceCode: string): Promise<string | null> {
       try {
@@ -109,6 +111,15 @@ export function createApi(baseUrl: string, getToken: () => string | null) {
       call<{ cards: number }>('PUT', `/projects/${projectId}/canvases/${canvasId}/nodes`, {
         nodes,
       }),
+    artifacts: (projectId: string) =>
+      call<{ artifacts: ArtifactSummary[] }>('GET', `/projects/${projectId}/artifacts`),
+    artifact: async (projectId: string, artifactId: string) =>
+      (
+        await call<{ artifact: ArtifactDetail }>(
+          'GET',
+          `/projects/${projectId}/artifacts/${encodeURIComponent(artifactId)}`,
+        )
+      ).artifact,
     applyChanges: (projectId: string, canvasId: string, ops: BoardOp[]) =>
       call<{ results: ApplyResult[] }>(
         'POST',
