@@ -1,3 +1,4 @@
+import type { DesignModel, PlacedTag } from './design';
 import type { ApplyResult, Board, BoardOp } from './layout';
 
 /** Which Resigna the plugin talks to. */
@@ -57,7 +58,18 @@ export type ToMain =
     }
   | { type: 'cursor'; cursor: number }
   /** Look for changes people made on the board. */
-  | { type: 'collect' };
+  | { type: 'collect' }
+  /** Figma design files: draw an artifact (in place of `replaceNodeId` when updating). */
+  | { type: 'draw'; model: DesignModel; tag: PlacedTag; replaceNodeId?: string }
+  /** Figma design files: list the artifacts placed on this page. */
+  | { type: 'list-placed' };
+
+/** An artifact placed on this page of a Figma design file. */
+export interface PlacedFrame {
+  nodeId: string;
+  name: string;
+  tag: PlacedTag;
+}
 
 /** Main thread → UI. */
 export type ToUi =
@@ -71,4 +83,8 @@ export type ToUi =
     }
   | { type: 'layout'; nodes: SyncNode[] }
   | { type: 'collected'; ops: BoardOp[] }
-  | { type: 'failed'; message: string };
+  | { type: 'failed'; message: string }
+  /** Figma design files: the panel starts in design mode. */
+  | { type: 'init-design'; saved: Saved; placed: PlacedFrame[] }
+  | { type: 'drawn'; placed: PlacedFrame[]; updated: boolean }
+  | { type: 'placed-list'; placed: PlacedFrame[] };
