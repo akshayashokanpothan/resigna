@@ -95,4 +95,43 @@ describe('resolveHostRoute', () => {
       rewriteTo: null,
     });
   });
+  it('serves the privacy, terms and FigJam help pages publicly on the landing host', () => {
+    for (const pathname of ['/privacy', '/terms', '/figjam']) {
+      expect(
+        resolveHostRoute({
+          ...prod,
+          host: 'resigna.akshayashokanpothan.com',
+          pathname,
+          search: '',
+        }),
+      ).toEqual({ kind: 'landing', rewriteTo: null });
+    }
+  });
+
+  it('sends the public pages on the app host to the landing host', () => {
+    expect(
+      resolveHostRoute({
+        ...prod,
+        host: 'app.resigna.akshayashokanpothan.com',
+        pathname: '/privacy',
+        search: '',
+      }),
+    ).toEqual({ kind: 'redirect', to: 'https://resigna.akshayashokanpothan.com/privacy' });
+  });
+
+  it('serves the public pages without a split and on per-branch previews', () => {
+    const base = { appUrl: 'http://localhost:3000', landingUrl: undefined, host: 'localhost:3000' };
+    expect(resolveHostRoute({ ...base, pathname: '/figjam', search: '' })).toEqual({
+      kind: 'landing',
+      rewriteTo: null,
+    });
+    expect(
+      resolveHostRoute({
+        ...preview,
+        host: 'resigna-git-feature-x.vercel.app',
+        pathname: '/privacy',
+        search: '',
+      }),
+    ).toEqual({ kind: 'landing', rewriteTo: null });
+  });
 });

@@ -12,7 +12,8 @@ export interface Session {
   expiresAt: number;
 }
 
-export type OAuthProvider = 'google' | 'github';
+/** Supabase provider ids. 'azure' is Microsoft (work, school and personal accounts). */
+export type OAuthProvider = 'google' | 'azure' | 'github';
 
 export interface SignUpCredentials {
   email: string;

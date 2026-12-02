@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { LANDING_URL } from '@/shared/constants/app.constants';
+import { ROUTES } from '@/shared/constants/routes';
 import { EmailSignIn, OAuthButtons, AuthCard } from '@/modules/auth';
 
 export const metadata: Metadata = {
@@ -20,15 +22,6 @@ export default async function LoginPage({
       <AuthCard title="Sign in" description="Welcome back. Sign in to continue.">
         <OAuthButtons />
 
-        <div className="relative my-5">
-          <div className="absolute inset-0 flex items-center">
-            <span className="w-full border-t border-border" aria-hidden="true" />
-          </div>
-          <div className="relative flex justify-center">
-            <span className="bg-surface px-3 type-caption text-fg-secondary">or</span>
-          </div>
-        </div>
-
         <EmailSignIn initialMode={initialMode} />
       </AuthCard>
 
@@ -46,8 +39,20 @@ export default async function LoginPage({
 
       <p className="mt-4 text-center type-caption text-fg-secondary">
         By signing in, you agree to our{' '}
-        <span className="underline underline-offset-2">Terms of Service</span> and{' '}
-        <span className="underline underline-offset-2">Privacy Policy</span>.
+        <a
+          href={new URL(ROUTES.terms, LANDING_URL).href}
+          className="rounded-xs underline underline-offset-2 hover:text-fg focus-ring"
+        >
+          Terms of Service
+        </a>{' '}
+        and{' '}
+        <a
+          href={new URL(ROUTES.privacy, LANDING_URL).href}
+          className="rounded-xs underline underline-offset-2 hover:text-fg focus-ring"
+        >
+          Privacy Policy
+        </a>
+        .
       </p>
     </div>
   );

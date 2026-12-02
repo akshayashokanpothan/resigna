@@ -4,7 +4,7 @@
 
 ## Purpose
 
-Email/password and OAuth (Google, GitHub) sign-in, sign-up, session access and sign-out.
+Email/password, magic link and OAuth (Google, Microsoft, GitHub; shown per `NEXT_PUBLIC_AUTH_PROVIDERS`) sign-in, sign-up, session access and sign-out.
 
 ## Public API (`index.ts`)
 

@@ -9,6 +9,10 @@ export const ROUTES = {
   login: '/login',
   signup: '/signup',
   landing: '/landing',
+  /** Public pages served on the landing host (no sign-in). */
+  privacy: '/privacy',
+  terms: '/terms',
+  figjamHelp: '/figjam',
   projects: '/projects',
   project: (
     id: string,
