@@ -4,9 +4,10 @@ import { addSourceWithObservations } from './support/research';
 import { createConfirmedUser } from './support/users';
 
 /**
- * Phase 5c. The Overview page totals the workspace, lists open research
- * signals and suggests next steps from each project's counts. An insight
- * shows where it comes from: its themes, then study by study, its sources.
+ * Phase 5c, now Home (2 Dec 2026). Home greets, totals the workspace in one
+ * line, lists open research signals and suggests next steps from each
+ * project's counts. R-Agent answers from the research with cited quotes. An
+ * insight shows where it comes from: its themes, then study by study, its sources.
  */
 
 const TRANSCRIPT = `Interviewer: How do reminders work for you?
@@ -16,7 +17,7 @@ P01: I love the reminder text on my phone, it works well.
 Interviewer: And then?
 P01: I ended up calling the clinic because the reminder was missing.`;
 
-test.describe('Overview', () => {
+test.describe('Home and R-Agent', () => {
   test.beforeEach(async ({ page }) => {
     await signIn(page, await createConfirmedUser('overview'));
   });
@@ -25,7 +26,7 @@ test.describe('Overview', () => {
     test.setTimeout(150_000);
     // Empty workspace: a way in.
     await page.goto('/overview');
-    await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
     await expect(page.getByText('No research yet')).toBeVisible();
 
     await page.goto('/settings?tab=ai');
@@ -67,10 +68,10 @@ test.describe('Overview', () => {
       { timeout: 15_000 },
     );
 
-    // The Overview, from the sidebar.
+    // Home, from the sidebar.
     await page
       .getByRole('navigation', { name: 'Primary navigation' })
-      .getByRole('link', { name: 'Overview' })
+      .getByRole('link', { name: 'Home' })
       .click();
     await expect(page).toHaveURL(/\/overview$/);
     const totals = page.getByRole('definition').first();
@@ -83,7 +84,35 @@ test.describe('Overview', () => {
     const steps = page.getByRole('region', { name: 'Suggested next steps' });
     await expect(steps).toContainText('Review 2 cards in Clinic reminders');
     await expect(steps).toContainText('Draft insights from 1 theme in Clinic reminders');
-    await expect(page.getByRole('region', { name: 'Projects' })).toContainText('Clinic reminders');
+
+    // R-Agent answers from the research, each quote linked to its source.
+    await page.getByLabel('Question for R-Agent').fill('What do people say about reminders?');
+    await page.getByLabel('Question for R-Agent').press('Enter');
+    await expect(page).toHaveURL(/\/agent$/);
+    const answer = page.getByRole('article', {
+      name: 'Answer: What do people say about reminders?',
+    });
+    await expect(answer).toContainText('mention “reminders”');
+    await expect(answer.getByRole('region', { name: 'Themes' })).toContainText('Reminder');
+    await expect(
+      answer.getByRole('region', { name: 'Quotes' }).getByRole('link').first(),
+    ).toHaveAttribute('href', /\/sources\/.+\?evidence=/);
+    await page.getByLabel('Question for R-Agent').fill('What should I work on next?');
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    await expect(
+      page
+        .getByRole('article', { name: 'Answer: What should I work on next?' })
+        .getByRole('list', { name: 'Next steps' }),
+    ).toContainText('Draft insights from 1 theme in Clinic reminders');
+    // ⌘K can hand any question to R-Agent.
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.getByLabel('Search commands').fill('summarise clinic reminders');
+    await page.getByRole('button', { name: /Ask R-Agent: “summarise clinic reminders”/ }).click();
+    await expect(
+      page.getByRole('article', { name: 'Answer: summarise clinic reminders' }),
+    ).toContainText('Clinic reminders has 1 source');
+
+    await page.goto('/overview');
 
     // A next step leads to the work.
     await steps

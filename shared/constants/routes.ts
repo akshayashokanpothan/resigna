@@ -6,6 +6,8 @@
 export const ROUTES = {
   home: '/',
   overview: '/overview',
+  /** R-Agent: ask about your research (Basic: keyword search with cited quotes). */
+  agent: (question?: string) => (question ? `/agent?q=${encodeURIComponent(question)}` : '/agent'),
   login: '/login',
   signup: '/signup',
   landing: '/landing',

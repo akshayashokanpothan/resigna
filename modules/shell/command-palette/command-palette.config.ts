@@ -1,5 +1,13 @@
 import { ROUTES } from '@/shared/constants/routes';
-import { FileText, FolderKanban, Palette, Plus, Settings } from 'lucide-react';
+import {
+  BotMessageSquare,
+  FileText,
+  FolderKanban,
+  House,
+  Palette,
+  Plus,
+  Settings,
+} from 'lucide-react';
 
 export interface CommandItem {
   id: string;
@@ -13,6 +21,21 @@ export interface CommandItem {
 
 export const commandItems: CommandItem[] = [
   // Navigation
+  {
+    id: 'go-home',
+    label: 'Go to Home',
+    group: 'navigation',
+    href: ROUTES.overview,
+    icon: House,
+  },
+  {
+    id: 'ask-agent',
+    label: 'Ask R-Agent',
+    group: 'navigation',
+    href: ROUTES.agent(),
+    icon: BotMessageSquare,
+    shortcut: '⌘J',
+  },
   {
     id: 'go-projects',
     label: 'Go to Projects',

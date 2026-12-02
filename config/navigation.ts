@@ -1,7 +1,8 @@
 import {
   FileText,
   FolderKanban,
-  LayoutDashboard,
+  House,
+  BotMessageSquare,
   Layers,
   Library,
   Settings,
@@ -23,17 +24,24 @@ export interface NavItem {
 
 /**
  * Navigation — the product vision's information architecture (§12):
- * Overview, Projects, Research, Participants, Insights, Knowledge, Artifacts.
+ * Home (was Overview), R-Agent, Projects, Research, Participants, Insights, Knowledge, Artifacts.
  * Grouped Linear-style: personal items on top, the workspace's items in a section, and
  * items not built yet in a collapsed "Coming soon" section (visible, but disabled).
  */
 const allNavItems: NavItem[] = [
   {
     id: 'overview',
-    label: 'Overview',
+    label: 'Home',
     href: ROUTES.overview,
-    icon: LayoutDashboard,
-    description: 'Research signals and suggested next steps across your projects',
+    icon: House,
+    description: 'Ask R-Agent, pick up where you left off and see new research signals',
+  },
+  {
+    id: 'agent',
+    label: 'R-Agent',
+    href: ROUTES.agent(),
+    icon: BotMessageSquare,
+    description: 'Ask about your research; answers cite their quotes',
   },
   {
     id: 'projects',
@@ -83,7 +91,7 @@ const allNavItems: NavItem[] = [
 
 const byId = (ids: string[]) => allNavItems.filter((item) => ids.includes(item.id));
 
-export const primaryNavItems = byId(['overview', 'research']);
+export const primaryNavItems = byId(['overview', 'agent', 'research']);
 export const workspaceNavItems = byId(['projects', 'artifacts']);
 export const comingSoonNavItems = allNavItems.filter((item) => item.disabled);
 

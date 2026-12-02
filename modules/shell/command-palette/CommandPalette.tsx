@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, X } from 'lucide-react';
+import { BotMessageSquare, Search, X } from 'lucide-react';
 import { useCommandPaletteStore } from '@/stores/command-palette.store';
 import { useProjectDialogStore } from '@/stores/project-dialog.store';
 import { ROUTES } from '@/shared/constants/routes';
@@ -34,9 +34,23 @@ export function CommandPalette() {
     }
   }, [isOpen]);
 
-  const filtered = query
+  const matches = query
     ? commandItems.filter((item) => item.label.toLowerCase().includes(query.toLowerCase()))
     : commandItems;
+  // Anything typed can be asked of R-Agent, as the last command.
+  const filtered: CommandItem[] =
+    query.trim().length >= 2
+      ? [
+          ...matches,
+          {
+            id: 'ask-agent-query',
+            label: `Ask R-Agent: “${query.trim()}”`,
+            group: 'actions',
+            href: ROUTES.agent(query.trim()),
+            icon: BotMessageSquare,
+          },
+        ]
+      : matches;
 
   const handleSelect = (item: CommandItem) => {
     close();
