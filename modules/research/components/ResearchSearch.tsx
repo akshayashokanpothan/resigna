@@ -1,219 +1,270 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import {
-  FileText,
-  FlaskConical,
-  FolderKanban,
-  Layers,
-  Lightbulb,
-  Quote,
-  Search,
-} from 'lucide-react';
-import { useKnowledgeSearch } from '@/modules/knowledge';
+import { Search, X } from 'lucide-react';
+import { useKnowledgeSearch, useLibraryBrowse, useLibraryOverview } from '@/modules/knowledge';
 import { useProjects } from '@/modules/projects';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { NetworkError } from '@/shared/components/ErrorPage';
+import { Kbd } from '@/shared/components/Kbd';
 import { Skeleton } from '@/shared/components/Skeleton';
-import { ROUTES } from '@/shared/constants/routes';
-import { cn } from '@/shared/utils/cn';
 import {
-  normalizeSearchTerm,
-  SEARCH_MIN_LENGTH,
-  SOURCE_TYPE_LABELS,
-  splitByMatch,
-} from '../domain/research.domain';
+  addRecentSearch,
+  itemsFromBrowse,
+  itemsFromSearch,
+  KIND_LABELS,
+  NO_FILTERS,
+  parseLibraryKind,
+  parseRecentSearches,
+  RECENT_SEARCHES_KEY,
+  type ResultFilters,
+} from '../domain/library.domain';
+import { normalizeSearchTerm, SEARCH_MIN_LENGTH } from '../domain/research.domain';
 import { useResearchSearch } from '../hooks/use-research';
+import { LibraryStart } from './LibraryStart';
+import { ResultsView } from './ResultsView';
 
-const CONFIDENCE_LABELS = { low: 'Low', medium: 'Medium', high: 'High' } as const;
+// Recent searches live in this browser only (localStorage), shared across tabs.
+const recentListeners = new Set<() => void>();
+let recentCache: { raw: string | null; list: string[] } = { raw: null, list: [] };
 
-function Highlight({ text, term }: { text: string; term: string }) {
-  return (
-    <>
-      {splitByMatch(text, term).map((part, i) =>
-        part.match ? (
-          <mark key={i} className="rounded-xs bg-accent-subtle px-0.5 text-fg">
-            {part.text}
-          </mark>
-        ) : (
-          <span key={i}>{part.text}</span>
-        ),
-      )}
-    </>
+function readRecent(): string[] {
+  let raw: string | null = null;
+  try {
+    raw = window.localStorage.getItem(RECENT_SEARCHES_KEY);
+  } catch {
+    // Private mode: nothing kept.
+  }
+  if (raw !== recentCache.raw) recentCache = { raw, list: parseRecentSearches(raw) };
+  return recentCache.list;
+}
+
+function saveRecent(list: string[]) {
+  try {
+    window.localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(list));
+  } catch {
+    // Private mode: recent searches just aren't kept.
+  }
+  recentListeners.forEach((l) => l());
+}
+
+const NO_RECENT: string[] = [];
+
+function useRecentSearches(): string[] {
+  return useSyncExternalStore(
+    (onChange) => {
+      recentListeners.add(onChange);
+      window.addEventListener('storage', onChange);
+      return () => {
+        recentListeners.delete(onChange);
+        window.removeEventListener('storage', onChange);
+      };
+    },
+    readRecent,
+    () => NO_RECENT,
   );
 }
 
-function ResultGroup({
-  title,
-  count,
-  children,
-}: {
-  title: string;
-  count: number;
-  children: React.ReactNode;
-}) {
-  if (count === 0) return null;
-  const id = `results-${title.toLowerCase()}`;
+function Loading({ label }: { label: string }) {
   return (
-    <section aria-labelledby={id}>
-      <h2
-        id={id}
-        className="flex h-8 items-center gap-2 border-b border-border bg-canvas/40 px-4 text-xs font-medium text-fg-secondary"
-      >
-        {title}
-        <span className="font-mono text-xs">{count}</span>
-      </h2>
-      <ul role="list">{children}</ul>
-    </section>
-  );
-}
-
-function ResultRow({
-  href,
-  icon: Icon,
-  title,
-  meta,
-  snippet,
-  term,
-  wrapTitle = false,
-}: {
-  href: string;
-  icon: typeof FileText;
-  title: string;
-  meta?: string;
-  snippet?: string | null;
-  term: string;
-  /** Show long titles (quotes, insight statements) over a few lines instead of cutting them. */
-  wrapTitle?: boolean;
-}) {
-  return (
-    <li className="border-b border-border">
-      <Link
-        href={href}
-        className={cn(
-          'flex items-start gap-3 px-4 py-2.5 transition-colors duration-fast ease-standard',
-          'hover:bg-layer-hover focus-ring-inset',
-        )}
-      >
-        <Icon size={15} className="mt-0.5 shrink-0 text-fg-secondary" aria-hidden="true" />
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 items-baseline gap-3">
-            <span
-              className={cn(
-                'text-[13px] font-medium text-fg',
-                wrapTitle ? 'line-clamp-3' : 'truncate',
-              )}
-            >
-              <Highlight text={title} term={term} />
-            </span>
-            {meta && <span className="ml-auto shrink-0 text-xs text-fg-secondary">{meta}</span>}
-          </span>
-          {snippet && (
-            <span className="line-clamp-1 text-[13px] text-fg-secondary">
-              <Highlight text={snippet} term={term} />
-            </span>
-          )}
-        </span>
-      </Link>
-    </li>
+    <div className="flex flex-col gap-2 p-4" role="status">
+      <span className="sr-only">{label}</span>
+      <Skeleton className="h-12 w-full" />
+      <Skeleton className="h-12 w-full" />
+      <Skeleton className="h-12 w-full" />
+    </div>
   );
 }
 
 /**
- * Search across the workspace: insights, themes and quotes first (what was learned),
- * then sources, studies and projects (where it came from).
+ * The Research page (redesign of 2 Dec 2026, Akshay's pick of options B + C).
+ *   • Nothing typed: the library start screen (search ideas, recent searches,
+ *     latest insights, top themes, sources, recent quotes).
+ *   • Typing: filters, results and a preview of the selected result.
+ *   • `?type=insight|theme|quote|source`: a "See all" list in the same layout.
+ * `?q=` keeps a search shareable.
  */
 export function ResearchSearch() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const initial = searchParams.get('q') ?? '';
+  const browseKind = parseLibraryKind(searchParams.get('type'));
   const [input, setInput] = useState(initial);
   const [term, setTerm] = useState(normalizeSearchTerm(initial));
+  const [filters, setFilters] = useState<ResultFilters>(NO_FILTERS);
+  const recent = useRecentSearches();
+  const inputRef = useRef<HTMLInputElement>(null);
 
   // Search as the user types, without a request per keystroke.
   useEffect(() => {
     const timer = setTimeout(() => {
       const next = normalizeSearchTerm(input);
       setTerm(next);
-      const url = next ? `${pathname}?q=${encodeURIComponent(next)}` : pathname;
+      const params = new URLSearchParams();
+      if (next) params.set('q', next);
+      else if (browseKind) params.set('type', browseKind);
+      const url = params.size ? `${pathname}?${params}` : pathname;
       // Native History API: keeps ?q= shareable without a server round trip per search.
       if (url !== `${window.location.pathname}${window.location.search}`) {
         window.history.replaceState(null, '', url);
       }
     }, 250);
     return () => clearTimeout(timer);
-  }, [input, pathname]);
+  }, [input, pathname, browseKind]);
+
+  // A finished search (kept for a moment) goes into Recent.
+  useEffect(() => {
+    if (term.length < SEARCH_MIN_LENGTH) return;
+    const timer = setTimeout(() => saveRecent(addRecentSearch(readRecent(), term)), 1500);
+    return () => clearTimeout(timer);
+  }, [term]);
+
+  // "/" focuses the search box from anywhere on the page.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      inputRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // New search or list: start from no filters, except the list's own type.
+  const mode = term.length >= SEARCH_MIN_LENGTH ? 'search' : browseKind ? 'browse' : 'start';
+  const modeKey = `${mode}:${mode === 'search' ? term : (browseKind ?? '')}`;
+  const [lastModeKey, setLastModeKey] = useState(modeKey);
+  if (modeKey !== lastModeKey) {
+    setLastModeKey(modeKey);
+    setFilters(NO_FILTERS);
+  }
 
   const { workspace } = useFirstWorkspace();
   const { data: projects } = useProjects(workspace?.id);
+  const projectName = useMemo(() => {
+    const names = new Map((projects ?? []).map((p) => [p.id, p.name]));
+    return (id: string) => names.get(id) ?? 'Project';
+  }, [projects]);
+
   const results = useResearchSearch(workspace?.id, term);
   const knowledge = useKnowledgeSearch(workspace?.id, term);
-  const projectName = (id: string) => projects?.find((p) => p.id === id)?.name ?? 'Project';
+  const overview = useLibraryOverview(mode === 'start' ? workspace?.id : undefined);
+  const browse = useLibraryBrowse(workspace?.id, mode === 'browse' ? browseKind : null);
 
-  const tooShort = term.length < SEARCH_MIN_LENGTH;
-  const k = knowledge.data;
-  const total =
-    (results.data
-      ? results.data.projects.length + results.data.studies.length + results.data.sources.length
-      : 0) + (k ? k.insights.length + k.themes.length + k.quotes.length : 0);
-  const isLoading = results.isLoading || knowledge.isLoading;
-  const isError = results.isError || knowledge.isError;
+  const searchItems = useMemo(
+    () =>
+      results.data && knowledge.data
+        ? itemsFromSearch(knowledge.data, results.data, projectName)
+        : [],
+    [results.data, knowledge.data, projectName],
+  );
+  const browseItems = useMemo(
+    () => (browse.data ? itemsFromBrowse(browse.data, projectName) : []),
+    [browse.data, projectName],
+  );
+
+  const searchLoading = results.isLoading || knowledge.isLoading;
+  const searchError = results.isError || knowledge.isError;
+  const total = searchItems.length;
+
+  const runSearch = (value: string) => {
+    setInput(value);
+    setTerm(normalizeSearchTerm(value));
+    inputRef.current?.focus();
+  };
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <form
         role="search"
-        onSubmit={(e) => e.preventDefault()}
-        className="flex h-12 items-center gap-2.5 border-b border-border px-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (term.length >= SEARCH_MIN_LENGTH) saveRecent(addRecentSearch(readRecent(), term));
+        }}
+        className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4"
       >
         <Search size={16} className="shrink-0 text-fg-secondary" aria-hidden="true" />
         <label htmlFor="research-search" className="sr-only">
           Search research
         </label>
         <input
+          ref={inputRef}
           id="research-search"
           type="search"
           autoFocus
           autoComplete="off"
-          placeholder="Search insights, themes, quotes and sources"
+          placeholder="Search quotes, insights, themes, sources and projects"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          className="h-full min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-muted"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && input) {
+              e.preventDefault();
+              setInput('');
+            }
+          }}
+          className="h-full min-w-0 flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg-muted [&::-webkit-search-cancel-button]:hidden"
         />
-        {!tooShort && !isLoading && !isError && (
+        {mode === 'search' && !searchLoading && !searchError && (
           <span className="shrink-0 font-mono text-xs text-fg-secondary">
             {total} {total === 1 ? 'result' : 'results'}
           </span>
         )}
+        {input ? (
+          <button
+            type="button"
+            onClick={() => runSearch('')}
+            aria-label="Clear search"
+            className="inline-flex size-6 items-center justify-center rounded-xs text-fg-secondary hover:bg-layer-hover hover:text-fg focus-ring"
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        ) : (
+          <Kbd className="hidden sm:inline-flex">/</Kbd>
+        )}
       </form>
 
       <div aria-live="polite" className="sr-only">
-        {!tooShort && results.data && k ? `${total} results for ${term}` : ''}
+        {mode === 'search' && !searchLoading ? `${total} results for ${term}` : ''}
       </div>
 
-      {tooShort ? (
-        <div className="flex flex-1 items-center justify-center">
-          <EmptyState
-            illustration="search-empty"
-            title="Find anything you've collected"
-            description="Search insights, themes and quotes, project names, study titles and goals, and the full text of every transcript and note."
+      {mode === 'start' ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <LibraryStart
+            data={overview.data}
+            isLoading={!workspace || overview.isLoading}
+            isError={overview.isError}
+            onRetry={() => void overview.refetch()}
+            projectName={projectName}
+            recent={recent}
+            onSearch={runSearch}
+            onClearRecent={() => saveRecent([])}
           />
         </div>
-      ) : isLoading ? (
-        <div className="flex flex-col gap-2 p-4" role="status">
-          <span className="sr-only">Searching</span>
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
-        </div>
-      ) : isError ? (
+      ) : mode === 'browse' ? (
+        browse.isError ? (
+          <NetworkError onRetry={() => void browse.refetch()} />
+        ) : !browse.data ? (
+          <Loading label="Loading" />
+        ) : (
+          <ResultsView
+            items={browseItems}
+            term=""
+            browseTitle={`All ${KIND_LABELS[browseKind!].many.toLowerCase()}`}
+            filters={filters}
+            onFiltersChange={setFilters}
+          />
+        )
+      ) : searchLoading ? (
+        <Loading label="Searching" />
+      ) : searchError ? (
         <NetworkError
           onRetry={() => {
-            if (results.isError) results.refetch();
-            if (knowledge.isError) knowledge.refetch();
+            if (results.isError) void results.refetch();
+            if (knowledge.isError) void knowledge.refetch();
           }}
         />
       ) : total === 0 ? (
@@ -225,96 +276,13 @@ export function ResearchSearch() {
           />
         </div>
       ) : (
-        results.data &&
-        k && (
-          <>
-            <ResultGroup title="Insights" count={k.insights.length}>
-              {k.insights.map((i) => (
-                <ResultRow
-                  key={i.id}
-                  href={`${ROUTES.project(i.projectId, 'insights')}#insight-${i.id}`}
-                  icon={Lightbulb}
-                  title={i.statement}
-                  meta={[
-                    i.status === 'draft' ? 'Draft insight' : 'Insight',
-                    i.confidence ? `${CONFIDENCE_LABELS[i.confidence]} confidence` : null,
-                    projectName(i.projectId),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  snippet={i.description}
-                  term={term}
-                />
-              ))}
-            </ResultGroup>
-            <ResultGroup title="Themes" count={k.themes.length}>
-              {k.themes.map((t) => (
-                <ResultRow
-                  key={t.id}
-                  href={`${ROUTES.project(t.projectId, 'themes')}#theme-${t.id}`}
-                  icon={Layers}
-                  title={t.name}
-                  meta={`${t.observationCount} ${t.observationCount === 1 ? 'observation' : 'observations'} · ${projectName(t.projectId)}`}
-                  snippet={t.description}
-                  term={term}
-                />
-              ))}
-            </ResultGroup>
-            <ResultGroup title="Quotes" count={k.quotes.length}>
-              {k.quotes.map((q) => (
-                <ResultRow
-                  key={q.id}
-                  href={ROUTES.source(q.projectId, q.sourceId, q.id)}
-                  icon={Quote}
-                  title={`“${q.text}”`}
-                  meta={[q.speaker, q.sourceTitle, projectName(q.projectId)]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  term={term}
-                  wrapTitle
-                />
-              ))}
-            </ResultGroup>
-            <ResultGroup title="Sources" count={results.data.sources.length}>
-              {results.data.sources.map((s) => (
-                <ResultRow
-                  key={s.id}
-                  href={ROUTES.source(s.projectId, s.id)}
-                  icon={FileText}
-                  title={s.title}
-                  meta={`${SOURCE_TYPE_LABELS[s.sourceType]} · ${projectName(s.projectId)}`}
-                  snippet={s.snippet}
-                  term={term}
-                />
-              ))}
-            </ResultGroup>
-            <ResultGroup title="Studies" count={results.data.studies.length}>
-              {results.data.studies.map((s) => (
-                <ResultRow
-                  key={s.id}
-                  href={ROUTES.study(s.projectId, s.id)}
-                  icon={FlaskConical}
-                  title={s.title}
-                  meta={projectName(s.projectId)}
-                  snippet={s.goal}
-                  term={term}
-                />
-              ))}
-            </ResultGroup>
-            <ResultGroup title="Projects" count={results.data.projects.length}>
-              {results.data.projects.map((p) => (
-                <ResultRow
-                  key={p.id}
-                  href={ROUTES.project(p.id)}
-                  icon={FolderKanban}
-                  title={p.name}
-                  snippet={p.description}
-                  term={term}
-                />
-              ))}
-            </ResultGroup>
-          </>
-        )
+        <ResultsView
+          items={searchItems}
+          term={term}
+          filters={filters}
+          onFiltersChange={setFilters}
+          onPick={() => saveRecent(addRecentSearch(readRecent(), term))}
+        />
       )}
     </div>
   );
