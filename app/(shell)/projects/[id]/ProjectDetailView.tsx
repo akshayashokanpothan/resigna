@@ -1,8 +1,16 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
-import { Archive, ArchiveRestore, Pencil } from 'lucide-react';
-import { EditProjectDialog, useProject, useProjectActions } from '@/modules/projects';
+import { Archive, ArchiveRestore, Pencil, Trash2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import {
+  DeleteProjectDialog,
+  EditProjectDialog,
+  useProject,
+  useProjectActions,
+  useRestoreProject,
+} from '@/modules/projects';
+import { toast } from '@/shared/utils/toast';
 import { ProjectResearch, usePrefetchProjectResearch } from '@/modules/research';
 import Link from 'next/link';
 import { buttonVariants } from '@/shared/components/Button';
@@ -26,6 +34,9 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
   }, [prefetchResearch, projectId]);
   const { setArchived, isPending } = useProjectActions(project);
   const [isEditing, setIsEditing] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const router = useRouter();
+  const restore = useRestoreProject();
 
   if (isLoading) {
     return (
@@ -74,11 +85,21 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
           onClick={() => setArchived(!isArchived)}
           disabled={isPending}
         />
+        {isArchived && (
+          <IconButton
+            icon={Trash2}
+            label="Delete project"
+            size="sm"
+            onClick={() => setIsDeleting(true)}
+            disabled={isPending}
+          />
+        )}
       </PageActions>
 
       {isArchived && (
         <Notification tone="info" title="This project is archived" className="m-4 mb-0">
-          It is read-only and hidden from your active projects. Restore it to keep working on it.
+          It is read-only and hidden from your active projects. Restore it to keep working on it, or
+          delete it if you no longer need it.
         </Notification>
       )}
 
@@ -91,6 +112,27 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
       </Suspense>
 
       <EditProjectDialog project={project} open={isEditing} onClose={() => setIsEditing(false)} />
+      <DeleteProjectDialog
+        project={project}
+        open={isDeleting}
+        onClose={() => setIsDeleting(false)}
+        onDeleted={() => {
+          setIsDeleting(false);
+          router.push(ROUTES.projectsTrash);
+          toast.success(`${project.name} moved to the trash`, {
+            description: 'Owners and admins can restore it for 30 days.',
+            action: {
+              label: 'Undo',
+              onClick: () => {
+                void restore.mutateAsync(project.id).then(
+                  () => toast.success(`${project.name} restored`),
+                  () => undefined,
+                );
+              },
+            },
+          });
+        }}
+      />
     </>
   );
 }

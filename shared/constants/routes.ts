@@ -16,6 +16,8 @@ export const ROUTES = {
   terms: '/terms',
   figjamHelp: '/figjam',
   projects: '/projects',
+  /** Projects deleted in the last 30 days (migration 0028). */
+  projectsTrash: '/projects?view=trash',
   project: (
     id: string,
     tab?:

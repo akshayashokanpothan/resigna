@@ -1,9 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
 import { useFirstWorkspace } from '@/modules/workspace';
-import { ProjectList, ProjectListSkeleton, useProjects } from '@/modules/projects';
+import {
+  ProjectList,
+  ProjectListSkeleton,
+  TrashList,
+  useProjects,
+  useTrashedProjects,
+} from '@/modules/projects';
 import type { ProjectFilter } from '@/modules/projects';
 import { partitionProjectsByStatus } from '@/modules/projects';
 import { usePrefetchProjectResearch } from '@/modules/research';
@@ -14,7 +21,19 @@ import { NetworkError } from '@/shared/components/ErrorPage';
 import { Tabs } from '@/shared/components/Tabs';
 import { useProjectDialogStore } from '@/stores/project-dialog.store';
 
+type ProjectsView = ProjectFilter | 'trash';
+
 export default function ProjectsPage() {
+  // ?view=trash (after a delete) needs the search params, which only render on the client.
+  return (
+    <Suspense>
+      <ProjectsPageView />
+    </Suspense>
+  );
+}
+
+function ProjectsPageView() {
+  const searchParams = useSearchParams();
   const {
     workspace,
     isLoading: isWorkspaceLoading,
@@ -24,7 +43,10 @@ export default function ProjectsPage() {
   const { data: projects } = useProjects(workspace?.id);
   const prefetchResearch = usePrefetchProjectResearch();
   const openCreate = useProjectDialogStore((s) => s.openCreate);
-  const [filter, setFilter] = useState<ProjectFilter>('all');
+  const [filter, setFilter] = useState<ProjectsView>(() =>
+    searchParams.get('view') === 'trash' ? 'trash' : 'all',
+  );
+  const { data: trashed } = useTrashedProjects(workspace?.id);
   const { active, archived } = partitionProjectsByStatus(projects ?? []);
 
   return (
@@ -47,7 +69,7 @@ export default function ProjectsPage() {
         variant="pill"
         listClassName="px-4"
         value={filter}
-        onValueChange={(id) => setFilter(id as ProjectFilter)}
+        onValueChange={(id) => setFilter(id as ProjectsView)}
         items={[
           {
             id: 'all',
@@ -56,6 +78,7 @@ export default function ProjectsPage() {
           },
           { id: 'active', label: 'Active', count: projects ? active.length : undefined },
           { id: 'archived', label: 'Archived', count: projects ? archived.length : undefined },
+          { id: 'trash', label: 'Trash', count: trashed?.length || undefined },
         ]}
       >
         {() =>
@@ -63,10 +86,12 @@ export default function ProjectsPage() {
             <ProjectListSkeleton count={5} />
           ) : isWorkspaceError ? (
             <NetworkError onRetry={() => refetchWorkspace()} />
+          ) : workspace && filter === 'trash' ? (
+            <TrashList workspaceId={workspace.id} />
           ) : workspace ? (
             <ProjectList
               workspaceId={workspace.id}
-              filter={filter}
+              filter={filter === 'trash' ? 'all' : filter}
               onProjectIntent={(project) => prefetchResearch(project.id)}
             />
           ) : (
