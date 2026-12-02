@@ -8,6 +8,12 @@ const envSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.string().url().default('http://localhost:3000'),
   /** Landing page URL. Optional: when unset, there is no landing/app host split. */
   NEXT_PUBLIC_LANDING_URL: z.string().url().optional(),
+  /**
+   * Social sign-in buttons to show, comma separated: google, azure (Microsoft), github.
+   * List a provider only after it is switched on in Supabase → Authentication → Providers.
+   * Unset = email sign-in only.
+   */
+  NEXT_PUBLIC_AUTH_PROVIDERS: z.string().optional(),
 });
 
 /**
@@ -21,6 +27,7 @@ function validateEnv() {
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL || undefined,
     NEXT_PUBLIC_LANDING_URL: process.env.NEXT_PUBLIC_LANDING_URL || undefined,
+    NEXT_PUBLIC_AUTH_PROVIDERS: process.env.NEXT_PUBLIC_AUTH_PROVIDERS || undefined,
   });
 
   if (!result.success) {

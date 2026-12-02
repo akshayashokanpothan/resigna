@@ -5,6 +5,10 @@ import { Button } from '@/shared/components/Button';
 import { toast } from '@/shared/utils/toast';
 import { getAuthService } from '../services/auth.service';
 import type { OAuthProvider } from '../types/auth.types';
+import { env } from '@/config/env';
+import { ROUTES } from '@/shared/constants/routes';
+import { safeRedirectPath } from '@/shared/utils/redirect';
+import { parseEnabledProviders } from '../utils/oauth-providers';
 
 function GoogleIcon() {
   return (
@@ -29,6 +33,18 @@ function GoogleIcon() {
   );
 }
 
+/** Microsoft's four-square mark, in its own colours as Microsoft's sign-in guidance asks. */
+function MicrosoftIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 21 21" aria-hidden="true">
+      <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+      <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+      <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+      <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+    </svg>
+  );
+}
+
 function GitHubIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
@@ -40,22 +56,29 @@ function GitHubIcon() {
   );
 }
 
-interface OAuthButtonProps {
-  provider: OAuthProvider;
-  icon: React.ReactNode;
-  label: string;
-}
+const PROVIDERS: Record<OAuthProvider, { icon: React.ReactNode; label: string }> = {
+  google: { icon: <GoogleIcon />, label: 'Google' },
+  azure: { icon: <MicrosoftIcon />, label: 'Microsoft' },
+  github: { icon: <GitHubIcon />, label: 'GitHub' },
+};
 
-function OAuthButton({ provider, icon, label }: OAuthButtonProps) {
+/** Providers switched on for this deployment (NEXT_PUBLIC_AUTH_PROVIDERS). */
+export const ENABLED_OAUTH_PROVIDERS = parseEnabledProviders(env.NEXT_PUBLIC_AUTH_PROVIDERS);
+
+function OAuthButton({ provider }: { provider: OAuthProvider }) {
   const [isLoading, setIsLoading] = useState(false);
+  const { icon, label } = PROVIDERS[provider];
 
   const handleClick = async () => {
     setIsLoading(true);
     try {
-      const authService = getAuthService();
-      await authService.signInWithOAuth(provider);
+      // Keep where the user was heading, e.g. a FigJam plugin /connect/<code> approval page.
+      const redirectedFrom = new URLSearchParams(window.location.search).get('redirectedFrom');
+      const next = safeRedirectPath(redirectedFrom, ROUTES.projects);
+      await getAuthService().signInWithOAuth(provider, next);
+      // Success navigates away to the provider, so the button stays busy.
     } catch (error) {
-      toast.error(`Failed to sign in with ${label}. Please try again.`, error);
+      toast.error(`Couldn't start sign-in with ${label}. Please try again.`, error);
       setIsLoading(false);
     }
   };
@@ -68,7 +91,6 @@ function OAuthButton({ provider, icon, label }: OAuthButtonProps) {
       onClick={handleClick}
       isLoading={isLoading}
       loadingText="Redirecting…"
-      aria-label={`Sign in with ${label}`}
     >
       {icon}
       <span>{`Continue with ${label}`}</span>
@@ -76,11 +98,29 @@ function OAuthButton({ provider, icon, label }: OAuthButtonProps) {
   );
 }
 
+/**
+ * Social sign-in buttons plus the "or" divider above the email form.
+ * Renders nothing when no provider is switched on, so the page stays email-only.
+ */
 export function OAuthButtons() {
+  if (ENABLED_OAUTH_PROVIDERS.length === 0) return null;
+
   return (
-    <div className="flex flex-col gap-2">
-      <OAuthButton provider="google" icon={<GoogleIcon />} label="Google" />
-      <OAuthButton provider="github" icon={<GitHubIcon />} label="GitHub" />
-    </div>
+    <>
+      <div className="flex flex-col gap-2">
+        {ENABLED_OAUTH_PROVIDERS.map((provider) => (
+          <OAuthButton key={provider} provider={provider} />
+        ))}
+      </div>
+
+      <div className="relative my-5">
+        <div className="absolute inset-0 flex items-center">
+          <span className="w-full border-t border-border" aria-hidden="true" />
+        </div>
+        <div className="relative flex justify-center">
+          <span className="bg-surface px-3 type-caption text-fg-secondary">or</span>
+        </div>
+      </div>
+    </>
   );
 }

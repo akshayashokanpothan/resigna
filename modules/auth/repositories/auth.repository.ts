@@ -15,7 +15,8 @@ export interface AuthRepository {
   getUser(): Promise<AuthUser | null>;
   signInWithEmail(email: string, password: string): Promise<Session>;
   signUp(credentials: SignUpCredentials): Promise<SignUpResult>;
-  signInWithOAuth(provider: OAuthProvider): Promise<void>;
+  /** Send the user to Google, Microsoft or GitHub; they come back signed in at `next`. */
+  signInWithOAuth(provider: OAuthProvider, next?: string): Promise<void>;
   /** Email a one-time sign-in link and 6-digit code. Creates the account if it doesn't exist. */
   sendMagicLink(email: string, next?: string): Promise<void>;
   /** Sign in with the 6-digit code from a magic link or confirmation email. */
