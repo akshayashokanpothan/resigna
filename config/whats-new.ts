@@ -15,6 +15,17 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    id: '2026-12-02-home-r-agent-trash',
+    date: '2026-12-02',
+    title: 'A new Home, R-Agent and project trash',
+    summary: 'Ask about your research from Home, and delete projects you no longer need.',
+    highlights: [
+      'Home opens with R-Agent: ask a question and get answers with cited quotes.',
+      'Archived projects can be deleted by owners and admins; they stay in Trash for 30 days.',
+      'Dropdown lists and date pickers now match the rest of Resigna.',
+    ],
+  },
+  {
     id: '2026-11-30-linear-layout',
     date: '2026-11-30',
     title: 'A denser layout, built for focus',
