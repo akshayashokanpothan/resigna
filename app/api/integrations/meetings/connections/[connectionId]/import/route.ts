@@ -7,6 +7,7 @@ import {
   unauthorized,
 } from '@/modules/integrations/meetings/http.server';
 import { importMeetings } from '@/modules/integrations/meetings/import.server';
+import { isMeetingProvider } from '@/modules/integrations/meetings/providers';
 
 export const maxDuration = 300;
 
@@ -30,9 +31,12 @@ export async function POST(request: Request, ctx: { params: Promise<{ connection
     return NextResponse.json({ error: 'Choose a study and up to 20 meetings.' }, { status: 400 });
   }
   const connection = await ownConnection(supabase, connectionId);
-  if (!connection) return NextResponse.json({ error: 'Connection not found.' }, { status: 404 });
+  if (!connection || !isMeetingProvider(connection.provider)) {
+    return NextResponse.json({ error: 'Connection not found.' }, { status: 404 });
+  }
+  const meeting = { ...connection, provider: connection.provider };
   try {
-    const results = await importMeetings(supabase, { connection, userId, ...parsed.data });
+    const results = await importMeetings(supabase, { connection: meeting, userId, ...parsed.data });
     return NextResponse.json({ results });
   } catch (e) {
     return failure(e, 'import meetings');

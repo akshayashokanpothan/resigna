@@ -8,18 +8,18 @@ import {
 } from '@/modules/integrations/meetings/meetings.server';
 import {
   authorizeUrl,
-  isMeetingProvider,
+  isAccountProvider,
   redirectUri,
 } from '@/modules/integrations/meetings/providers';
 
 /**
  * GET /api/integrations/meetings/:provider/connect[?returnTo=/path]
- * Sends the signed-in person to Google, Zoom or Microsoft to allow access to
- * their meeting transcripts. A one-time state cookie ties the answer to them.
+ * Sends the signed-in person to Google, Zoom, Microsoft or Miro to allow access
+ * (meeting transcripts; Miro boards, read only). A one-time state cookie ties the answer to them.
  */
 export async function GET(request: NextRequest, ctx: { params: Promise<{ provider: string }> }) {
   const { provider } = await ctx.params;
-  if (!isMeetingProvider(provider))
+  if (!isAccountProvider(provider))
     return NextResponse.json({ error: 'Unknown provider.' }, { status: 404 });
   const { userId } = await signedIn();
   if (!userId) return unauthorized();

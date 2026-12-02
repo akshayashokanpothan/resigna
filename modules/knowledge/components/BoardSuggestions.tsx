@@ -15,9 +15,9 @@ interface BoardSuggestionsProps {
 }
 
 /**
- * Stickies people added on a linked FigJam board (Phase 7c). Each waits here
- * until someone accepts it into Resigna or dismisses it (it then leaves the
- * board too). Themes made on the board wait as columns, marked "From FigJam".
+ * Stickies people added on a linked FigJam board (Phase 7c) or imported from
+ * a Miro board (7f). Each waits here until someone accepts it into Resigna or
+ * dismisses it. Themes from a board wait as columns, marked "From a board".
  */
 export function BoardSuggestions({
   projectId,
@@ -33,14 +33,14 @@ export function BoardSuggestions({
 
   return (
     <section
-      aria-label="From FigJam"
+      aria-label="From a board"
       className="mx-3 mt-3 rounded-card border border-dashed border-accent-border bg-surface"
       data-testid="board-suggestions"
     >
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-border px-4 py-2.5">
-        <h3 className="type-label text-fg">From FigJam</h3>
+        <h3 className="type-label text-fg">From a board</h3>
         <p className="type-caption text-fg-secondary">
-          {list.length} {list.length === 1 ? 'sticky' : 'stickies'} added on the board, waiting for
+          {list.length} {list.length === 1 ? 'sticky' : 'stickies'} from FigJam or Miro, waiting for
           review
         </p>
       </header>

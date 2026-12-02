@@ -1,5 +1,5 @@
 import type { MeetingConnection, MeetingSetup } from '../meetings/client';
-import { MEETING_PROVIDERS, PROVIDERS, type MeetingProvider } from '../meetings/providers';
+import { ACCOUNT_PROVIDERS, PROVIDERS, type AccountProvider } from '../meetings/providers';
 import type { ApiToken } from '../types/integrations.types';
 
 /**
@@ -7,7 +7,7 @@ import type { ApiToken } from '../types/integrations.types';
  * app is connected and offers one action underneath: connect it, or manage it.
  */
 
-export type IntegrationId = 'figjam' | MeetingProvider;
+export type IntegrationId = 'figjam' | AccountProvider;
 
 export type TileStatus = 'connected' | 'attention' | 'available' | 'unavailable';
 
@@ -20,7 +20,7 @@ export interface IntegrationTile {
   detail: string | null;
   action:
     | { kind: 'manage'; label: string }
-    | { kind: 'connect'; label: string; provider: MeetingProvider }
+    | { kind: 'connect'; label: string; provider: AccountProvider }
     | { kind: 'disabled'; label: string };
 }
 
@@ -29,6 +29,7 @@ const DESCRIPTIONS: Record<IntegrationId, string> = {
   google: 'Import Meet transcripts',
   zoom: 'Import Zoom transcripts',
   microsoft: 'Import Teams transcripts',
+  miro: 'Import board stickies',
 };
 
 function accountsLabel(list: MeetingConnection[]): string | null {
@@ -57,7 +58,7 @@ export function buildTiles(input: {
       : { kind: 'manage', label: 'Get the plugin' },
   };
 
-  const meetings = MEETING_PROVIDERS.map((provider): IntegrationTile => {
+  const accounts = ACCOUNT_PROVIDERS.map((provider): IntegrationTile => {
     const mine = input.connections.filter((c) => c.provider === provider);
     const configured = input.setup?.providers[provider];
     const needsAttention = mine.some((c) => c.status === 'needs_reconnect');
@@ -88,8 +89,8 @@ export function buildTiles(input: {
     };
   });
 
-  return [figjam, ...meetings];
+  return [figjam, ...accounts];
 }
 
 /** Apps planned next, shown on the "more on the way" card. */
-export const COMING_SOON = ['Notion', 'Miro', 'Slack'];
+export const COMING_SOON = ['Notion', 'Slack', 'Zendesk'];

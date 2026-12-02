@@ -14,12 +14,24 @@ export function isMeetingProvider(value: unknown): value is MeetingProvider {
   return value === 'google' || value === 'zoom' || value === 'microsoft';
 }
 
+/**
+ * Every app people sign in to the same way: the meeting providers, plus Miro
+ * (Phase 7f), whose sign-in is kept like a meeting account (0027).
+ */
+export type AccountProvider = MeetingProvider | 'miro';
+
+export const ACCOUNT_PROVIDERS: AccountProvider[] = [...MEETING_PROVIDERS, 'miro'];
+
+export function isAccountProvider(value: unknown): value is AccountProvider {
+  return isMeetingProvider(value) || value === 'miro';
+}
+
 interface ProviderInfo {
   /** Shown to people. */
   label: string;
   meetingLabel: string;
   /** research_sources.external_provider for its imports. */
-  sourceProvider: 'google_meet' | 'zoom' | 'microsoft_teams';
+  sourceProvider: 'google_meet' | 'zoom' | 'microsoft_teams' | 'miro';
   authorizeUrl: string;
   tokenUrl: string;
   /** Requested at sign-in (Zoom's are set on the Zoom app instead). */
@@ -28,7 +40,7 @@ interface ProviderInfo {
   env: { id: string; secret: string };
 }
 
-export const PROVIDERS: Record<MeetingProvider, ProviderInfo> = {
+export const PROVIDERS: Record<AccountProvider, ProviderInfo> = {
   google: {
     label: 'Google',
     meetingLabel: 'Google Meet',
@@ -69,17 +81,27 @@ export const PROVIDERS: Record<MeetingProvider, ProviderInfo> = {
     ],
     env: { id: 'MICROSOFT_CLIENT_ID', secret: 'MICROSOFT_CLIENT_SECRET' },
   },
+  miro: {
+    label: 'Miro',
+    meetingLabel: 'Miro',
+    sourceProvider: 'miro',
+    authorizeUrl: 'https://miro.com/oauth/authorize',
+    tokenUrl: 'https://api.miro.com/v1/oauth/token',
+    // Set on the Miro app (boards:read); Miro doesn't take them at sign-in.
+    scopes: [],
+    env: { id: 'MIRO_CLIENT_ID', secret: 'MIRO_CLIENT_SECRET' },
+  },
 };
 
 /** How far back the picker and the daily check look (Google keeps transcripts 30 days). */
 export const LOOKBACK_DAYS = 30;
 
-export function redirectUri(appUrl: string, provider: MeetingProvider): string {
+export function redirectUri(appUrl: string, provider: AccountProvider): string {
   return `${appUrl.replace(/\/$/, '')}/api/integrations/meetings/${provider}/callback`;
 }
 
 export function authorizeUrl(
-  provider: MeetingProvider,
+  provider: AccountProvider,
   input: { clientId: string; redirectUri: string; state: string },
 ): string {
   const info = PROVIDERS[provider];
@@ -116,16 +138,24 @@ export function tokensFromResponse(
   const accessToken = typeof json.access_token === 'string' ? json.access_token : '';
   if (!accessToken) throw new Error('The sign-in answer had no access token.');
   const expiresIn = typeof json.expires_in === 'number' ? json.expires_in : Number(json.expires_in);
+  // Google sends a refresh token only the first time; keep the one we had.
+  const refreshToken =
+    typeof json.refresh_token === 'string' ? json.refresh_token : (previous?.refreshToken ?? null);
+  const lasts = Number.isFinite(expiresIn) && expiresIn > 0;
   return {
     accessToken,
-    // Google sends a refresh token only the first time; keep the one we had.
-    refreshToken:
-      typeof json.refresh_token === 'string'
-        ? json.refresh_token
-        : (previous?.refreshToken ?? null),
-    expiresAt: now + (Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn : 3600) * 1000,
+    refreshToken,
+    // No expiry and nothing to refresh with (Miro's non-expiring tokens): it lasts until revoked.
+    expiresAt: lasts
+      ? now + expiresIn * 1000
+      : refreshToken
+        ? now + 3600 * 1000
+        : now + NEVER_EXPIRES_MS,
   };
 }
+
+/** Ten years: a token that doesn't expire. */
+const NEVER_EXPIRES_MS = 10 * 365 * 24 * 3600 * 1000;
 
 export function needsRefresh(tokens: StoredTokens, now: number): boolean {
   return tokens.expiresAt - 60_000 <= now;

@@ -46,7 +46,9 @@ export function IntegrationManageDialog({
       description={
         id === 'figjam'
           ? 'The Resigna plugin keeps a FigJam board and your project’s themes in step, both ways. Each sign-in acts as you and sees only what you can see.'
-          : 'Only you can use these accounts. Resigna only reads meeting transcripts, and imported sources stay if you disconnect.'
+          : id === 'miro'
+            ? 'Only you can use these accounts. Resigna only reads boards you pick to import, and what you imported stays if you disconnect.'
+            : 'Only you can use these accounts. Resigna only reads meeting transcripts, and imported sources stay if you disconnect.'
       }
     >
       {id === 'figjam' ? (
@@ -128,15 +130,17 @@ export function IntegrationManageDialog({
                           Reconnect
                         </a>
                       )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        leadingIcon={CalendarClock}
-                        onClick={() => onDailyImport(c)}
-                        aria-label={`Daily import for ${who}`}
-                      >
-                        Daily import
-                      </Button>
+                      {c.provider !== 'miro' && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          leadingIcon={CalendarClock}
+                          onClick={() => onDailyImport(c)}
+                          aria-label={`Daily import for ${who}`}
+                        >
+                          Daily import
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         variant="ghost"

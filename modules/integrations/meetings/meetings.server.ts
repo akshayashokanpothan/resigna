@@ -14,6 +14,7 @@ import {
   teamsMeetings,
   tokensFromResponse,
   zoomMeetings,
+  type AccountProvider,
   type MeetingProvider,
   type MeetingSummary,
   type StoredTokens,
@@ -32,7 +33,7 @@ export class ReconnectError extends Error {}
 /** The provider app isn't set up on this server (Vercel env vars missing). */
 export class NotConfiguredError extends Error {}
 
-export function providerCredentials(provider: MeetingProvider): { id: string; secret: string } {
+export function providerCredentials(provider: AccountProvider): { id: string; secret: string } {
   const names = PROVIDERS[provider].env;
   const id = process.env[names.id];
   const secret = process.env[names.secret];
@@ -44,13 +45,13 @@ export function providerCredentials(provider: MeetingProvider): { id: string; se
   return { id, secret };
 }
 
-export function providerConfigured(provider: MeetingProvider): boolean {
+export function providerConfigured(provider: AccountProvider): boolean {
   const names = PROVIDERS[provider].env;
   return Boolean(process.env[names.id] && process.env[names.secret]);
 }
 
 async function tokenRequest(
-  provider: MeetingProvider,
+  provider: AccountProvider,
   body: Record<string, string>,
 ): Promise<Json> {
   const { id, secret } = providerCredentials(provider);
@@ -62,7 +63,11 @@ async function tokenRequest(
     form.set('client_id', id);
     form.set('client_secret', secret);
   }
-  const res = await fetch(PROVIDERS[provider].tokenUrl, { method: 'POST', headers, body: form });
+  // Miro reads the token request from the query string, not the body.
+  const res =
+    provider === 'miro'
+      ? await fetch(`${PROVIDERS.miro.tokenUrl}?${form.toString()}`, { method: 'POST' })
+      : await fetch(PROVIDERS[provider].tokenUrl, { method: 'POST', headers, body: form });
   const json = (await res.json().catch(() => ({}))) as Json;
   if (!res.ok) {
     const code = typeof json.error === 'string' ? json.error : `http_${res.status}`;
@@ -74,7 +79,7 @@ async function tokenRequest(
   return json;
 }
 
-export async function exchangeCode(provider: MeetingProvider, code: string): Promise<StoredTokens> {
+export async function exchangeCode(provider: AccountProvider, code: string): Promise<StoredTokens> {
   const json = await tokenRequest(provider, {
     grant_type: 'authorization_code',
     code,
@@ -83,7 +88,7 @@ export async function exchangeCode(provider: MeetingProvider, code: string): Pro
   return tokensFromResponse(json, Date.now());
 }
 
-async function refresh(provider: MeetingProvider, tokens: StoredTokens): Promise<StoredTokens> {
+async function refresh(provider: AccountProvider, tokens: StoredTokens): Promise<StoredTokens> {
   if (!tokens.refreshToken) throw new ReconnectError('Sign in again to keep importing.');
   const body: Record<string, string> = {
     grant_type: 'refresh_token',
@@ -94,7 +99,7 @@ async function refresh(provider: MeetingProvider, tokens: StoredTokens): Promise
   return tokensFromResponse(json, Date.now(), tokens);
 }
 
-async function getJson(url: string, token: string, provider: MeetingProvider): Promise<Json> {
+async function getJson(url: string, token: string, provider: AccountProvider): Promise<Json> {
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
   if (res.status === 401) throw new ReconnectError(`${PROVIDERS[provider].label} sign-in expired.`);
   if (res.status === 403) {
@@ -108,7 +113,7 @@ async function getJson(url: string, token: string, provider: MeetingProvider): P
   return (await res.json()) as Json;
 }
 
-async function getText(url: string, token: string, provider: MeetingProvider): Promise<string> {
+async function getText(url: string, token: string, provider: AccountProvider): Promise<string> {
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
   if (res.status === 401) throw new ReconnectError(`${PROVIDERS[provider].label} sign-in expired.`);
   if (!res.ok) throw new Error(`Could not download the transcript (${res.status}).`);
@@ -117,7 +122,7 @@ async function getText(url: string, token: string, provider: MeetingProvider): P
 
 /** Who signed in: the account id, email and name to show. */
 export async function fetchAccount(
-  provider: MeetingProvider,
+  provider: AccountProvider,
   token: string,
 ): Promise<{ id: string; email: string | null; name: string | null }> {
   if (provider === 'google') {
@@ -126,6 +131,18 @@ export async function fetchAccount(
       id: String(j.sub ?? ''),
       email: (j.email as string) ?? null,
       name: (j.name as string) ?? null,
+    };
+  }
+  if (provider === 'miro') {
+    // The token's own details: who signed in, and the Miro team it is for.
+    const j = await getJson('https://api.miro.com/v1/oauth-token', token, provider);
+    const user = (j.user ?? {}) as Json;
+    const team = (j.team ?? {}) as Json;
+    const name = [user.name, team.name].filter((v) => typeof v === 'string' && v).join(' · ');
+    return {
+      id: [user.id, team.id].filter((v) => v != null && v !== '').join(':'),
+      email: null,
+      name: name || null,
     };
   }
   if (provider === 'zoom') {
@@ -148,7 +165,7 @@ export async function fetchAccount(
 export interface ConnectionRow {
   id: string;
   user_id: string;
-  provider: MeetingProvider;
+  provider: AccountProvider;
   account_id: string;
   status: string;
   auto_project_id: string | null;

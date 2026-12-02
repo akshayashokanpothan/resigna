@@ -310,12 +310,12 @@ test.describe('API and plugin sign-in', () => {
       expect.objectContaining({ id: observationId, status: 'suggested', themeIds: [themeId] }),
     ]);
 
-    // In Resigna: the theme waits as a column, the sticky in "From FigJam".
+    // In Resigna: the theme waits as a column, the sticky in "From a board".
     await page.goto(`/projects/${projectId}?tab=themes`);
     const panel = page.getByTestId('board-suggestions');
     await expect(panel).toContainText('Queues at the desk');
     await expect(page.getByRole('region', { name: 'Theme: Waiting times' })).toContainText(
-      'From FigJam',
+      'From a board',
     );
     await page
       .getByRole('region', { name: 'Theme: Waiting times' })
