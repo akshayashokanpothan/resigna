@@ -120,7 +120,8 @@ export const config = {
      * - api/inngest (background jobs; Inngest signs every request, see modules/jobs)
      * - api/v1/ (public API for plugins and scripts; every call carries a Resigna token,
      *   checked in modules/integrations, never a session cookie)
+     * - api/cron/ (Vercel Cron; each route checks CRON_SECRET)
      */
-    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|brand/|icon\\.png|apple-icon\\.png|manifest\\.webmanifest|opengraph-image|twitter-image|api/auth/|api/inngest|api/v1/).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|brand/|icon\\.png|apple-icon\\.png|manifest\\.webmanifest|opengraph-image|twitter-image|api/auth/|api/inngest|api/v1/|api/cron/).*)',
   ],
 };
