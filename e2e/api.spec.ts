@@ -191,7 +191,7 @@ test.describe('API and plugin sign-in', () => {
     await page.goto('/settings?tab=integrations');
     await page.getByRole('button', { name: 'Manage: FigJam' }).click();
     await page.getByRole('button', { name: 'Disconnect FigJam plugin' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Disconnect', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Get the plugin: FigJam' })).toBeVisible();
     expect((await request.get('/api/v1/me', { headers: auth(accessToken) })).status()).toBe(401);
   });
