@@ -1,8 +1,10 @@
 'use client';
 
-import { ChevronDown, LogOut, Settings, UserPlus } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, LogOut, Settings, UserPlus } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser, useSignOut } from '@/modules/auth';
-import { useFirstWorkspace } from '@/modules/workspace';
+import { ROLE_INFO, useFirstWorkspace, useWorkspaces } from '@/modules/workspace';
+import { useWorkspaceChoiceStore } from '@/stores/workspace.store';
 import { ROUTES } from '@/shared/constants/routes';
 import { APP_NAME } from '@/shared/constants/app.constants';
 import { cn } from '@/shared/utils/cn';
@@ -17,6 +19,9 @@ import { useKeyboardShortcut } from '@/shared/hooks/use-keyboard-shortcut';
 export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
   const { user } = useCurrentUser();
   const { workspace } = useFirstWorkspace();
+  const { data: workspaces } = useWorkspaces();
+  const setActiveWorkspace = useWorkspaceChoiceStore((s) => s.setActiveWorkspaceId);
+  const queryClient = useQueryClient();
   const signOut = useSignOut();
   const workspaceName = workspace?.name ?? APP_NAME;
 
@@ -36,6 +41,11 @@ export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
           <>
             <p className="truncate text-sm font-medium text-fg">{user.name ?? 'Account'}</p>
             <p className="truncate type-caption text-fg-secondary">{user.email}</p>
+            {workspace && (
+              <p className="mt-1 truncate type-caption text-fg-secondary">
+                {workspace.name} · {ROLE_INFO[workspace.role].label}
+              </p>
+            )}
           </>
         )
       }
@@ -47,9 +57,22 @@ export function UserMenu({ collapsed = false }: { collapsed?: boolean }) {
           href: ROUTES.settings,
           shortcut: 'G then S',
         },
+        ...(workspaces ?? [])
+          .filter((w) => w.id !== workspace?.id)
+          .map((w, index) => ({
+            id: `switch-${w.id}`,
+            label: `Switch to ${w.name}`,
+            icon: ArrowLeftRight,
+            separatorBefore: index === 0,
+            onSelect: () => {
+              setActiveWorkspace(w.id);
+              // Projects, research and settings are per workspace: reload them for the new one.
+              void queryClient.invalidateQueries();
+            },
+          })),
         {
           id: 'members',
-          label: 'Invite and manage team',
+          label: 'Team and invitations',
           icon: UserPlus,
           href: ROUTES.settingsSection('members'),
         },

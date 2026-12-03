@@ -14,6 +14,7 @@ import { SidebarFooter } from './SidebarFooter';
 import { SettingsSidebarNav } from './SettingsSidebarNav';
 import { WhatsNewCard } from './WhatsNew';
 import { UserMenu } from '../topbar/UserMenu';
+import { useWorkspaceAccess } from '@/modules/workspace';
 import { cn } from '@/shared/utils/cn';
 import { transition } from '@/shared/theme/motion';
 import { IconButton } from '@/shared/components/IconButton';
@@ -29,6 +30,8 @@ export function Sidebar() {
   const { isCollapsed, toggle, collapse } = useSidebarStore();
   const openPalette = useCommandPaletteStore((s) => s.open);
   const openCreateProject = useProjectDialogStore((s) => s.openCreate);
+  // Viewers (migration 0029) read research but cannot create projects.
+  const { role: workspaceRole, canEdit } = useWorkspaceAccess();
   const isNarrow = useMediaQuery('(max-width: 767px)');
   // Width only animates on a toggle, never when the saved state is restored.
   const [restored, setRestored] = useState(false);
@@ -88,15 +91,17 @@ export function Sidebar() {
               onClick={openPalette}
               aria-keyshortcuts="Meta+K"
             />
-            <IconButton
-              icon={SquarePen}
-              label="New project"
-              size="sm"
-              variant="secondary"
-              tooltipSide={isCollapsed ? 'right' : 'bottom'}
-              onClick={openCreateProject}
-              className="border-border"
-            />
+            {(canEdit || workspaceRole === null) && (
+              <IconButton
+                icon={SquarePen}
+                label="New project"
+                size="sm"
+                variant="secondary"
+                tooltipSide={isCollapsed ? 'right' : 'bottom'}
+                onClick={openCreateProject}
+                className="border-border"
+              />
+            )}
           </div>
 
           {/* Nav content */}

@@ -1,6 +1,27 @@
 // modules/workspace/index.ts — Public API
-export type { Workspace, WorkspaceMember } from './types/workspace.types';
+export type {
+  InvitePreview,
+  InviteRole,
+  InviteStatus,
+  MyWorkspace,
+  TeamMember,
+  Workspace,
+  WorkspaceInvite,
+  WorkspaceMember,
+  WorkspaceRole,
+} from './types/workspace.types';
 export type { WorkspaceRepository } from './repositories/workspace.repository';
 export { workspaceService } from './services/workspace.service';
-export { useWorkspaces, useFirstWorkspace } from './hooks/use-workspace';
+export { useTeam, useTeamActions } from './hooks/use-team';
+export { useWorkspaces, useFirstWorkspace, useWorkspaceAccess } from './hooks/use-workspace';
 export { deriveWorkspaceName, generateWorkspaceSlug } from './domain/workspace.domain';
+export {
+  INVITE_ROLES,
+  ROLE_INFO,
+  canEditResearch,
+  canManageTeam,
+  memberActions,
+  peopleLimitText,
+} from './domain/roles';
+export { TeamSettings } from './components/TeamSettings';
+export { InviteAccept } from './components/InviteAccept';
