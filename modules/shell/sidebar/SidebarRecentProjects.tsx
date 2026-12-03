@@ -5,11 +5,14 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
   ChevronRight,
+  Compass,
   FileText,
   FlaskConical,
   Gavel,
   Layers,
+  LayoutGrid,
   Lightbulb,
+  MessageSquareQuote,
   Users,
 } from 'lucide-react';
 import { useSidebarStore } from '@/stores/sidebar.store';
@@ -25,7 +28,11 @@ const PROJECT_VIEWS = [
   { tab: 'studies', label: 'Studies', icon: FlaskConical },
   { tab: 'sources', label: 'Sources', icon: FileText },
   { tab: 'participants', label: 'Participants', icon: Users },
+  // Every step of the research flow, in the project tabs' order (E2E issue #5).
+  { tab: 'observations', label: 'Observations', icon: MessageSquareQuote },
+  { tab: 'themes', label: 'Themes', icon: LayoutGrid },
   { tab: 'insights', label: 'Insights', icon: Lightbulb },
+  { tab: 'opportunities', label: 'Opportunities', icon: Compass },
   { tab: 'decisions', label: 'Decisions', icon: Gavel },
   { tab: 'artifacts', label: 'Artifacts', icon: Layers },
 ] as const;
