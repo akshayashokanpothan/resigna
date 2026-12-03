@@ -31,6 +31,7 @@ import { EvidencePanel } from './EvidencePanel';
 import { ObservationDialog } from './ObservationDialog';
 import { SourceReader, type TextSelection } from './SourceReader';
 import { SpeakerPanel } from './SpeakerPanel';
+import { useFillHeight } from '@/shared/hooks/use-fill-height';
 
 interface SourceWorkspaceProps {
   source: {
@@ -188,10 +189,13 @@ export function SourceWorkspace({
   };
 
   const isLoading = segments.isLoading || evidence.isLoading;
+  // Panels reach the bottom of the window on any screen (E2E issue #2).
+  const evidenceFill = useFillHeight({ bottomGap: 28 });
+  const aiFill = useFillHeight({ bottomGap: 28 });
   const totalEvidence = accepted.length;
 
   return (
-    <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_420px]">
       <section aria-labelledby="source-text-heading" className="min-w-0 border-border lg:border-r">
         <div className="flex h-10 items-center justify-between border-b border-border px-5">
           <h2 id="source-text-heading" className="text-xs font-medium text-fg-secondary">
@@ -280,7 +284,11 @@ export function SourceWorkspace({
           {(selected) => (
             <div className="p-3">
               {selected === 'evidence' && (
-                <div className="max-h-[70vh] overflow-y-auto pr-1">
+                <div
+                  ref={evidenceFill.ref}
+                  style={evidenceFill.style}
+                  className="max-h-[70vh] overflow-y-auto pr-1"
+                >
                   <EvidencePanel
                     projectId={projectId}
                     evidence={accepted}
@@ -295,7 +303,11 @@ export function SourceWorkspace({
                 </div>
               )}
               {selected === 'ai' && (
-                <div className="flex max-h-[70vh] flex-col gap-4 overflow-y-auto pr-1">
+                <div
+                  ref={aiFill.ref}
+                  style={aiFill.style}
+                  className="flex max-h-[70vh] flex-col gap-4 overflow-y-auto pr-1"
+                >
                   <AIRunSteps runKey={sourceRunKey(source.id)} />
                   <AISuggestionsPanel
                     projectId={projectId}
