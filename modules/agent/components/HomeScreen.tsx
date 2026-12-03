@@ -67,25 +67,42 @@ export function HomeScreen() {
   const firstName = user?.name?.trim().split(/\s+/)[0];
   const title = firstName ? `${hello}, ${firstName}` : hello;
 
-  if (!projects.length)
+  // No projects yet: still show the ask box (Akshay, 2 Dec 2026; E2E issue #1),
+  // with the way to start right under it.
+  if (!projects.length) {
+    const askFirst = (q: string) => {
+      void ask(q, null);
+      router.push(ROUTES.agent());
+    };
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2">
-        <h2 className="type-heading-md text-fg">{title}</h2>
-        <EmptyState
-          illustration="no-projects"
-          title="No research yet"
-          description="Create a project, add a study and a first interview. R-Agent answers from your research, and next steps show up here as it grows."
-          action={
-            <Link
-              href={ROUTES.projects}
-              className="inline-flex h-9 items-center rounded-control bg-accent px-4 type-label text-on-accent focus-ring"
-            >
-              Go to projects
-            </Link>
-          }
-        />
+      <div className="flex flex-1 flex-col items-center overflow-y-auto px-4 pt-[10vh] pb-12">
+        <div className="flex w-full max-w-[760px] flex-col gap-8">
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-1">
+              <h2 className="type-heading-lg text-fg">{title}</h2>
+              <p className="text-sm text-fg-secondary">
+                Ask R-Agent anything, or start your first project below.
+              </p>
+            </div>
+            <AskBox projects={[]} onAsk={askFirst} />
+          </div>
+          <EmptyState
+            illustration="no-projects"
+            title="No research yet"
+            description="Create a project, add a study and a first interview. R-Agent answers from your research, and next steps show up here as it grows."
+            action={
+              <Link
+                href={ROUTES.projects}
+                className="inline-flex h-9 items-center rounded-control bg-accent px-4 type-label text-on-accent focus-ring"
+              >
+                Go to projects
+              </Link>
+            }
+          />
+        </div>
       </div>
     );
+  }
 
   const totals = overviewTotals(projects);
   const steps = nextSteps(projects);
