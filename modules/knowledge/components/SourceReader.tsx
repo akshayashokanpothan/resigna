@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EyeOff, MessageSquarePlus, Quote } from 'lucide-react';
 import { Button } from '@/shared/components/Button';
+import { useFillHeight } from '@/shared/hooks/use-fill-height';
 import { cn } from '@/shared/utils/cn';
 import { createOffsetMap } from '@/shared/utils/text-offsets';
 import { formatMs, pieces, trimRange } from '../domain/knowledge.domain';
@@ -84,7 +85,8 @@ export function SourceReader({
   onFocusPii,
   onFlagPii,
 }: SourceReaderProps) {
-  const rootRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const fill = useFillHeight();
   const [selection, setSelection] = useState<{
     value: TextSelection;
     top: number;
@@ -200,13 +202,17 @@ export function SourceReader({
 
   return (
     <div
-      ref={rootRef}
+      ref={(node) => {
+        rootRef.current = node;
+        fill.ref(node);
+      }}
+      style={fill.style}
       className="relative max-h-[70vh] overflow-y-auto px-5 py-4"
       onMouseUp={readOnly ? undefined : readSelection}
       onKeyUp={readOnly ? undefined : readSelection}
       data-testid="source-reader"
     >
-      <div className="flex max-w-[76ch] flex-col gap-3">
+      <div className="flex max-w-[76ch] flex-col gap-3 2xl:max-w-[92ch]">
         {blocks.map((block) => {
           const seg = block.segment;
           const meta = [

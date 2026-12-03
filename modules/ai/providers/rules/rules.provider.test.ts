@@ -102,7 +102,7 @@ describe('Resigna Basic', () => {
       const seg = input.segments[Number(q.segment.slice(1)) - 1]!;
       expect(seg.isResearcher).toBe(false);
       expect(seg.text).toContain(q.quote);
-      expect(q.why).toMatch(/^Describes /);
+      expect(q.why).toMatch(/^[A-Z].* \(“.+”\)\./);
     }
     expect(out.quotes.some((q) => q.quote.includes('so confusing'))).toBe(true);
     expect(out.quotes.some((q) => q.quote === 'Yes. Okay. Sure.')).toBe(false);
@@ -221,6 +221,50 @@ describe('Resigna Basic', () => {
       'pain point',
     ]);
     expect(out.tags.some((t) => t.evidence === 'E2' && t.tag === 'Habit')).toBe(false);
+  });
+
+  it('keeps one quote per moment, and explains it in plain words (E2E #3)', () => {
+    const text =
+      'P01: That was confusing. Nobody had updated the plan. So I spent my second week preparing for a project that did not exist anymore.';
+    const out = analyzeSource({
+      ...input,
+      studyGoal: 'Understand the first weeks of remote onboarding',
+      researchQuestions: [],
+      segments: [{ id: id(1), speaker: 'P01', isResearcher: false, participant: 'P01', text }],
+    });
+    for (const a of out.quotes)
+      for (const b of out.quotes)
+        if (a !== b) expect(a.quote.includes(b.quote) || b.quote.includes(a.quote)).toBe(false);
+    expect(out.quotes.some((q) => /Describes|“so i”/i.test(q.why))).toBe(false);
+    // "week" alone is too common a word to call a link to the study.
+    expect(out.quotes.some((q) => q.why.includes('Touches on your study (“week'))).toBe(false);
+  });
+
+  it('does not call "so I" a workaround, and gives one kind tag per quote (E2E #4)', () => {
+    expect(findSignals('So I spent my second week preparing.').map((h) => h.kind)).not.toContain(
+      'workaround',
+    );
+    const out = suggestTags({
+      studyGoal: null,
+      existingTags: [],
+      evidence: [
+        {
+          id: id(1),
+          text: 'When I found out, I felt a bit embarrassed, like I should have known.',
+          tags: [],
+        },
+        { id: id(2), text: 'I had a spreadsheet of which requests I had sent.', tags: [] },
+        {
+          id: id(3),
+          text: 'Nobody had updated the plan. I had a spreadsheet of which requests I had sent.',
+          tags: [],
+        },
+      ],
+    });
+    expect(out.tags.filter((t) => t.evidence === 'E1')).toHaveLength(1);
+    // E2's words are inside E3: only E3 gets the Workaround tag.
+    expect(out.tags.filter((t) => t.tag === 'Workaround').map((t) => t.evidence)).toEqual(['E3']);
+    expect(out.tags.every((t) => !t.why.startsWith('Describes'))).toBe(true);
   });
 
   it('groups observations by shared tags, then shared words, each in one theme', () => {

@@ -71,12 +71,12 @@ test.describe('Themes', () => {
     await page.mouse.move(0, 0);
     await expect(progress).toContainText(/Closes in [1-5]s/);
     await expect(progress).toBeHidden({ timeout: 8_000 });
-    await expect(theme.getByText('AI suggestion')).toBeVisible();
+    await expect(theme.getByText(/AI suggestion|Resigna Basic/)).toBeVisible();
     await expect(theme).toContainText('3 observations from P01 mention “reminder”.');
     await expect(theme).toContainText('3 observations · 3 quotes · 1 of 1 participants');
     await expect(unsorted).toContainText('0 observations');
     await theme.getByRole('button', { name: 'Accept' }).click();
-    await expect(theme.getByText('AI suggestion')).toBeHidden();
+    await expect(theme.getByText(/AI suggestion|Resigna Basic/)).toBeHidden();
     await expect(page.getByRole('tab', { name: /Themes/ })).toContainText('1');
 
     // A theme of my own, and a card moved into it with the menu.

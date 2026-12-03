@@ -73,7 +73,7 @@ test.describe('Insights', () => {
     await page.getByRole('button', { name: 'Suggest themes' }).click();
     const theme = page.getByRole('region', { name: 'Theme: Invoice' });
     await theme.getByRole('button', { name: 'Accept' }).click({ timeout: 15_000 });
-    await expect(theme.getByText('AI suggestion')).toBeHidden();
+    await expect(theme.getByText(/AI suggestion|Resigna Basic/)).toBeHidden();
 
     // Draft insights: the steps show, then the draft with its confidence and why.
     await page.goto(`${projectUrl}?tab=insights`);
@@ -85,7 +85,7 @@ test.describe('Insights', () => {
     const list = page.getByRole('list', { name: 'Insights' });
     const card = list.getByRole('listitem', { name: /^Insight: / });
     await expect(card).toContainText('The participant runs into trouble with “invoice”.');
-    await expect(card).toContainText('AI suggestion');
+    await expect(card).toContainText(/AI suggestion|Resigna Basic/);
     await expect(card).toContainText('Low confidence');
     await expect(card).toContainText(
       'Why low: 1 of 1 participant, 2 supporting quotes, 1 quote pushes back (P01).',
@@ -107,7 +107,7 @@ test.describe('Insights', () => {
     await dialog.getByRole('button', { name: 'Save and accept' }).click();
     await expect(dialog).toBeHidden();
     await expect(card).toContainText('Freelancers forget to send invoices on time');
-    await expect(card.getByText('AI suggestion')).toBeHidden();
+    await expect(card.getByText(/AI suggestion|Resigna Basic/)).toBeHidden();
     await expect(page.getByRole('tab', { name: /Insights/ })).toContainText('1');
 
     // Nothing left to draft: every accepted theme has an insight.
@@ -135,5 +135,32 @@ test.describe('Insights', () => {
       /\/sources\/.+\?evidence=/,
     );
     await expect(quotes).toContainText('P01');
+
+    // Results view: a click shows the quote in its transcript in the preview pane.
+    await quotes.getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/research\?q=invoice/);
+    const preview = page.getByRole('complementary', { name: 'Preview' });
+    await expect(preview.getByText(/^In context/)).toBeVisible();
+    await expect(preview.getByRole('link', { name: 'Open in source' })).toHaveAttribute(
+      'href',
+      /\/sources\/.+\?evidence=/,
+    );
+    await expect(preview.getByRole('heading', { name: 'Used in' })).toBeVisible();
+
+    // Filters narrow the results to one type.
+    const filters = page.getByRole('complementary', { name: 'Filters' });
+    await filters.getByRole('checkbox', { name: /Insights/ }).check();
+    await expect(page.getByRole('region', { name: /^Quotes/ })).toBeHidden();
+    await expect(insights).toBeVisible();
+
+    // Start screen: with nothing typed, the latest insights are there, with See all.
+    await page.getByRole('button', { name: 'Clear search' }).click();
+    const latest = page.getByRole('region', { name: 'Latest insights' });
+    await expect(latest).toContainText('Freelancers forget to send invoices on time');
+    await expect(page.getByRole('region', { name: 'Recent quotes' })).toContainText('P01');
+    await expect(page.getByRole('group', { name: 'Recent searches' })).toContainText('invoice');
+    await latest.getByRole('link', { name: /See all/ }).click();
+    await expect(page).toHaveURL(/\/research\?type=insight/);
+    await expect(page.getByRole('heading', { name: /All insights/ })).toBeVisible();
   });
 });

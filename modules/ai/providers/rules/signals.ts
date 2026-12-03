@@ -10,6 +10,8 @@ export type SignalKind =
 export interface Signal {
   kind: SignalKind;
   label: string;
+  /** Why this matters to a researcher, in plain words; the matched phrase follows. */
+  reason: string;
   /** Lower-case phrases; a trailing * matches any word ending. */
   phrases: string[];
   weight: number;
@@ -18,6 +20,7 @@ export interface Signal {
 export const SIGNALS: Signal[] = [
   {
     kind: 'pain_point',
+    reason: 'Something got in their way',
     label: 'a pain point',
     weight: 3,
     phrases: [
@@ -61,6 +64,7 @@ export const SIGNALS: Signal[] = [
   },
   {
     kind: 'need',
+    reason: 'They say what they want or need',
     label: 'a need',
     weight: 3,
     phrases: [
@@ -85,12 +89,14 @@ export const SIGNALS: Signal[] = [
   },
   {
     kind: 'workaround',
+    reason: 'They found their own way around a gap',
     label: 'a workaround',
     weight: 3,
     phrases: [
       'instead',
       'workaround',
-      'so i',
+      // Not "so i" or "again": they mark ordinary storytelling far more often
+      // than a workaround (E2E issue #4).
       'ended up',
       'end up',
       'i just',
@@ -107,7 +113,6 @@ export const SIGNALS: Signal[] = [
       'called the',
       'called back',
       'call them',
-      'again',
       'double-check*',
       'double check*',
       'check again',
@@ -117,6 +122,7 @@ export const SIGNALS: Signal[] = [
   },
   {
     kind: 'behaviour',
+    reason: 'Shows what they usually do',
     label: 'a behaviour',
     weight: 2,
     phrases: [
@@ -140,6 +146,7 @@ export const SIGNALS: Signal[] = [
   },
   {
     kind: 'emotion',
+    reason: 'Shows how they felt',
     label: 'a strong feeling',
     weight: 2,
     phrases: [
@@ -168,6 +175,7 @@ export const SIGNALS: Signal[] = [
   },
   {
     kind: 'expectation',
+    reason: 'Shows what they expected to happen',
     label: 'an expectation',
     weight: 2,
     phrases: [
@@ -183,6 +191,7 @@ export const SIGNALS: Signal[] = [
   },
   {
     kind: 'goal',
+    reason: 'Says what they were trying to do',
     label: 'a goal',
     weight: 2,
     phrases: [
@@ -213,6 +222,7 @@ const COMPILED = SIGNALS.map((s) => ({
 export interface SignalHit {
   kind: SignalKind;
   label: string;
+  reason: string;
   phrase: string;
   weight: number;
 }
@@ -224,7 +234,13 @@ export function findSignals(text: string): SignalHit[] {
     const m = s.regexes.find(({ re }) => re.test(text));
     if (m) {
       const found = m.re.exec(text)![0];
-      hits.push({ kind: s.kind, label: s.label, phrase: found, weight: s.weight });
+      hits.push({
+        kind: s.kind,
+        label: s.label,
+        reason: s.reason,
+        phrase: found,
+        weight: s.weight,
+      });
     }
   }
   return hits.sort((a, b) => b.weight - a.weight);

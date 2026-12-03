@@ -15,12 +15,17 @@ import {
 } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
-import { AITag, SuggestionRow, SuggestionViewToggle } from '@/modules/ai/components/SuggestionRow';
+import {
+  AITag,
+  SuggestionBadge,
+  SuggestionRow,
+  SuggestionViewToggle,
+} from '@/modules/ai/components/SuggestionRow';
 import { useSuggestionView } from '@/stores/suggestion-view.store';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
 import { Badge } from '@/shared/components/Badge';
-import { Button } from '@/shared/components/Button';
+import { Button, buttonVariants } from '@/shared/components/Button';
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog';
 import { Dialog } from '@/shared/components/Dialog';
 import { EmptyState } from '@/shared/components/EmptyState';
@@ -152,7 +157,30 @@ export function OpportunityList({ projectId, readOnly }: OpportunityListProps) {
               ? 'Opportunities come from insights. Accept an insight on the Insights tab first, then turn it into a “How might we” question.'
               : 'Turn your accepted insights into “How might we” questions, problems to solve or recommendations. Each one stays linked to the insights behind it.'
           }
-          action={newButton || undefined}
+          action={
+            readOnly ? undefined : accepted.length === 0 ? (
+              <Link
+                href={ROUTES.project(projectId, 'insights')}
+                className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+              >
+                Go to Insights
+              </Link>
+            ) : (
+              <span className="flex flex-wrap justify-center gap-2">
+                <Button
+                  size="sm"
+                  leadingIcon={Sparkles}
+                  disabled={!aiOn || atCap || suggest.isPending}
+                  isLoading={suggest.isPending}
+                  loadingText="Suggesting…"
+                  onClick={() => suggest.mutate()}
+                >
+                  Suggest your first opportunities
+                </Button>
+                {newButton}
+              </span>
+            )
+          }
         />
       ) : (
         <ul role="list" aria-label="Opportunities" className="flex flex-col gap-3 p-4">
@@ -320,7 +348,7 @@ function OpportunityCard({
       <div className="flex items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            {isDraft && <Badge tone="accent">AI suggestion</Badge>}
+            {isDraft && <SuggestionBadge />}
             <Badge tone="neutral">{OPPORTUNITY_KIND_LABELS[o.kind]}</Badge>
             {o.priority && !isDraft && readOnly && (
               <Badge tone="info">{PRIORITY_LABELS[o.priority]}</Badge>

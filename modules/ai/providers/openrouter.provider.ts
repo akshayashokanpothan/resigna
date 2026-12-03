@@ -31,12 +31,17 @@ export const OPENROUTER_DEFAULT_BACKUP = 'google/gemma-4-31b-it:free';
  * endpoints are busy. Free models come and go: one that stops being free
  * answers 404 at once and is skipped. Override with OPENROUTER_MODEL_QUICK
  * (comma-separated; empty turns them off). Checked 1 Dec 2026: Nemotron 3 Nano
- * stopped being free, so it was replaced.
+ * stopped being free, so it was replaced. 3 Dec 2026: Nemotron 3 Super stopped
+ * being free too (404), so it was dropped.
  */
-export const OPENROUTER_DEFAULT_QUICK = [
-  'nvidia/nemotron-3.5-lightning:free',
-  'nvidia/nemotron-3-super-120b-a12b:free',
-];
+export const OPENROUTER_DEFAULT_QUICK = ['nvidia/nemotron-3.5-lightning:free'];
+
+/**
+ * How long one run may spend trying models, in all. AI routes stop after
+ * 120 s (maxDuration), so this leaves time to record the run as failed and
+ * tell the page, instead of the function being cut off mid-run.
+ */
+export const OPENROUTER_RUN_BUDGET_MS = 95_000;
 
 /** Last resort: OpenRouter's router picks any free model that is up. */
 export const OPENROUTER_ANY_FREE = 'openrouter/free';
@@ -52,6 +57,8 @@ export interface OpenRouterOptions {
   models?: Partial<Record<ModelTier, string>>;
   backup?: string | null;
   quick?: string[];
+  /** How long a run may spend trying models, in all (default OPENROUTER_RUN_BUDGET_MS). */
+  budgetMs?: number;
   /** For tests. */
   fetch?: typeof fetch;
   /** Sent as HTTP-Referer so runs show up under the app on openrouter.ai. */
@@ -112,8 +119,18 @@ export class OpenRouterProvider implements AIProvider {
     // Free models are often rate limited upstream. Try each candidate in turn
     // and only give up when every one is busy.
     const busy: string[] = [];
+    const deadline = Date.now() + (this.options.budgetMs ?? OPENROUTER_RUN_BUDGET_MS);
     for (const model of this.candidatesFor(task.tier)) {
-      const attempt = await this.call(task, model, messages, schema);
+      const left = deadline - Date.now();
+      if (left < 5_000) {
+        throw new Error(
+          `The free models took too long to answer. Try again in a few minutes. (${busy.join('; ')})`.slice(
+            0,
+            900,
+          ),
+        );
+      }
+      const attempt = await this.call(task, model, messages, schema, left);
       if (attempt.kind === 'busy') {
         busy.push(`${model}: ${attempt.detail}`);
         console.warn(`[openrouter] ${model} skipped: ${attempt.detail}`);
@@ -134,6 +151,7 @@ export class OpenRouterProvider implements AIProvider {
     model: string,
     messages: { role: string; content: string }[],
     schema: unknown,
+    timeoutMs = 110_000,
   ): Promise<{ kind: 'busy'; detail: string } | { kind: 'done'; result: AIProviderResult }> {
     const doFetch = this.options.fetch ?? fetch;
     let response: Response;
@@ -157,9 +175,13 @@ export class OpenRouterProvider implements AIProvider {
             json_schema: { name: task.id.replace(/[^a-zA-Z0-9_-]/g, '_'), strict: false, schema },
           },
         }),
-        signal: AbortSignal.timeout(110_000),
+        signal: AbortSignal.timeout(Math.min(110_000, timeoutMs)),
       });
     } catch (error) {
+      // Out of time for this model: the run's time check decides whether another gets a turn.
+      if (error instanceof Error && error.name === 'TimeoutError') {
+        return { kind: 'busy', detail: 'took too long to answer' };
+      }
       throw new Error(
         `Couldn't reach OpenRouter: ${error instanceof Error ? error.message : String(error)}`,
       );

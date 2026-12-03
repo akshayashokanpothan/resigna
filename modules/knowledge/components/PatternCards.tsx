@@ -20,6 +20,7 @@ import {
   SUGGESTION_LIST,
   SuggestionRow,
   SuggestionViewToggle,
+  SuggestionBadge,
 } from '@/modules/ai/components/SuggestionRow';
 import { useSuggestionView } from '@/stores/suggestion-view.store';
 import { Badge } from '@/shared/components/Badge';
@@ -91,7 +92,7 @@ export function PatternCards({ projectId, participantLabels, readOnly }: Pattern
 
   return (
     <section aria-label="Patterns" className="border-b border-border">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-accent-subtle px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-border bg-accent-subtle px-4 py-2.5 [&:not(:last-child)]:border-b">
         <span className="flex min-w-0 items-center gap-2 type-caption text-fg-secondary">
           <Sparkles size={16} className="shrink-0 text-accent-text" aria-hidden="true" />
           {status.isLoading
@@ -130,11 +131,11 @@ export function PatternCards({ projectId, participantLabels, readOnly }: Pattern
       </div>
       <AIRunSteps
         runKey={patternsRunKey(projectId)}
-        className="mx-auto mt-3 w-[calc(100%-1.5rem)] max-w-2xl"
+        className="mx-auto my-3 w-[calc(100%-1.5rem)] max-w-2xl"
       />
       <AIRunSteps
         runKey={gapsRunKey(projectId)}
-        className="mx-auto mt-3 w-[calc(100%-1.5rem)] max-w-2xl"
+        className="mx-auto my-3 w-[calc(100%-1.5rem)] max-w-2xl"
       />
       {list.length > 0 &&
         (view === 'list' ? (
@@ -306,7 +307,7 @@ function PatternCard({
       )}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone="accent">AI suggestion</Badge>
+        <SuggestionBadge />
         {s.kind !== 'pattern' && <Badge tone="warning">{kind.label}</Badge>}
         <span className="type-caption text-fg-secondary">{kind.caption}</span>
       </div>

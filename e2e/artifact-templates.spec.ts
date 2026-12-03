@@ -53,14 +53,14 @@ test.describe('Artifact templates', () => {
     await page.getByRole('button', { name: 'Suggest themes' }).click();
     const theme = page.getByRole('region', { name: 'Theme: Invoice' });
     await theme.getByRole('button', { name: 'Accept' }).click({ timeout: 15_000 });
-    await expect(theme.getByText('AI suggestion')).toBeHidden();
+    await expect(theme.getByText(/AI suggestion|Resigna Basic/)).toBeHidden();
     await page.goto(`${projectUrl}?tab=insights`);
     await page.getByRole('button', { name: 'Draft insights' }).click();
     const insight = page
       .getByRole('list', { name: 'Insights' })
       .getByRole('listitem', { name: /^Insight: / });
     await insight.getByRole('button', { name: 'Accept' }).click({ timeout: 15_000 });
-    await expect(insight.getByText('AI suggestion')).toBeHidden();
+    await expect(insight.getByText(/AI suggestion|Resigna Basic/)).toBeHidden();
     const statement = (await insight.getByRole('paragraph').first().textContent())!.trim();
     await page.getByRole('tab', { name: /Opportunities/ }).click();
     await page.getByRole('button', { name: 'Suggest opportunities' }).click();
@@ -68,7 +68,7 @@ test.describe('Artifact templates', () => {
       .getByRole('list', { name: 'Opportunities' })
       .getByRole('listitem', { name: /^Opportunity: How might we/ });
     await hmw.getByRole('button', { name: 'Accept' }).click({ timeout: 15_000 });
-    await expect(hmw.getByText('AI suggestion')).toBeHidden();
+    await expect(hmw.getByText(/AI suggestion|Resigna Basic/)).toBeHidden();
     await hmw.getByLabel('Priority').selectOption('now');
 
     // Journey map: stages across, lanes down; the reminder pain sits "After".
