@@ -350,32 +350,37 @@ export function AISuggestionsPanel({
             <section className="flex flex-col gap-2" aria-label="Suggested tags">
               <SectionHeader icon={TagIcon} title="Tags" count={s.tags.length} />
               <ul className={SUGGESTION_LIST}>
-                {s.tags.map((t) => (
-                  <li key={t.id}>
+                {groupByTag(s.tags).map((g) => (
+                  <li key={g.key} aria-label={`Tag: ${g.name}, ${g.items.length} quotes`}>
                     <SuggestionRow
                       tag={<AITag />}
-                      title={<span className="type-label text-accent-text">{t.tag.name}</span>}
-                      titleHint={t.tag.name}
-                      meta={t.tagIsNew ? 'new tag' : null}
+                      title={<span className="type-label text-accent-text">{g.name}</span>}
+                      titleHint={g.name}
+                      meta={`${g.items.length} ${g.items.length === 1 ? 'quote' : 'quotes'}${g.isNew ? ' · new tag' : ''}`}
+                      defaultOpen
                       actions={
                         !readOnly && (
-                          <ReviewButtons
-                            onAccept={() => review.tag.mutate({ suggestion: t, accept: true })}
-                            onDismiss={() => review.tag.mutate({ suggestion: t, accept: false })}
-                            disabled={review.tag.isPending}
-                            label="tag"
+                          <TagGroupActions
+                            onAccept={() =>
+                              review.tagGroup.mutate({ suggestions: g.items, accept: true })
+                            }
+                            onDismiss={() =>
+                              review.tagGroup.mutate({ suggestions: g.items, accept: false })
+                            }
+                            disabled={review.tagGroup.isPending || review.tag.isPending}
+                            count={g.items.length}
+                            name={g.name}
                           />
                         )
                       }
                     >
-                      <button
-                        type="button"
-                        onClick={() => onFocusEvidence(t.evidenceId)}
-                        className="text-left type-caption text-fg-secondary hover:text-fg focus-ring rounded-xs"
-                      >
-                        <span className="line-clamp-2">on “{t.evidenceContent}”</span>
-                      </button>
-                      {t.rationale && <Why>{t.rationale}</Why>}
+                      <TagGroupQuotes
+                        items={g.items}
+                        readOnly={readOnly}
+                        onFocusEvidence={onFocusEvidence}
+                        onReview={(t, accept) => review.tag.mutate({ suggestion: t, accept })}
+                        disabled={review.tag.isPending || review.tagGroup.isPending}
+                      />
                     </SuggestionRow>
                   </li>
                 ))}
@@ -563,33 +568,41 @@ export function AISuggestionsPanel({
             <section className="flex flex-col gap-2" aria-label="Suggested tags">
               <SectionHeader icon={TagIcon} title="Tags" count={s.tags.length} />
               <ul className="flex flex-col gap-2">
-                {s.tags.map((t) => (
+                {groupByTag(s.tags).map((g) => (
                   <li
-                    key={t.id}
-                    className="flex flex-col gap-1.5 rounded-control border border-dashed border-accent-border bg-surface p-3"
+                    key={g.key}
+                    aria-label={`Tag: ${g.name}, ${g.items.length} quotes`}
+                    className="flex flex-col gap-2 rounded-control border border-dashed border-accent-border bg-surface p-3"
                   >
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge tone="accent">{t.tag.name}</Badge>
-                      {t.tagIsNew && (
-                        <span className="type-caption text-fg-secondary">new tag</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <Badge tone="accent">{g.name}</Badge>
+                        <span className="type-caption text-fg-secondary">
+                          {g.items.length} {g.items.length === 1 ? 'quote' : 'quotes'}
+                          {g.isNew ? ' · new tag' : ''}
+                        </span>
+                      </span>
+                      {!readOnly && (
+                        <TagGroupActions
+                          onAccept={() =>
+                            review.tagGroup.mutate({ suggestions: g.items, accept: true })
+                          }
+                          onDismiss={() =>
+                            review.tagGroup.mutate({ suggestions: g.items, accept: false })
+                          }
+                          disabled={review.tagGroup.isPending || review.tag.isPending}
+                          count={g.items.length}
+                          name={g.name}
+                        />
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onFocusEvidence(t.evidenceId)}
-                      className="text-left type-caption text-fg-secondary hover:text-fg focus-ring rounded-xs"
-                    >
-                      <span className="line-clamp-2">on “{t.evidenceContent}”</span>
-                    </button>
-                    {t.rationale && <Why>{t.rationale}</Why>}
-                    {!readOnly && (
-                      <ReviewButtonsCard
-                        onAccept={() => review.tag.mutate({ suggestion: t, accept: true })}
-                        onDismiss={() => review.tag.mutate({ suggestion: t, accept: false })}
-                        disabled={review.tag.isPending}
-                        label="tag"
-                      />
-                    )}
+                    <TagGroupQuotes
+                      items={g.items}
+                      readOnly={readOnly}
+                      onFocusEvidence={onFocusEvidence}
+                      onReview={(t, accept) => review.tag.mutate({ suggestion: t, accept })}
+                      disabled={review.tag.isPending || review.tagGroup.isPending}
+                    />
                   </li>
                 ))}
               </ul>
@@ -677,5 +690,120 @@ function ReviewButtonsCard({
         onClick={onDismiss}
       />
     </div>
+  );
+}
+
+type TagSuggestionItem = ReturnType<typeof useSourceSuggestions>['data'] extends
+  { tags: (infer T)[] } | undefined
+  ? T
+  : never;
+
+/**
+ * Tag suggestions grouped by tag, so one tag found on several quotes is one
+ * card ("Workaround · 3 quotes") with Accept all, and each quote can still be
+ * accepted or dismissed on its own (E2E issue #6). Groups keep the order their
+ * first quote appears in.
+ */
+function groupByTag(tags: TagSuggestionItem[]) {
+  const groups = new Map<
+    string,
+    { key: string; name: string; isNew: boolean; items: TagSuggestionItem[] }
+  >();
+  for (const t of tags) {
+    const key = t.tag.id ?? t.tag.name.toLowerCase();
+    const g = groups.get(key) ?? { key, name: t.tag.name, isNew: t.tagIsNew, items: [] };
+    g.items.push(t);
+    groups.set(key, g);
+  }
+  return [...groups.values()];
+}
+
+function TagGroupActions({
+  onAccept,
+  onDismiss,
+  disabled,
+  count,
+  name,
+}: {
+  onAccept: () => void;
+  onDismiss: () => void;
+  disabled: boolean;
+  count: number;
+  name: string;
+}) {
+  return (
+    <span className="flex items-center gap-1">
+      <Button
+        size="sm"
+        variant="ghost"
+        leadingIcon={Check}
+        onClick={onAccept}
+        disabled={disabled}
+        aria-label={`Accept “${name}” on all ${count} quotes`}
+      >
+        {count === 1 ? 'Accept' : 'Accept all'}
+      </Button>
+      <IconButton
+        icon={X}
+        size="sm"
+        variant="ghost"
+        label={`Dismiss “${name}” on all ${count} quotes`}
+        onClick={onDismiss}
+        disabled={disabled}
+      />
+    </span>
+  );
+}
+
+function TagGroupQuotes({
+  items,
+  readOnly,
+  onFocusEvidence,
+  onReview,
+  disabled,
+}: {
+  items: TagSuggestionItem[];
+  readOnly?: boolean;
+  onFocusEvidence: (id: string) => void;
+  onReview: (t: TagSuggestionItem, accept: boolean) => void;
+  disabled: boolean;
+}) {
+  return (
+    <ul className="flex flex-col divide-y divide-border" aria-label="Quotes">
+      {items.map((t) => (
+        <li key={t.id} className="flex items-start justify-between gap-2 py-1.5">
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <button
+              type="button"
+              onClick={() => onFocusEvidence(t.evidenceId)}
+              className="text-left type-caption text-fg hover:text-accent-text focus-ring rounded-xs"
+            >
+              <span className="line-clamp-2">“{t.evidenceContent}”</span>
+            </button>
+            {t.rationale && <Why>{t.rationale}</Why>}
+          </span>
+          {!readOnly && items.length > 1 && (
+            <span className="flex shrink-0 items-center">
+              <IconButton
+                icon={Check}
+                size="sm"
+                variant="ghost"
+                label="Accept tag on this quote"
+                onClick={() => onReview(t, true)}
+                disabled={disabled}
+              />
+              <IconButton
+                icon={X}
+                size="sm"
+                variant="ghost"
+                label="Dismiss tag on this quote"
+                onClick={() => onReview(t, false)}
+                disabled={disabled}
+              />
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
