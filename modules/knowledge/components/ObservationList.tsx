@@ -6,6 +6,7 @@ import { MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
 import { Badge } from '@/shared/components/Badge';
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog';
 import { EmptyState } from '@/shared/components/EmptyState';
+import { buttonVariants } from '@/shared/components/Button';
 import { IconButton } from '@/shared/components/IconButton';
 import { Menu } from '@/shared/components/Menu';
 import { ROUTES } from '@/shared/constants/routes';
@@ -47,6 +48,16 @@ export function ObservationList({ projectId, participantLabels, readOnly }: Obse
         illustration="no-research"
         title="No observations yet"
         description="Open a source, select what someone said, and choose Add observation. Each observation stays linked to its evidence."
+        action={
+          readOnly ? undefined : (
+            <Link
+              href={ROUTES.project(projectId, 'sources')}
+              className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+            >
+              Go to Sources
+            </Link>
+          )
+        }
       />
     );
   }

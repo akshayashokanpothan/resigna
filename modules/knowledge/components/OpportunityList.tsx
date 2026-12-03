@@ -20,7 +20,7 @@ import { useSuggestionView } from '@/stores/suggestion-view.store';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
 import { Badge } from '@/shared/components/Badge';
-import { Button } from '@/shared/components/Button';
+import { Button, buttonVariants } from '@/shared/components/Button';
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog';
 import { Dialog } from '@/shared/components/Dialog';
 import { EmptyState } from '@/shared/components/EmptyState';
@@ -152,7 +152,30 @@ export function OpportunityList({ projectId, readOnly }: OpportunityListProps) {
               ? 'Opportunities come from insights. Accept an insight on the Insights tab first, then turn it into a “How might we” question.'
               : 'Turn your accepted insights into “How might we” questions, problems to solve or recommendations. Each one stays linked to the insights behind it.'
           }
-          action={newButton || undefined}
+          action={
+            readOnly ? undefined : accepted.length === 0 ? (
+              <Link
+                href={ROUTES.project(projectId, 'insights')}
+                className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+              >
+                Go to Insights
+              </Link>
+            ) : (
+              <span className="flex flex-wrap justify-center gap-2">
+                <Button
+                  size="sm"
+                  leadingIcon={Sparkles}
+                  disabled={!aiOn || atCap || suggest.isPending}
+                  isLoading={suggest.isPending}
+                  loadingText="Suggesting…"
+                  onClick={() => suggest.mutate()}
+                >
+                  Suggest your first opportunities
+                </Button>
+                {newButton}
+              </span>
+            )
+          }
         />
       ) : (
         <ul role="list" aria-label="Opportunities" className="flex flex-col gap-3 p-4">
