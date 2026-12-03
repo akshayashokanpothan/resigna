@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '@/shared/errors/AppError';
 import { ErrorCode } from '@/shared/errors/error-codes';
-import type { Workspace } from '../types/workspace.types';
+import type { MyWorkspace, Workspace, WorkspaceRole } from '../types/workspace.types';
 import type { CreateWorkspaceInput, WorkspaceRepository } from './workspace.repository';
 
 function mapRow(row: Record<string, unknown>): Workspace {
@@ -34,6 +34,35 @@ export class SupabaseWorkspaceRepository implements WorkspaceRepository {
     }
 
     return (data ?? []).map(mapRow);
+  }
+
+  async findForMember(userId: string): Promise<MyWorkspace[]> {
+    // RLS (migration 0029) returns only workspaces the person belongs to.
+    const [workspaces, memberships] = await Promise.all([
+      this.supabase.from('workspaces').select('*').order('created_at', { ascending: true }),
+      this.supabase.from('workspace_members').select('workspace_id, role').eq('user_id', userId),
+    ]);
+    const error = workspaces.error ?? memberships.error;
+    if (error) {
+      throw new AppError({
+        code: ErrorCode.WORKSPACE_NOT_FOUND,
+        message: error.message,
+        cause: error,
+      });
+    }
+    const roles = new Map(
+      ((memberships.data ?? []) as { workspace_id: string; role: WorkspaceRole }[]).map((m) => [
+        m.workspace_id,
+        m.role,
+      ]),
+    );
+    return (
+      ((workspaces.data ?? []) as Record<string, unknown>[])
+        .filter((row) => roles.has(row['id'] as string))
+        .map((row) => ({ ...mapRow(row), role: roles.get(row['id'] as string)! }))
+        // Own workspace first, then invited ones.
+        .sort((a, b) => Number(b.ownerId === userId) - Number(a.ownerId === userId))
+    );
   }
 
   async findById(id: string): Promise<Workspace | null> {

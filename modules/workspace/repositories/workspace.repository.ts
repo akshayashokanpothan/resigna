@@ -1,4 +1,4 @@
-import type { Workspace } from '../types/workspace.types';
+import type { MyWorkspace, Workspace } from '../types/workspace.types';
 
 export interface CreateWorkspaceInput {
   name: string;
@@ -12,6 +12,8 @@ export interface CreateWorkspaceInput {
  */
 export interface WorkspaceRepository {
   findByOwnerId(ownerId: string): Promise<Workspace[]>;
+  /** Every workspace the person belongs to (own and invited), with their role in each. */
+  findForMember(userId: string): Promise<MyWorkspace[]>;
   findById(id: string): Promise<Workspace | null>;
   create(input: CreateWorkspaceInput): Promise<Workspace>;
   slugExists(slug: string): Promise<boolean>;
