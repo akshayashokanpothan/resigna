@@ -2,6 +2,9 @@ import 'server-only';
 import { AIRunError } from './pipeline';
 import type { OnStep } from './suggestions.server';
 
+/** How often a quiet run sends a blank line; the page treats a much longer silence as a lost connection. */
+export const HEARTBEAT_MS = 10_000;
+
 /**
  * Runs an AI job and streams what it does as newline-delimited JSON, so the
  * page can show each step as it happens:
@@ -17,8 +20,15 @@ export function streamRun<T>(
   const encoder = new TextEncoder();
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const send = (value: unknown) =>
-        controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`));
+      let open = true;
+      const write = (text: string) => {
+        if (open) controller.enqueue(encoder.encode(text));
+      };
+      const send = (value: unknown) => write(`${JSON.stringify(value)}\n`);
+      // A blank line every few seconds while a step runs, so proxies and
+      // browsers don't drop a quiet connection during a long AI call. The page
+      // skips blank lines, and uses them to know the run is still alive.
+      const heartbeat = setInterval(() => write('\n'), HEARTBEAT_MS);
       try {
         const result = await work((step) => send({ type: 'step', ...step }));
         send({ type: 'result', result });
@@ -37,6 +47,8 @@ export function streamRun<T>(
           send({ type: 'error', code: null, error: fallbackError });
         }
       } finally {
+        clearInterval(heartbeat);
+        open = false;
         controller.close();
       }
     },

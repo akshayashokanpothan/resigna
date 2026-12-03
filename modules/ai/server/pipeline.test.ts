@@ -116,6 +116,38 @@ describe('AI run pipeline', () => {
     expect(await codeOf(invented.run())).toBe('uncited_evidence');
     expect(invented.runs[0]!.finished).toMatchObject({ status: 'failed' });
   });
+
+  it('records the run as failed when the provider never answers in time', async () => {
+    let finished: unknown;
+    const recorder: AIRunRecorder = {
+      start: async () => 'run-1',
+      finish: async (_id, result) => {
+        finished = result;
+      },
+    };
+    const never = {
+      id: 'fake',
+      name: 'Never',
+      free: true,
+      runTask: () => new Promise<never>(() => undefined),
+    } as unknown as FakeAIProvider;
+    const code = await codeOf(
+      runTaskPipeline({
+        task: extractObservationsV1,
+        input,
+        provider: never,
+        recorder,
+        deadlineMs: 20,
+        guards: {
+          settings: async () => ({ workspaceId: 'w', ...DEFAULT_AI_SETTINGS, aiEnabled: true }),
+          spend: async () => 0,
+          eligibleEvidenceIds: async () => new Set([E1, E2]),
+        },
+      }),
+    );
+    expect(code).toBe('provider_failed');
+    expect(finished).toMatchObject({ status: 'failed', error: expect.stringMatching(/too long/) });
+  });
 });
 
 describe('runTaskPipeline with source segments', () => {

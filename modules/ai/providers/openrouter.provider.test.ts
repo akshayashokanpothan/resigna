@@ -134,9 +134,25 @@ describe('OpenRouterProvider', () => {
     const error = await new OpenRouterProvider('k', { fetch: allBusy })
       .runTask(analyzeSourceV1, sourceInput)
       .catch((e: Error) => e);
-    expect(allBusy).toHaveBeenCalledTimes(6);
+    expect(allBusy).toHaveBeenCalledTimes(5);
     expect(String(error)).toMatch(/No free model could answer.*upstream busy/);
   });
+
+  it('stops trying models once the run is out of time, so the run can end as failed', async () => {
+    const slow = vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(Object.assign(new Error('timed out'), { name: 'TimeoutError' })),
+          );
+        }),
+    );
+    const error = await new OpenRouterProvider('k', { fetch: slow, budgetMs: 5_050 })
+      .runTask(analyzeSourceV1, sourceInput)
+      .catch((e: Error) => e);
+    expect(slow).toHaveBeenCalledTimes(1);
+    expect(String(error)).toMatch(/took too long/);
+  }, 10_000);
 
   it('tries the next model when one replies with something that is not JSON', async () => {
     const fetchMock = vi
