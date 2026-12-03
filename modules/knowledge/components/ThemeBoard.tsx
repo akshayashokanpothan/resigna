@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
-import { AITag } from '@/modules/ai/components/SuggestionRow';
+import { AITag, SuggestionBadge } from '@/modules/ai/components/SuggestionRow';
 import { useSuggestionView } from '@/stores/suggestion-view.store';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
@@ -466,9 +466,11 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
                   {isSuggestion && suggestionView === 'grid' && (
                     <div className="flex flex-col gap-2">
                       <span className="flex items-center gap-1.5">
-                        <Badge tone="accent">
-                          {fromFigJam(t) ? 'From a board' : 'AI suggestion'}
-                        </Badge>
+                        {fromFigJam(t) ? (
+                          <Badge tone="accent">From a board</Badge>
+                        ) : (
+                          <SuggestionBadge />
+                        )}
                       </span>
                       {t.aiRationale && (
                         <p className="type-caption text-fg-secondary">{t.aiRationale}</p>
@@ -633,7 +635,7 @@ function ThemeCard({
         ) : (
           <div className="flex flex-col gap-1.5" data-testid="theme-member-suggestion">
             <span>
-              <Badge tone="accent">AI suggestion</Badge>
+              <SuggestionBadge />
             </span>
             {suggestion.aiRationale && (
               <p className="type-caption text-fg-secondary">{suggestion.aiRationale}</p>
@@ -871,7 +873,11 @@ function ThemeListView({
     >
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-border px-4 py-2.5">
         <h3 className="type-label text-fg">{title}</h3>
-        {suggestion && <Badge tone="accent">{suggestion}</Badge>}
+        {suggestion === 'From a board' ? (
+          <Badge tone="accent">{suggestion}</Badge>
+        ) : (
+          suggestion && <SuggestionBadge />
+        )}
         <p className="type-caption text-fg-secondary">{countLine(list, totalParticipants)}</p>
       </header>
       {list.length === 0 ? (

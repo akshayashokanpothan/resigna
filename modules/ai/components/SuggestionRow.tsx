@@ -2,8 +2,10 @@
 
 import { useState, type ReactNode } from 'react';
 import { ChevronRight, LayoutGrid, List } from 'lucide-react';
+import { Badge } from '@/shared/components/Badge';
 import { cn } from '@/shared/utils/cn';
 import { useSuggestionViewStore } from '@/stores/suggestion-view.store';
+import { useSuggestionLabel } from '../hooks/use-suggestion-label';
 
 /**
  * How AI suggestions look in List view (see SuggestionViewToggle; Grid, the default,
@@ -17,18 +19,23 @@ import { useSuggestionViewStore } from '@/stores/suggestion-view.store';
 export const SUGGESTION_LIST =
   'flex flex-col divide-y divide-border overflow-hidden rounded-card border border-dashed border-accent-border bg-surface';
 
-/** Small "AI" tag; screen readers and text search still read "AI suggestion". */
+/**
+ * Small "AI" tag ("Basic" when Resigna Basic, the rule-based engine, made it);
+ * screen readers and text search read the full name.
+ */
 export function AITag({
-  children = 'AI',
+  children,
   tone = 'accent',
   title,
-  srText = ' suggestion',
+  srText,
 }: {
   children?: ReactNode;
   tone?: 'accent' | 'warning' | 'neutral';
   title?: string;
   srText?: string;
 }) {
+  const engine = useSuggestionLabel();
+  const sr = srText ?? (engine.ruleBased ? ' suggestion from Resigna Basic' : ' suggestion');
   return (
     <span
       title={title}
@@ -39,8 +46,8 @@ export function AITag({
         tone === 'neutral' && 'bg-layer-hover text-fg-secondary',
       )}
     >
-      {children}
-      {srText && <span className="sr-only">{srText}</span>}
+      {children ?? engine.short}
+      {sr && <span className="sr-only">{sr}</span>}
     </span>
   );
 }
@@ -162,4 +169,10 @@ export function SuggestionViewToggle({ className }: { className?: string }) {
       ))}
     </div>
   );
+}
+
+/** The "AI suggestion" badge on a suggestion card; says "Resigna Basic" when the rule-based engine made it. */
+export function SuggestionBadge() {
+  const { label } = useSuggestionLabel();
+  return <Badge tone="accent">{label}</Badge>;
 }

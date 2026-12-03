@@ -20,6 +20,7 @@ import {
   SUGGESTION_LIST,
   SuggestionRow,
   SuggestionViewToggle,
+  SuggestionBadge,
 } from '@/modules/ai/components/SuggestionRow';
 import { useSuggestionView } from '@/stores/suggestion-view.store';
 import { Badge } from '@/shared/components/Badge';
@@ -306,7 +307,7 @@ function PatternCard({
       )}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone="accent">AI suggestion</Badge>
+        <SuggestionBadge />
         {s.kind !== 'pattern' && <Badge tone="warning">{kind.label}</Badge>}
         <span className="type-caption text-fg-secondary">{kind.caption}</span>
       </div>

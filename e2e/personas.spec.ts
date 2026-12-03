@@ -54,14 +54,14 @@ test.describe('Personas', () => {
     await page.getByRole('button', { name: 'Suggest themes' }).click();
     const theme = page.getByRole('region', { name: 'Theme: Invoice' });
     await theme.getByRole('button', { name: 'Accept' }).click({ timeout: 15_000 });
-    await expect(theme.getByText('AI suggestion')).toBeHidden();
+    await expect(theme.getByText(/AI suggestion|Resigna Basic/)).toBeHidden();
     await page.goto(`${projectUrl}?tab=insights`);
     await page.getByRole('button', { name: 'Draft insights' }).click();
     const insight = page
       .getByRole('list', { name: 'Insights' })
       .getByRole('listitem', { name: /^Insight: / });
     await insight.getByRole('button', { name: 'Accept' }).click({ timeout: 15_000 });
-    await expect(insight.getByText('AI suggestion')).toBeHidden();
+    await expect(insight.getByText(/AI suggestion|Resigna Basic/)).toBeHidden();
     const statement = (await insight.getByRole('paragraph').first().textContent())!.trim();
 
     // Draft: reviewed in the editor, nothing saved yet.

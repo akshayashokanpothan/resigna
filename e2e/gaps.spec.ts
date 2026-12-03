@@ -53,7 +53,7 @@ test.describe('Gaps and contradictions', () => {
     await page.getByRole('button', { name: 'Suggest themes' }).click();
     const theme = page.getByRole('region', { name: 'Theme: Reminder' });
     await theme.getByRole('button', { name: 'Accept' }).click({ timeout: 15_000 });
-    await expect(theme.getByText('AI suggestion')).toBeHidden();
+    await expect(theme.getByText(/AI suggestion|Resigna Basic/)).toBeHidden();
 
     const signals = page.getByRole('region', { name: 'Patterns' });
     await signals.getByRole('button', { name: 'Find gaps' }).click();
