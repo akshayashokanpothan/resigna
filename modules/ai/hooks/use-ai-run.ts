@@ -87,6 +87,30 @@ const STEP_PACE_MS = 450;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
+ * The server sends a blank line every 10 s while a run is busy, and AI routes
+ * stop at 120 s. Silence much longer than that heartbeat, or a run older than
+ * the route's limit, means the answer is not coming: end the card with an
+ * error instead of waiting forever.
+ */
+const SILENCE_LIMIT_MS = 45_000;
+const RUN_LIMIT_MS = 150_000;
+
+async function readWithin<T>(
+  reader: ReadableStreamDefaultReader<T>,
+  ms: number,
+): Promise<ReadableStreamReadResult<T> | 'silent'> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const silent = new Promise<'silent'>((r) => {
+    timer = setTimeout(() => r('silent'), ms);
+  });
+  try {
+    return await Promise.race([reader.read(), silent]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * POSTs to an AI route that streams newline-delimited JSON (see
  * modules/ai/server/stream.ts), records each step under `key` and resolves
  * with the result. Steps are the server's real steps; a step that finished
@@ -135,12 +159,21 @@ export async function runAIStream<T>(args: {
     return fail(body.error ?? 'The AI run could not start.', body.code ?? null);
   }
 
+  const startedAt = Date.now();
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
   let lastShown = 0;
   let result: T | undefined;
   for (;;) {
-    const { value, done } = await reader.read();
+    const next = await readWithin(reader, SILENCE_LIMIT_MS);
+    if (next === 'silent' || Date.now() - startedAt > RUN_LIMIT_MS) {
+      void reader.cancel().catch(() => undefined);
+      return fail(
+        'Lost touch with the AI run, so its answer may not have arrived. Try again.',
+        null,
+      );
+    }
+    const { value, done } = next;
     if (value) buffer += value;
     const lines = buffer.split('\n');
     buffer = done ? '' : (lines.pop() ?? '');

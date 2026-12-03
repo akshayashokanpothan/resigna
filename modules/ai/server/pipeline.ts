@@ -46,6 +46,25 @@ export interface AIRunGuards {
 }
 
 /**
+ * How long the provider may take before the run is recorded as failed. AI
+ * routes are cut off at 120 s (maxDuration); stopping first means the run is
+ * marked failed and the page is told, instead of the run staying "running"
+ * and the page waiting for an answer that never comes.
+ */
+export const PROVIDER_DEADLINE_MS = 105_000;
+
+function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('The AI took too long to answer. Try again in a few minutes.')),
+      ms,
+    );
+  });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
  * The run pipeline without any database: guards, then provider, then checks.
  * Kept free of Supabase so it can be tested with the fake provider.
  */
@@ -55,6 +74,8 @@ export async function runTaskPipeline<I, O>(args: {
   provider: AIProvider;
   recorder: AIRunRecorder;
   guards: AIRunGuards;
+  /** For tests; defaults to PROVIDER_DEADLINE_MS. */
+  deadlineMs?: number;
 }): Promise<{ runId: string; output: O; usage: AIUsage }> {
   const { task, provider, recorder, guards } = args;
 
@@ -104,7 +125,10 @@ export async function runTaskPipeline<I, O>(args: {
 
   let result;
   try {
-    result = await provider.runTask(task, input);
+    result = await withDeadline(
+      provider.runTask(task, input),
+      args.deadlineMs ?? PROVIDER_DEADLINE_MS,
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     // A provider error can still have cost money (e.g. a reply cut off at the limit).
