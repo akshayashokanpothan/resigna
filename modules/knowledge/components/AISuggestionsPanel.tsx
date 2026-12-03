@@ -8,6 +8,7 @@ import {
   SUGGESTION_LIST,
   SuggestionRow,
   SuggestionViewToggle,
+  SuggestionBadge,
 } from '@/modules/ai/components/SuggestionRow';
 import { useSuggestionView } from '@/stores/suggestion-view.store';
 import { Badge } from '@/shared/components/Badge';
@@ -430,7 +431,7 @@ export function AISuggestionsPanel({
                         <span className="line-clamp-4">“{e.content}”</span>
                       </button>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge tone="accent">AI suggestion</Badge>
+                        <SuggestionBadge />
                         {who && <Badge tone="neutral">{who}</Badge>}
                         {!who && e.speaker && (
                           <span className="font-mono type-caption text-fg-secondary">
@@ -524,7 +525,7 @@ export function AISuggestionsPanel({
                   >
                     <p className="type-body-sm text-fg">{o.content}</p>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge tone="accent">AI suggestion</Badge>
+                      <SuggestionBadge />
                       {o.kind && <Badge tone="neutral">{OBSERVATION_KIND_LABELS[o.kind]}</Badge>}
                     </div>
                     {o.aiRationale && <Why>{o.aiRationale}</Why>}

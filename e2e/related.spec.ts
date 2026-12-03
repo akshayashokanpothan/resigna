@@ -37,7 +37,7 @@ async function projectWithTheme(page: Page, name: string) {
   await page.getByRole('button', { name: 'Suggest themes' }).click();
   const theme = page.getByRole('region', { name: 'Theme: Reminder' });
   await theme.getByRole('button', { name: 'Accept' }).click({ timeout: 15_000 });
-  await expect(theme.getByText('AI suggestion')).toBeHidden();
+  await expect(theme.getByText(/AI suggestion|Resigna Basic/)).toBeHidden();
   return projectUrl;
 }
 
@@ -81,7 +81,7 @@ test.describe('Related across projects', () => {
       name: /^Insight: /,
     });
     await card.getByRole('button', { name: 'Accept' }).click({ timeout: 15_000 });
-    await expect(card.getByText('AI suggestion')).toBeHidden();
+    await expect(card.getByText(/AI suggestion|Resigna Basic/)).toBeHidden();
     await card.getByRole('button', { name: 'Related elsewhere' }).click();
     const related = card.getByRole('list', { name: 'Related research' });
     await expect(related.getByRole('listitem', { name: 'Related theme: Reminder' })).toHaveCount(2);

@@ -53,14 +53,14 @@ test.describe('Opportunities and decisions', () => {
     await page.getByRole('button', { name: 'Suggest themes' }).click();
     const theme = page.getByRole('region', { name: 'Theme: Invoice' });
     await theme.getByRole('button', { name: 'Accept' }).click({ timeout: 15_000 });
-    await expect(theme.getByText('AI suggestion')).toBeHidden();
+    await expect(theme.getByText(/AI suggestion|Resigna Basic/)).toBeHidden();
     await page.goto(`${projectUrl}?tab=insights`);
     await page.getByRole('button', { name: 'Draft insights' }).click();
     const insight = page
       .getByRole('list', { name: 'Insights' })
       .getByRole('listitem', { name: /^Insight: / });
     await insight.getByRole('button', { name: 'Accept' }).click({ timeout: 15_000 });
-    await expect(insight.getByText('AI suggestion')).toBeHidden();
+    await expect(insight.getByText(/AI suggestion|Resigna Basic/)).toBeHidden();
     const statement = (await insight.getByRole('paragraph').first().textContent())!.trim();
 
     // Opportunities: a "How might we" from the insight, accepted and prioritised.
@@ -71,11 +71,11 @@ test.describe('Opportunities and decisions', () => {
     const hmw = page
       .getByRole('list', { name: 'Opportunities' })
       .getByRole('listitem', { name: /^Opportunity: How might we/ });
-    await expect(hmw).toContainText('AI suggestion');
+    await expect(hmw).toContainText(/AI suggestion|Resigna Basic/);
     await expect(hmw).toContainText('How might we make “invoice” less of a struggle for people?');
     await expect(hmw.getByRole('list', { name: 'From 1 insight' })).toContainText(statement);
     await hmw.getByRole('button', { name: 'Accept' }).click();
-    await expect(hmw.getByText('AI suggestion')).toBeHidden();
+    await expect(hmw.getByText(/AI suggestion|Resigna Basic/)).toBeHidden();
     await hmw.getByLabel('Priority').selectOption('now');
     await expect(page.getByRole('tab', { name: /Opportunities/ })).toContainText('1');
     // Nothing new to suggest: the insight already has an opportunity.

@@ -73,7 +73,7 @@ test.describe('Insights', () => {
     await page.getByRole('button', { name: 'Suggest themes' }).click();
     const theme = page.getByRole('region', { name: 'Theme: Invoice' });
     await theme.getByRole('button', { name: 'Accept' }).click({ timeout: 15_000 });
-    await expect(theme.getByText('AI suggestion')).toBeHidden();
+    await expect(theme.getByText(/AI suggestion|Resigna Basic/)).toBeHidden();
 
     // Draft insights: the steps show, then the draft with its confidence and why.
     await page.goto(`${projectUrl}?tab=insights`);
@@ -85,7 +85,7 @@ test.describe('Insights', () => {
     const list = page.getByRole('list', { name: 'Insights' });
     const card = list.getByRole('listitem', { name: /^Insight: / });
     await expect(card).toContainText('The participant runs into trouble with “invoice”.');
-    await expect(card).toContainText('AI suggestion');
+    await expect(card).toContainText(/AI suggestion|Resigna Basic/);
     await expect(card).toContainText('Low confidence');
     await expect(card).toContainText(
       'Why low: 1 of 1 participant, 2 supporting quotes, 1 quote pushes back (P01).',
@@ -107,7 +107,7 @@ test.describe('Insights', () => {
     await dialog.getByRole('button', { name: 'Save and accept' }).click();
     await expect(dialog).toBeHidden();
     await expect(card).toContainText('Freelancers forget to send invoices on time');
-    await expect(card.getByText('AI suggestion')).toBeHidden();
+    await expect(card.getByText(/AI suggestion|Resigna Basic/)).toBeHidden();
     await expect(page.getByRole('tab', { name: /Insights/ })).toContainText('1');
 
     // Nothing left to draft: every accepted theme has an insight.

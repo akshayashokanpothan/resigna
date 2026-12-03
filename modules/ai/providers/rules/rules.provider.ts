@@ -62,10 +62,30 @@ export function sentences(text: string): string[] {
 
 const wordCount = (s: string) => s.split(/\s+/).filter(Boolean).length;
 
+/** Why a quote matters, in plain words: the strongest signal, and a second one if there is one. */
 function describe(hits: SignalHit[]): string {
-  const top = hits.slice(0, 2);
-  return top.map((h) => `${h.label} (“${h.phrase}”)`).join(' and ');
+  const [first, second] = hits;
+  if (!first) return '';
+  const lead = `${first.reason} (“${first.phrase}”).`;
+  if (!second) return lead;
+  const more = second.reason.charAt(0).toLowerCase() + second.reason.slice(1);
+  return `${lead} Also ${more} (“${second.phrase}”).`;
 }
+
+/**
+ * Study words worth naming as a link to the study. A single short, common word
+ * ("first", "week") says little, so it takes two shared words, or one longer one.
+ */
+function studyLink(shared: string[]): string | null {
+  const strong = shared.filter((w) => w.length >= 6);
+  const named = shared.length >= 2 ? shared : strong;
+  if (named.length === 0) return null;
+  return `Touches on your study (“${named.slice(0, 2).join('”, “')}”).`;
+}
+
+/** Whether two quotes from the same turn share any of their text. */
+const overlaps = (a: { at: number; end: number }, b: { at: number; end: number }) =>
+  a.at < b.end && b.at < a.end;
 
 export function analyzeSource(i: AnalyzeSourceInput): AnalyzeSourceOutput {
   const topic = new Set(keywords([i.studyGoal ?? '', ...i.researchQuestions].join(' ')));
@@ -75,6 +95,9 @@ export function analyzeSource(i: AnalyzeSourceInput): AnalyzeSourceOutput {
     why: string;
     score: number;
     order: number;
+    turn: number;
+    at: number;
+    end: number;
   }[] = [];
 
   i.segments.forEach((seg, n) => {
@@ -83,34 +106,43 @@ export function analyzeSource(i: AnalyzeSourceInput): AnalyzeSourceOutput {
     const parts = sentences(body);
     for (let k = 0; k < parts.length; k++) {
       let quote = parts[k]!;
+      let at = body.indexOf(quote);
       // A very short sentence carries little on its own: keep the next one with it.
       if (wordCount(quote) < 7 && parts[k + 1]) {
-        const start = body.indexOf(quote);
         const next = parts[k + 1]!;
-        const end = body.indexOf(next, start + quote.length) + next.length;
-        if (start >= 0 && end > start) quote = body.slice(start, end);
+        const end = body.indexOf(next, at + quote.length) + next.length;
+        if (at >= 0 && end > at) quote = body.slice(at, end);
       }
+      if (at < 0) at = 0;
       const words = wordCount(quote);
       if (words < 4 || words > 80) continue;
       const hits = findSignals(quote);
       const shared = [...new Set(keywords(quote))].filter((w) => topic.has(w));
       const score = hits.reduce((s, h) => s + h.weight, 0) + Math.min(shared.length, 2);
       if (hits.length === 0 || score < 3) continue;
-      const why = [
-        `Describes ${describe(hits)}.`,
-        shared.length ? `Relates to your study (“${shared.slice(0, 2).join('”, “')}”).` : null,
-      ]
-        .filter(Boolean)
-        .join(' ');
-      candidates.push({ segment: ref('S', n), quote, why, score, order: n * 1000 + k });
+      const why = [describe(hits), studyLink(shared)].filter(Boolean).join(' ');
+      candidates.push({
+        segment: ref('S', n),
+        quote,
+        why,
+        score,
+        order: n * 1000 + k,
+        turn: n,
+        at,
+        end: at + quote.length,
+      });
     }
   });
 
   const limit = Math.min(40, Math.max(5, Math.ceil(i.segments.length / 3)));
-  const seen = new Set<string>();
-  const quotes = candidates
-    .sort((a, b) => b.score - a.score || a.order - b.order)
-    .filter((c) => (seen.has(c.quote) ? false : (seen.add(c.quote), true)))
+  // Strongest first; a quote that shares text with one already kept is the
+  // same moment said twice, so it is left out (E2E issue #3).
+  const kept: typeof candidates = [];
+  for (const c of candidates.sort((a, b) => b.score - a.score || a.order - b.order)) {
+    if (kept.some((k) => k.turn === c.turn && overlaps(k, c))) continue;
+    kept.push(c);
+  }
+  const quotes = kept
     .slice(0, limit)
     .sort((a, b) => a.order - b.order)
     .map(({ segment, quote, why }) => ({ segment, quote, why }));
@@ -298,6 +330,14 @@ const KIND_TAG: Record<
 
 export function suggestTags(i: SuggestTagsInput): SuggestTagsOutput {
   const tags: SuggestTagsOutput['tags'] = [];
+  // Quotes whose words sit inside another, longer quote: tagging both would
+  // suggest the same tag twice for one moment.
+  const norm = i.evidence.map((e) => e.text.trim().toLowerCase());
+  const inside = new Set(
+    norm.flatMap((t, n) =>
+      norm.some((o, m) => m !== n && o.length > t.length && o.includes(t)) ? [n] : [],
+    ),
+  );
   i.evidence.forEach((e, n) => {
     const have = new Set(e.tags.map((t) => t.toLowerCase()));
     const text = e.text.toLowerCase();
@@ -314,15 +354,19 @@ export function suggestTags(i: SuggestTagsInput): SuggestTagsOutput {
         });
       }
     }
-    for (const h of findSignals(e.text)) {
+    // One kind tag per quote: its strongest signal. Two one-word reasons on
+    // one quote read as guesswork (E2E issue #4).
+    for (const h of findSignals(e.text).slice(0, 1)) {
       const k = KIND_TAG[h.kind];
       if (have.has(k.tag.toLowerCase()) || picks.some((p) => p.tag === k.tag)) continue;
+      // The same words are already a longer quote that will get this tag.
+      if (inside.has(n)) continue;
       const existingName = i.existingTags.find((t) => t.name.toLowerCase() === k.tag.toLowerCase());
       picks.push({
         evidence: ref('E', n),
         tag: existingName?.name ?? k.tag,
         category: existingName?.category ?? k.category,
-        why: `Describes ${h.label} (“${h.phrase}”).`,
+        why: `${h.reason} (“${h.phrase}”).`,
       });
     }
     tags.push(...picks.slice(0, 3));

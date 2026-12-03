@@ -58,7 +58,7 @@ test.describe('Home and R-Agent', () => {
     await page.getByRole('button', { name: 'Suggest themes' }).click();
     const theme = page.getByRole('region', { name: 'Theme: Reminder' });
     await theme.getByRole('button', { name: 'Accept' }).click({ timeout: 15_000 });
-    await expect(theme.getByText('AI suggestion')).toBeHidden();
+    await expect(theme.getByText(/AI suggestion|Resigna Basic/)).toBeHidden();
     await page
       .getByRole('region', { name: 'Patterns' })
       .getByRole('button', { name: 'Find gaps' })
