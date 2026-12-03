@@ -131,10 +131,13 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- Only when the project becomes active: a new one, or one restored from archive or trash.
   if new.status = 'active' and new.deleted_at is null
+     and (tg_op = 'INSERT' or old.status <> 'active' or old.deleted_at is not null)
      and public.workspace_effective_plan(new.workspace_id) = 'free'
      and (select count(*) from public.projects p
-          where p.workspace_id = new.workspace_id and p.status = 'active' and p.deleted_at is null) >= 3 then
+          where p.workspace_id = new.workspace_id and p.status = 'active' and p.deleted_at is null
+            and p.id <> new.id) >= 3 then
     raise exception 'project_limit' using errcode = 'P0001';
   end if;
   return new;
@@ -144,7 +147,7 @@ revoke all on function enforce_project_limit() from public, anon, authenticated;
 
 drop trigger if exists projects_enforce_limit on projects;
 create trigger projects_enforce_limit
-  before insert on projects
+  before insert or update of status, deleted_at on projects
   for each row execute function enforce_project_limit();
 
 -- 4. Reading the plan, starting the trial -------------------------------------------
@@ -279,7 +282,8 @@ begin
     billing_interval = coalesce(excluded.billing_interval, wp.billing_interval),
     seats = coalesce(excluded.seats, wp.seats),
     current_period_end = coalesce(excluded.current_period_end, wp.current_period_end),
-    cancel_at_period_end = excluded.cancel_at_period_end,
+    -- null from the webhook keeps what the owner chose; only the cancel route sets it.
+    cancel_at_period_end = coalesce(p_cancel_at_period_end, wp.cancel_at_period_end),
     provider = excluded.provider,
     provider_customer_id = coalesce(excluded.provider_customer_id, wp.provider_customer_id),
     provider_subscription_id = excluded.provider_subscription_id,
@@ -315,6 +319,18 @@ as $$
   update public.workspace_plans set seats = p_seats where workspace_id = p_workspace_id;
 $$;
 
+-- The owner chose to stop (or resume) renewal at the end of the paid period.
+create or replace function billing_set_cancel(p_workspace_id uuid, p_cancel boolean)
+returns void
+language sql
+volatile
+security definer
+set search_path = ''
+as $$
+  update public.workspace_plans set cancel_at_period_end = p_cancel where workspace_id = p_workspace_id;
+$$;
+
+revoke all on function billing_set_cancel(uuid, boolean) from public, anon, authenticated;
 revoke all on function billing_record_event(text, text, text, uuid, jsonb) from public, anon, authenticated;
 revoke all on function billing_apply_subscription(uuid, text, text, text, text, text, text, integer, timestamptz, boolean) from public, anon, authenticated;
 revoke all on function billing_seat_sync_list() from public, anon, authenticated;
