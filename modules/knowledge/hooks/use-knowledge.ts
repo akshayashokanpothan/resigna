@@ -291,6 +291,16 @@ export function useReviewSuggestions(projectId: string, userId: string | undefin
       onSuccess: () => void invalidate(),
       onError,
     }),
+    /** Every suggestion of one tag at once (the group's Accept all / Dismiss all). */
+    tagGroup: useMutation({
+      mutationFn: async (args: { suggestions: TagSuggestion[]; accept: boolean }) => {
+        const userId = need();
+        // One by one: dismissing the last use of a new tag also removes the tag.
+        for (const s of args.suggestions) await repo().reviewTag(s, userId, args.accept);
+      },
+      onSuccess: () => void invalidate(),
+      onError,
+    }),
     pii: useMutation({
       mutationFn: (args: { id: string; accept: boolean }) =>
         repo().reviewPiiFlag(args.id, need(), args.accept),
