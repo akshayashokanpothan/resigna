@@ -2,12 +2,19 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ChevronRight, MessageSquarePlus, Trash2 } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  Lightbulb,
+  MessageSquarePlus,
+  Tag as TagIcon,
+  Trash2,
+} from 'lucide-react';
 import { Badge } from '@/shared/components/Badge';
 import { IconButton } from '@/shared/components/IconButton';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
-import { formatMs } from '../domain/knowledge.domain';
+import { OBSERVATION_KIND_LABELS, formatMs } from '../domain/knowledge.domain';
 import type { Evidence, Observation } from '../types/knowledge.types';
 import { EvidenceUsageList } from './EvidenceUsageList';
 import { TagPicker } from './TagPicker';
@@ -76,28 +83,32 @@ export function EvidencePanel({
               {e.startMs != null && <span className="font-mono">{formatMs(e.startMs)}</span>}
               {e.origin === 'ai' && <Badge tone="accent">From AI</Badge>}
             </div>
-            <TagPicker
-              projectId={projectId}
-              target={{ evidenceId: e.id }}
-              tags={e.tags}
-              readOnly={readOnly}
-            />
+            <div className="flex flex-col gap-1 border-t border-border pt-2">
+              <CardLabel icon={TagIcon} label="Tags" count={e.tags.length} />
+              <TagPicker
+                projectId={projectId}
+                target={{ evidenceId: e.id }}
+                tags={e.tags}
+                readOnly={readOnly}
+              />
+            </div>
             {linked.length > 0 && (
-              <ul
-                className="flex flex-col gap-1 border-t border-border pt-2"
-                aria-label="Observations"
-              >
-                {linked.map((o) => (
-                  <li key={o.id} className="type-caption text-fg-secondary">
-                    <Link
-                      href={`${ROUTES.project(projectId, 'observations')}#observation-${o.id}`}
-                      className="text-accent-text hover:underline focus-ring rounded-xs"
-                    >
-                      {o.content}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <div className="flex flex-col gap-1 border-t border-border pt-2">
+                <CardLabel icon={Lightbulb} label="Observations" count={linked.length} />
+                <ul className="flex flex-col gap-1" aria-label="Observations">
+                  {linked.map((o) => (
+                    <li key={o.id} className="flex items-start gap-1.5 type-caption">
+                      {o.kind && <Badge tone="neutral">{OBSERVATION_KIND_LABELS[o.kind]}</Badge>}
+                      <Link
+                        href={`${ROUTES.project(projectId, 'observations')}#observation-${o.id}`}
+                        className="min-w-0 text-accent-text hover:underline focus-ring rounded-xs"
+                      >
+                        {o.content}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
             <div className="flex items-center justify-between">
               <button
@@ -131,5 +142,24 @@ export function EvidencePanel({
         );
       })}
     </ul>
+  );
+}
+
+/** A small section label on an evidence card, so tags and observations are easy to spot (E2E issue #7). */
+function CardLabel({
+  icon: Icon,
+  label,
+  count,
+}: {
+  icon: typeof TagIcon;
+  label: string;
+  count: number;
+}) {
+  return (
+    <span className="flex items-center gap-1 type-caption text-fg-secondary">
+      <Icon size={12} aria-hidden="true" />
+      {label}
+      {count > 0 && <span className="text-fg-muted">({count})</span>}
+    </span>
   );
 }

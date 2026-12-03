@@ -249,7 +249,7 @@ export function extractObservations(i: ExtractObservationsV2Input): ExtractObser
     const counts = new Map<string, number>();
     for (const it of group) for (const w of it.words) counts.set(w, (counts.get(w) ?? 0) + 1);
     const topics = [...counts.entries()]
-      .filter(([w, c]) => !names.has(w) && (c >= 2 || group.length === 1))
+      .filter(([w, c]) => !names.has(w) && !vagueTopic(w) && (c >= 2 || group.length === 1))
       .sort(
         (a, b) =>
           b[1] - a[1] ||
@@ -280,6 +280,25 @@ export function extractObservations(i: ExtractObservationsV2Input): ExtractObser
   }
   return { observations: observations.slice(0, 25) };
 }
+
+/**
+ * Words that say how or when, not what: "People run into trouble with
+ * “afterwards”" tells a researcher nothing (E2E issue #7).
+ */
+const VAGUE_TOPICS = new Set(
+  (
+    'afterwards afterward already anymore anyway before later maybe almost enough either else ' +
+    'ever instead though together without within whatever whenever everyone everybody somebody ' +
+    'somewhere anywhere everywhere quite rather pretty little first second third last next ' +
+    'week weeks today yesterday tomorrow morning evening night'
+  ).split(' '),
+);
+/** Nouns and verbs that end in -ly, unlike adverbs such as "roughly". */
+const LY_WORDS = new Set(
+  'family families supply reply apply assembly anomaly italy july rally ally bully'.split(' '),
+);
+const vagueTopic = (w: string) =>
+  VAGUE_TOPICS.has(w) || (w.length > 4 && w.endsWith('ly') && !LY_WORDS.has(w));
 
 // Tags -----------------------------------------------------------------------------
 
