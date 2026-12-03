@@ -10,6 +10,8 @@ export const queryKeys = {
   workspaces: {
     all: () => ['workspaces'] as const,
     detail: (id: string) => ['workspaces', id] as const,
+    team: (id: string) => ['workspaces', id, 'team'] as const,
+    invite: (token: string) => ['workspaces', 'invite', token] as const,
   },
   projects: {
     root: () => ['projects'] as const,

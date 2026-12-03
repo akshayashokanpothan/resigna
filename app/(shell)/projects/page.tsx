@@ -53,15 +53,17 @@ function ProjectsPageView() {
     <>
       <h1 className="sr-only">Projects</h1>
       <PageActions>
-        <Button
-          size="sm"
-          variant="ghost"
-          leadingIcon={Plus}
-          onClick={openCreate}
-          disabled={!workspace}
-        >
-          New project
-        </Button>
+        {(workspace?.role ?? 'member') !== 'viewer' && (
+          <Button
+            size="sm"
+            variant="ghost"
+            leadingIcon={Plus}
+            onClick={openCreate}
+            disabled={!workspace}
+          >
+            New project
+          </Button>
+        )}
       </PageActions>
 
       <Tabs

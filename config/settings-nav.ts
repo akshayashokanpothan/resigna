@@ -90,8 +90,7 @@ export const settingsNavGroups: SettingsNavGroup[] = [
         id: 'members',
         label: 'Team',
         icon: Users,
-        description: 'Invite teammates and manage who can see your research.',
-        comingSoon: true,
+        description: 'Invite teammates and choose what each person can do.',
       },
       {
         id: 'billing',

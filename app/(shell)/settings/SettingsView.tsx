@@ -9,6 +9,7 @@ import { cn } from '@/shared/utils/cn';
 import { useSidebarStore } from '@/stores/sidebar.store';
 import { AISettingsPanel } from '@/modules/ai';
 import { IntegrationsSettings } from '@/modules/integrations';
+import { TeamSettings } from '@/modules/workspace';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { AppearanceSettings } from './AppearanceSettings';
 import { ProfileSettings } from './ProfileSettings';
@@ -34,6 +35,8 @@ export function SettingsView() {
         <ProfileSettings />
       ) : section.id === 'integrations' ? (
         <IntegrationsSettings />
+      ) : section.id === 'members' ? (
+        <TeamSettings />
       ) : section.id === 'ai' ? (
         <div className="rounded-card border border-border bg-surface">
           <AISettingsPanel />
