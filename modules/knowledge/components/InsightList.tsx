@@ -20,7 +20,7 @@ import { useSuggestionView } from '@/stores/suggestion-view.store';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
 import { Badge } from '@/shared/components/Badge';
-import { Button } from '@/shared/components/Button';
+import { Button, buttonVariants } from '@/shared/components/Button';
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog';
 import { Dialog } from '@/shared/components/Dialog';
 import { EmptyState } from '@/shared/components/EmptyState';
@@ -148,6 +148,28 @@ export function InsightList({ projectId, participantLabels, readOnly }: InsightL
             acceptedThemes.length === 0
               ? 'Insights are drafted from themes. Group your observations on the Themes tab and accept a theme first.'
               : 'Draft insights from your accepted themes. Each one shows its confidence, the quotes it rests on and any that push back.'
+          }
+          action={
+            readOnly ? undefined : acceptedThemes.length === 0 ? (
+              <Link
+                href={ROUTES.project(projectId, 'themes')}
+                className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+              >
+                Go to Themes
+              </Link>
+            ) : (
+              <Button
+                size="sm"
+                leadingIcon={Sparkles}
+                disabled={!aiOn || atCap || draft.isPending}
+                title={!aiOn ? 'Turn AI on in Settings first' : undefined}
+                isLoading={draft.isPending}
+                loadingText="Drafting…"
+                onClick={() => draft.mutate()}
+              >
+                Draft your first insights
+              </Button>
+            )
           }
         />
       ) : (
