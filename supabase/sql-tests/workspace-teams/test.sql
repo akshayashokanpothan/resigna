@@ -66,7 +66,7 @@ end $$;
 select 'ok: the free plan holds 3 people, open invites included';
 
 reset role;
-insert into workspace_plans (workspace_id, plan) values (:'ws', 'paid');
+insert into workspace_plans (workspace_id, plan, status) values (:'ws', 'pro', 'active');
 set role authenticated;
 select invite_id as inv_admin, token as tok_admin from create_workspace_invite(:'ws', 'admin@example.com', 'admin') \gset
 select 'ok: a paid workspace has no people limit';
