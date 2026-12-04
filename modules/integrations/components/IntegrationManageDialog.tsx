@@ -65,9 +65,9 @@ export function IntegrationManageDialog({
           >
             {plugins.map((t) => (
               <li key={t.id} className={rowClass}>
-                <div className="min-w-0">
+                <div className="min-w-0 max-sm:max-w-full">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[13px] font-medium text-fg">{t.name}</span>
+                    <span className="break-words text-[13px] font-medium text-fg">{t.name}</span>
                     <Badge tone={t.scopes.includes('write') ? 'accent' : 'neutral'}>
                       {t.scopes.includes('write') ? 'Read and write' : 'Read only'}
                     </Badge>
@@ -102,9 +102,11 @@ export function IntegrationManageDialog({
                 const who = c.accountEmail ?? c.accountName ?? PROVIDERS[c.provider].label;
                 return (
                   <li key={c.id} className={rowClass}>
-                    <div className="min-w-0">
+                    <div className="min-w-0 max-sm:max-w-full">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-[13px] font-medium text-fg">{who}</span>
+                        <span className="min-w-0 break-all text-[13px] font-medium text-fg">
+                          {who}
+                        </span>
                         {c.status === 'active' ? (
                           <Badge tone="success">Connected</Badge>
                         ) : (
@@ -120,7 +122,7 @@ export function IntegrationManageDialog({
                         <p className="mt-0.5 text-xs text-warning-text">{c.lastError}</p>
                       )}
                     </div>
-                    <div className="flex shrink-0 items-center gap-1">
+                    <div className="flex shrink-0 items-center gap-1 max-sm:max-w-full max-sm:flex-wrap">
                       {c.status === 'needs_reconnect' && (
                         <a
                           href={connectUrl(c.provider, returnTo)}

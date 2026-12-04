@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Dialog } from './Dialog';
@@ -43,5 +44,25 @@ describe('Dialog', () => {
       </Dialog>,
     );
     expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+  });
+
+  it('keeps focus in a field while the parent re-renders with a new onClose', async () => {
+    // A new onClose on every render used to pull focus back to the close button after
+    // each keystroke (and closed the phone keyboard).
+    function Harness() {
+      const [text, setText] = useState('');
+      return (
+        <Dialog open onClose={() => setText('')} title="Delete project">
+          <input aria-label="Confirmation" value={text} onChange={(e) => setText(e.target.value)} />
+        </Dialog>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Harness />);
+    const input = screen.getByLabelText('Confirmation');
+    await user.click(input);
+    await user.keyboard('Delete');
+    expect(input).toHaveValue('Delete');
+    expect(input).toHaveFocus();
   });
 });

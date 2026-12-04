@@ -99,7 +99,7 @@ export function TeamSettings() {
                 key={member.userId}
                 className="flex min-h-14 items-center justify-between gap-4 px-4 py-3 max-sm:flex-col max-sm:items-start"
               >
-                <div className="flex min-w-0 items-center gap-3">
+                <div className="flex min-w-0 items-center gap-3 max-sm:max-w-full">
                   <Avatar name={label} size="lg" />
                   <div className="min-w-0">
                     <p className="truncate text-[13px] font-medium text-fg">
@@ -114,7 +114,7 @@ export function TeamSettings() {
                     </p>
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2 max-sm:max-w-full max-sm:flex-wrap">
                   {can.changeRole.length > 0 && !isMe ? (
                     <Select
                       size="sm"
@@ -277,14 +277,14 @@ function InviteRow({
 }) {
   return (
     <li className="flex min-h-14 items-center justify-between gap-4 px-4 py-3 max-sm:flex-col max-sm:items-start">
-      <div className="min-w-0">
+      <div className="min-w-0 max-sm:max-w-full">
         <p className="truncate text-[13px] font-medium text-fg">{invite.email}</p>
         <p className="text-xs text-fg-secondary">
           {ROLE_INFO[invite.role].label} · Sent {formatRelativeDate(invite.createdAt)}
           {invite.sentCount > 1 ? ` (${invite.sentCount} times)` : ''}
         </p>
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2 max-sm:max-w-full max-sm:flex-wrap">
         <Badge tone={invite.status === 'expired' ? 'warning' : 'info'}>
           {invite.status === 'expired' ? 'Expired' : 'Pending'}
         </Badge>
