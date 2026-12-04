@@ -13,9 +13,11 @@ export const OLLAMA_DEFAULT_BASE_URL = 'http://localhost:11434/v1';
 /** Override with OLLAMA_MODEL (every tier) or OLLAMA_MODEL_FAST / _BALANCED / _DEEP. */
 export const OLLAMA_DEFAULT_MODEL = 'gemma4:26b';
 /** Small requests keep a local model quick. */
-export const OLLAMA_MAX_INPUT_CHARS = 12_000;
+export const OLLAMA_MAX_INPUT_CHARS = 5_000;
 /** Local models are slow; the run pipeline's own deadline still applies. */
-const REQUEST_TIMEOUT_MS = 100_000;
+const REQUEST_TIMEOUT_MS = 150_000;
+/** Cap on the reply length: short replies keep a laptop-sized model inside the timeout. */
+const MAX_OUTPUT_TOKENS = 2_000;
 
 export interface OllamaOptions {
   baseUrl?: string;
@@ -81,7 +83,10 @@ export class OllamaProvider implements AIProvider {
         },
         body: JSON.stringify({
           model,
-          max_tokens: Math.min(task.maxOutputTokens ?? 8000, 4000),
+          max_tokens: Math.min(task.maxOutputTokens ?? 8000, MAX_OUTPUT_TOKENS),
+          // Thinking models (qwen3, deepseek-r1) write a long hidden reasoning first,
+          // which is too slow here. gpt-oss only accepts low/medium/high.
+          ...(/gpt-oss/i.test(model) ? { reasoning_effort: 'low' } : { reasoning_effort: 'none' }),
           temperature: 0.2,
           messages,
           response_format: format,
