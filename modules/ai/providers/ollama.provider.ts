@@ -6,7 +6,7 @@ import { parseJson } from './openrouter.provider';
  * Ollama, a local test engine for development and prompt experiments. It runs
  * models on your own computer and speaks the OpenAI chat completions API, so
  * nothing leaves your machine: real research data is acceptable here, and only
- * here. Local dev only: never on Vercel (see test-engine.ts), no tunnel.
+ * here. On your computer it needs nothing. On Vercel Preview (BA) it is allowed only through an https tunnel guarded by Cloudflare Access (see test-engine.ts); never on production.
  */
 
 export const OLLAMA_DEFAULT_BASE_URL = 'http://localhost:11434/v1';
@@ -20,6 +20,8 @@ const REQUEST_TIMEOUT_MS = 100_000;
 export interface OllamaOptions {
   baseUrl?: string;
   model?: string;
+  /** Cloudflare Access service token, when Ollama sits behind a tunnel. */
+  access?: { clientId: string; clientSecret: string };
   models?: Partial<Record<ModelTier, string>>;
   fetch?: typeof fetch;
 }
@@ -68,7 +70,15 @@ export class OllamaProvider implements AIProvider {
     const send = (format: unknown) =>
       doFetch(`${base}/chat/completions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(this.options.access
+            ? {
+                'CF-Access-Client-Id': this.options.access.clientId,
+                'CF-Access-Client-Secret': this.options.access.clientSecret,
+              }
+            : {}),
+        },
         body: JSON.stringify({
           model,
           max_tokens: Math.min(task.maxOutputTokens ?? 8000, 4000),

@@ -50,10 +50,47 @@ describe('OllamaProvider', () => {
   });
 });
 
+describe('Ollama access headers', () => {
+  it('sends the Cloudflare Access token when set', async () => {
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        new Response(
+          JSON.stringify({
+            choices: [
+              { finish_reason: 'stop', message: { content: '{"quotes":[],"personalData":[]}' } },
+            ],
+          }),
+        ),
+    );
+    await new OllamaProvider({
+      fetch: fetchMock,
+      access: { clientId: 'id', clientSecret: 'secret' },
+    }).runTask(analyzeSourceV1, input);
+    const headers = fetchMock.mock.calls[0]![1]!.headers as Record<string, string>;
+    expect(headers['CF-Access-Client-Id']).toBe('id');
+    expect(headers['CF-Access-Client-Secret']).toBe('secret');
+  });
+});
+
 describe('testEngineOf ollama', () => {
-  it('is on locally and off on Vercel', () => {
+  it('is on locally, and on Vercel only on Preview through a guarded tunnel', () => {
     expect(testEngineOf({ AI_PROVIDER: 'ollama' })).toBe('ollama');
     expect(testEngineOf({ AI_PROVIDER: 'ollama', VERCEL: '1', VERCEL_ENV: 'preview' })).toBeNull();
+    const tunnel = {
+      AI_PROVIDER: 'ollama',
+      VERCEL: '1',
+      OLLAMA_BASE_URL: 'https://ollama.example.com/v1',
+      OLLAMA_ACCESS_CLIENT_ID: 'id',
+      OLLAMA_ACCESS_CLIENT_SECRET: 'secret',
+    };
+    expect(testEngineOf({ ...tunnel, VERCEL_ENV: 'preview' })).toBe('ollama');
+    expect(
+      testEngineOf({ ...tunnel, VERCEL_ENV: 'preview', OLLAMA_ACCESS_CLIENT_ID: '' }),
+    ).toBeNull();
+    expect(
+      testEngineOf({ ...tunnel, VERCEL_ENV: 'preview', OLLAMA_BASE_URL: 'http://x/v1' }),
+    ).toBeNull();
+    expect(testEngineOf({ ...tunnel, VERCEL_ENV: 'production' })).toBeNull();
     expect(testEngineOf({ AI_PROVIDER: 'ollama', VERCEL_ENV: 'production' })).toBeNull();
   });
 });

@@ -28,6 +28,14 @@ export function getAIProvider(
       models,
       ...(env.OLLAMA_MODEL ? { model: env.OLLAMA_MODEL } : {}),
       ...(env.OLLAMA_BASE_URL ? { baseUrl: env.OLLAMA_BASE_URL } : {}),
+      ...(env.OLLAMA_ACCESS_CLIENT_ID && env.OLLAMA_ACCESS_CLIENT_SECRET
+        ? {
+            access: {
+              clientId: env.OLLAMA_ACCESS_CLIENT_ID,
+              clientSecret: env.OLLAMA_ACCESS_CLIENT_SECRET,
+            },
+          }
+        : {}),
     });
   }
   if (testEngine === 'groq') {
