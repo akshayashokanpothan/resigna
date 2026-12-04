@@ -1,0 +1,58 @@
+import { describe, expect, it, vi } from 'vitest';
+import { analyzeSourceV1 } from '../tasks';
+import { testEngineOf } from '../test-engine';
+import { OllamaProvider } from './ollama.provider';
+
+vi.mock('server-only', () => ({}));
+
+const input = {
+  studyGoal: null,
+  researchQuestions: [],
+  sourceType: 'interview_transcript',
+  segments: [
+    {
+      id: '11111111-1111-4111-8111-111111111111',
+      speaker: 'P01',
+      isResearcher: false,
+      participant: 'P01',
+      text: 'I change dates by hand.',
+    },
+  ],
+};
+
+describe('OllamaProvider', () => {
+  it('calls the local server without a key and costs nothing', async () => {
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        new Response(
+          JSON.stringify({
+            model: 'gemma4:26b',
+            choices: [
+              { finish_reason: 'stop', message: { content: '{"quotes":[],"personalData":[]}' } },
+            ],
+          }),
+        ),
+    );
+    const p = new OllamaProvider({ fetch: fetchMock, baseUrl: 'http://localhost:1234/v1/' });
+    const r = await p.runTask(analyzeSourceV1, input);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('http://localhost:1234/v1/chat/completions');
+    expect((init!.headers as Record<string, string>).Authorization).toBeUndefined();
+    expect(r.usage.costUsd).toBe(0);
+  });
+
+  it('says how to fix a missing model', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response('{}', { status: 404 }));
+    await expect(
+      new OllamaProvider({ fetch: fetchMock }).runTask(analyzeSourceV1, input),
+    ).rejects.toThrow(/ollama pull gemma4:26b/);
+  });
+});
+
+describe('testEngineOf ollama', () => {
+  it('is on locally and off on Vercel', () => {
+    expect(testEngineOf({ AI_PROVIDER: 'ollama' })).toBe('ollama');
+    expect(testEngineOf({ AI_PROVIDER: 'ollama', VERCEL: '1', VERCEL_ENV: 'preview' })).toBeNull();
+    expect(testEngineOf({ AI_PROVIDER: 'ollama', VERCEL_ENV: 'production' })).toBeNull();
+  });
+});

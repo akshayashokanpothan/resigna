@@ -2,6 +2,7 @@ import 'server-only';
 import type { AIProvider, ModelTier, WorkspaceAISettings } from '../types';
 import { testEngineOf } from '../test-engine';
 import { GroqProvider } from './groq.provider';
+import { OllamaProvider } from './ollama.provider';
 import { AnthropicProvider } from './anthropic.provider';
 import { OpenRouterProvider } from './openrouter.provider';
 import { RulesProvider } from './rules/rules.provider';
@@ -18,6 +19,17 @@ export function getAIProvider(
   env: Record<string, string | undefined> = process.env,
 ): AIProvider {
   const testEngine = testEngineOf(env);
+  if (testEngine === 'ollama') {
+    const models: Partial<Record<ModelTier, string>> = {};
+    if (env.OLLAMA_MODEL_FAST) models.fast = env.OLLAMA_MODEL_FAST;
+    if (env.OLLAMA_MODEL_BALANCED) models.balanced = env.OLLAMA_MODEL_BALANCED;
+    if (env.OLLAMA_MODEL_DEEP) models.deep = env.OLLAMA_MODEL_DEEP;
+    return new OllamaProvider({
+      models,
+      ...(env.OLLAMA_MODEL ? { model: env.OLLAMA_MODEL } : {}),
+      ...(env.OLLAMA_BASE_URL ? { baseUrl: env.OLLAMA_BASE_URL } : {}),
+    });
+  }
   if (testEngine === 'groq') {
     const models: Partial<Record<ModelTier, string>> = {};
     if (env.GROQ_MODEL_FAST) models.fast = env.GROQ_MODEL_FAST;

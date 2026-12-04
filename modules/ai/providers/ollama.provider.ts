@@ -1,0 +1,116 @@
+import { z } from 'zod/v4';
+import type { AIProvider, AIProviderResult, AIRepair, AITask, ModelTier } from '../types';
+import { parseJson } from './openrouter.provider';
+
+/**
+ * Ollama, a local test engine for development and prompt experiments. It runs
+ * models on your own computer and speaks the OpenAI chat completions API, so
+ * nothing leaves your machine: real research data is acceptable here, and only
+ * here. Local dev only: never on Vercel (see test-engine.ts), no tunnel.
+ */
+
+export const OLLAMA_DEFAULT_BASE_URL = 'http://localhost:11434/v1';
+/** Override with OLLAMA_MODEL (every tier) or OLLAMA_MODEL_FAST / _BALANCED / _DEEP. */
+export const OLLAMA_DEFAULT_MODEL = 'gemma4:26b';
+/** Small requests keep a local model quick. */
+export const OLLAMA_MAX_INPUT_CHARS = 12_000;
+/** Local models are slow; the run pipeline's own deadline still applies. */
+const REQUEST_TIMEOUT_MS = 100_000;
+
+export interface OllamaOptions {
+  baseUrl?: string;
+  model?: string;
+  models?: Partial<Record<ModelTier, string>>;
+  fetch?: typeof fetch;
+}
+
+interface ChatCompletion {
+  model?: string;
+  choices?: { finish_reason?: string | null; message?: { content?: string | null } }[];
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
+  error?: { message?: string } | string;
+}
+
+export class OllamaProvider implements AIProvider {
+  readonly id = 'ollama';
+  readonly name = 'Ollama (local)';
+  readonly free = true;
+  readonly maxInputChars = OLLAMA_MAX_INPUT_CHARS;
+
+  constructor(private readonly options: OllamaOptions = {}) {}
+
+  modelFor(tier: ModelTier): string {
+    return this.options.models?.[tier] ?? this.options.model ?? OLLAMA_DEFAULT_MODEL;
+  }
+
+  async runTask<I, O>(task: AITask<I, O>, input: I, repair?: AIRepair): Promise<AIProviderResult> {
+    const schema = z.toJSONSchema(task.output as z.ZodType, { target: 'draft-7' });
+    const messages = [
+      {
+        role: 'system',
+        content: `${task.system}\n\nReply with one JSON object only, no prose and no code fences. It must match this JSON schema:\n${JSON.stringify(schema)}`,
+      },
+      { role: 'user', content: task.buildPrompt(input) },
+      ...(repair
+        ? [
+            { role: 'assistant', content: JSON.stringify(repair.previous).slice(0, 6000) },
+            {
+              role: 'user',
+              content: `That reply did not match the schema: ${repair.error}\nReply again with one corrected JSON object only.`,
+            },
+          ]
+        : []),
+    ];
+    const model = this.modelFor(task.tier);
+    const base = (this.options.baseUrl ?? OLLAMA_DEFAULT_BASE_URL).replace(/\/+$/, '');
+    const doFetch = this.options.fetch ?? fetch;
+
+    let response: Response;
+    try {
+      response = await doFetch(`${base}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model,
+          max_tokens: Math.min(task.maxOutputTokens ?? 8000, 4000),
+          temperature: 0.2,
+          messages,
+          response_format: { type: 'json_object' },
+        }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (error) {
+      if (error instanceof Error && error.name === 'TimeoutError') {
+        throw new Error(`Ollama took too long to answer with ${model}. Try a smaller model.`);
+      }
+      throw new Error(
+        `Couldn't reach Ollama at ${base}. Is it running (ollama serve) and is ${model} pulled?`,
+      );
+    }
+
+    const body = (await response.json().catch(() => ({}))) as ChatCompletion;
+    if (!response.ok || body.error) {
+      const detail = typeof body.error === 'string' ? body.error : (body.error?.message ?? '');
+      if (response.status === 404) {
+        throw new Error(`Ollama doesn't have ${model}. Run: ollama pull ${model}`);
+      }
+      throw new Error(`Ollama error (${response.status}): ${detail}`.slice(0, 300));
+    }
+
+    const choice = body.choices?.[0];
+    if (choice?.finish_reason === 'length') {
+      throw new Error('The reply was too long and was cut off. Try a shorter source.');
+    }
+    const output = parseJson(choice?.message?.content ?? '');
+    if (output === undefined) throw new Error(`${model} replied with something that was not JSON.`);
+    return {
+      output,
+      usage: {
+        inputTokens: body.usage?.prompt_tokens ?? 0,
+        outputTokens: body.usage?.completion_tokens ?? 0,
+        costUsd: 0,
+      },
+      model: body.model ?? model,
+    };
+  }
+}

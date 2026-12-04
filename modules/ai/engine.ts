@@ -20,13 +20,22 @@ const GROQ_TEST_ENGINE: Omit<Engine, 'planName'> = {
     'This Beta build runs AI on Groq’s free plan (gpt-oss) to test the AI features. It is rate limited, so long sources are read in small parts and may take a few minutes. Free models may log what is sent, so use made-up research data only.',
 };
 
+/** Local Ollama, for development on your own computer (never on Vercel). */
+const OLLAMA_TEST_ENGINE: Omit<Engine, 'planName'> = {
+  name: 'Ollama (local)',
+  about:
+    'This local build runs AI on a model on your own computer through Ollama, so nothing leaves your machine. It can be slow on long sources.',
+};
+
 const testEngine = process.env.NEXT_PUBLIC_AI_TEST_ENGINE;
 const TEST_ENGINE =
   testEngine === 'openrouter'
     ? OPENROUTER_TEST_ENGINE
     : testEngine === 'groq'
       ? GROQ_TEST_ENGINE
-      : null;
+      : testEngine === 'ollama'
+        ? OLLAMA_TEST_ENGINE
+        : null;
 
 const PLAN_ENGINES: Record<WorkspacePlan, Engine> = {
   free: {
