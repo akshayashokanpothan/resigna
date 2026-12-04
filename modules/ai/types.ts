@@ -44,6 +44,12 @@ export interface AIUsage {
   costUsd: number;
 }
 
+/** A failed first reply and why it failed, fed back for one retry. */
+export interface AIRepair {
+  previous: unknown;
+  error: string;
+}
+
 export interface AIProviderResult {
   /** Raw structured output, validated against the task's schema by the caller. */
   output: unknown;
@@ -58,7 +64,14 @@ export interface AIProvider {
   readonly name: string;
   /** True for engines that call no paid model (Resigna Basic): the monthly cap doesn't apply. */
   readonly free?: boolean;
-  runTask<I, O>(task: AITask<I, O>, input: I): Promise<AIProviderResult>;
+  /** Smaller engines (Groq free plan) ask the source reader to send less text per run. */
+  readonly maxInputChars?: number;
+  /**
+   * `repair` is set on a second try after the first reply failed the task's
+   * schema: engines that can (the free test engines) show the model its own
+   * reply and the validator's error. Others may ignore it.
+   */
+  runTask<I, O>(task: AITask<I, O>, input: I, repair?: AIRepair): Promise<AIProviderResult>;
 }
 
 /** Evidence as AI is allowed to see it: pseudonymous, consent-filtered. */

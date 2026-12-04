@@ -1,5 +1,5 @@
 import { z } from 'zod/v4';
-import type { AIProvider, AIProviderResult, AITask, ModelTier } from '../types';
+import type { AIProvider, AIProviderResult, AIRepair, AITask, ModelTier } from '../types';
 
 /**
  * OpenRouter, for testing AI features at no cost on free (":free") models.
@@ -105,7 +105,7 @@ export class OpenRouterProvider implements AIProvider {
     ];
   }
 
-  async runTask<I, O>(task: AITask<I, O>, input: I): Promise<AIProviderResult> {
+  async runTask<I, O>(task: AITask<I, O>, input: I, repair?: AIRepair): Promise<AIProviderResult> {
     const schema = z.toJSONSchema(task.output as z.ZodType, { target: 'draft-7' });
     const messages = [
       {
@@ -114,6 +114,15 @@ export class OpenRouterProvider implements AIProvider {
         content: `${task.system}\n\nReply with one JSON object only, no prose and no code fences. It must match this JSON schema:\n${JSON.stringify(schema)}`,
       },
       { role: 'user', content: task.buildPrompt(input) },
+      ...(repair
+        ? [
+            { role: 'assistant', content: JSON.stringify(repair.previous).slice(0, 6000) },
+            {
+              role: 'user',
+              content: `That reply did not match the schema: ${repair.error}\nReply again with one corrected JSON object only.`,
+            },
+          ]
+        : []),
     ];
 
     // Free models are often rate limited upstream. Try each candidate in turn
