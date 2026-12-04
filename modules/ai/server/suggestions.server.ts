@@ -223,7 +223,7 @@ async function suggestEvidence(ctx: RunContext) {
   );
 
   // 2. Read: a pattern check for emails and phone numbers, then the engine, in batches.
-  const all = batches(segments);
+  const all = batches(segments, provider.maxInputChars ?? MAX_CHARS_PER_RUN);
   const { runs, patternRows } = await step(
     'read',
     `Reading ${plural(segments.length, 'part')} with ${engine}`,
@@ -423,15 +423,15 @@ async function insertFlags(supabase: SupabaseClient, rows: Row[], flagged: Set<s
 }
 
 /** Splits segments into runs of at most MAX_CHARS_PER_RUN characters (and 600 segments). */
-function batches(segments: EligibleSegment[]): EligibleSegment[][] {
+function batches(
+  segments: EligibleSegment[],
+  maxChars: number = MAX_CHARS_PER_RUN,
+): EligibleSegment[][] {
   const out: EligibleSegment[][] = [];
   let current: EligibleSegment[] = [];
   let size = 0;
   for (const seg of segments) {
-    if (
-      current.length &&
-      (size + seg.content.length > MAX_CHARS_PER_RUN || current.length >= 600)
-    ) {
+    if (current.length && (size + seg.content.length > maxChars || current.length >= 600)) {
       out.push(current);
       current = [];
       size = 0;
