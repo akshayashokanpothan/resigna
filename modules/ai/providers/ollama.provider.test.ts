@@ -39,6 +39,7 @@ describe('OllamaProvider', () => {
     expect(url).toBe('http://localhost:1234/v1/chat/completions');
     expect((init!.headers as Record<string, string>).Authorization).toBeUndefined();
     expect(r.usage.costUsd).toBe(0);
+    expect(JSON.parse(String(init!.body)).response_format.type).toBe('json_schema');
   });
 
   it('says how to fix a missing model', async () => {

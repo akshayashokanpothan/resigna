@@ -65,9 +65,8 @@ export class OllamaProvider implements AIProvider {
     const base = (this.options.baseUrl ?? OLLAMA_DEFAULT_BASE_URL).replace(/\/+$/, '');
     const doFetch = this.options.fetch ?? fetch;
 
-    let response: Response;
-    try {
-      response = await doFetch(`${base}/chat/completions`, {
+    const send = (format: unknown) =>
+      doFetch(`${base}/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -75,10 +74,20 @@ export class OllamaProvider implements AIProvider {
           max_tokens: Math.min(task.maxOutputTokens ?? 8000, 4000),
           temperature: 0.2,
           messages,
-          response_format: { type: 'json_object' },
+          response_format: format,
         }),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
+
+    let response: Response;
+    try {
+      // The schema constrains the output (Ollama enforces it while generating),
+      // which matters most for small local models. Older servers may refuse it.
+      response = await send({
+        type: 'json_schema',
+        json_schema: { name: task.id.replace(/[^a-zA-Z0-9_-]/g, '_'), strict: true, schema },
+      });
+      if (response.status === 400) response = await send({ type: 'json_object' });
     } catch (error) {
       if (error instanceof Error && error.name === 'TimeoutError') {
         throw new Error(`Ollama took too long to answer with ${model}. Try a smaller model.`);
