@@ -52,6 +52,15 @@ export interface BillingProvider {
   }): Promise<void>;
   setSeats(subscriptionId: string, seats: number): Promise<void>;
   listInvoices(subscriptionId: string): Promise<BillingInvoice[]>;
+  /**
+   * After the payment window closes: checks the browser's proof of payment and reads the
+   * subscription from the gateway, so the plan does not depend on the webhook's timing.
+   */
+  confirmCheckout(input: {
+    paymentId: string;
+    subscriptionId: string;
+    signature: string;
+  }): Promise<SubscriptionUpdate>;
   /** Checks the signature on the raw body. */
   verifyWebhook(rawBody: string, signature: string | null): boolean;
   parseWebhook(rawBody: string, eventId: string | null): SubscriptionUpdate | null;

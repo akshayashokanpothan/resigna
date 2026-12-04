@@ -77,6 +77,12 @@ const MESSAGES: Record<string, string> = {
 };
 const friendly = (m: string) => MESSAGES[m] ?? m;
 
+interface RazorpaySuccess {
+  razorpay_payment_id: string;
+  razorpay_subscription_id: string;
+  razorpay_signature: string;
+}
+
 interface RazorpayWindow {
   Razorpay?: new (options: Record<string, unknown>) => {
     open(): void;
@@ -131,18 +137,26 @@ export function useBillingActions(workspaceId: string | undefined, workspaceName
         );
         await loadCheckoutScript();
         const Razorpay = (window as unknown as RazorpayWindow).Razorpay!;
-        await new Promise<void>((resolve) => {
+        const paid = await new Promise<RazorpaySuccess | null>((resolve) => {
           const rzp = new Razorpay({
             key: session.publicKey,
             subscription_id: session.subscriptionId,
             name: 'Resigna',
             description: `${workspaceName}: ${choice.plan === 'atlas' ? 'Atlas' : 'Pro'}`,
             theme: { color: '#6E5CF6' },
-            handler: () => resolve(),
-            modal: { ondismiss: () => resolve() },
+            handler: (response: RazorpaySuccess) => resolve(response),
+            modal: { ondismiss: () => resolve(null) },
           });
           rzp.open();
         });
+        // Tell the server right away, so the plan does not wait for the webhook.
+        if (paid) {
+          await post(`${base}/confirm`, {
+            paymentId: paid.razorpay_payment_id,
+            subscriptionId: paid.razorpay_subscription_id,
+            signature: paid.razorpay_signature,
+          }).catch(() => undefined); // the webhook is the backup
+        }
       },
       onSuccess: waitForWebhook,
       onError,

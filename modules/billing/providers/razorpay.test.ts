@@ -80,3 +80,29 @@ describe('razorpay webhook', () => {
     expect(parseRazorpayWebhook('not json', 'e')).toBeNull();
   });
 });
+
+import { updateFromSubscription, verifyCheckoutSignature } from './razorpay';
+
+describe('checkout confirmation', () => {
+  it('accepts only the browser proof signed with the key secret', () => {
+    const sig = createHmac('sha256', 'key_secret').update('pay_1|sub_1').digest('hex');
+    expect(verifyCheckoutSignature('pay_1', 'sub_1', sig, 'key_secret')).toBe(true);
+    expect(verifyCheckoutSignature('pay_2', 'sub_1', sig, 'key_secret')).toBe(false);
+    expect(verifyCheckoutSignature('pay_1', 'sub_1', sig, 'other')).toBe(false);
+  });
+  it('turns a subscription into a plan update', () => {
+    const u = updateFromSubscription(
+      'checkout.confirmed',
+      {
+        id: 'sub_1',
+        plan_id: 'plan_ay',
+        status: 'active',
+        quantity: 1,
+        notes: { workspace_id: 'w1' },
+      },
+      'confirm:sub_1:pay_1',
+    );
+    expect(u.workspaceId).toBe('w1');
+    expect(u.state).toMatchObject({ plan: 'atlas', interval: 'year', status: 'active' });
+  });
+});

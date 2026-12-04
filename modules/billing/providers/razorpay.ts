@@ -74,16 +74,27 @@ export function parseRazorpayWebhook(
   }
   const entity = body.payload?.subscription?.entity;
   if (!body.event || !entity) return null;
+  return updateFromSubscription(
+    body.event,
+    entity,
+    eventId ?? `${body.event}:${entity.id}:${body.created_at ?? ''}`,
+  );
+}
+
+/** A Razorpay subscription in Resigna's words. Pure, so it can be tested. */
+export function updateFromSubscription(
+  eventType: string,
+  entity: RzpSubscription,
+  eventId: string,
+): SubscriptionUpdate {
   const notes = (Array.isArray(entity.notes) ? {} : (entity.notes ?? {})) as Record<string, string>;
   const mapped = planFromRazorpayId(entity.plan_id);
   const plan = mapped?.plan ?? (notes.plan === 'pro' || notes.plan === 'atlas' ? notes.plan : null);
   const status = mapRazorpayStatus(entity.status);
-  const id = eventId ?? `${body.event}:${entity.id}:${body.created_at ?? ''}`;
-  const workspaceId = notes.workspace_id ?? null;
   return {
-    eventId: id,
-    eventType: body.event,
-    workspaceId,
+    eventId,
+    eventType,
+    workspaceId: notes.workspace_id ?? null,
     state:
       plan && status
         ? {
@@ -114,6 +125,16 @@ export function verifyRazorpaySignature(
   const a = Buffer.from(expected);
   const b = Buffer.from(signature);
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** The browser's proof that a payment was made: HMAC of "payment_id|subscription_id" with the key secret. */
+export function verifyCheckoutSignature(
+  paymentId: string,
+  subscriptionId: string,
+  signature: string,
+  secret: string,
+): boolean {
+  return verifyRazorpaySignature(`${paymentId}|${subscriptionId}`, signature, secret);
 }
 
 export class RazorpayProvider implements BillingProvider {
@@ -208,6 +229,26 @@ export class RazorpayProvider implements BillingProvider {
       issuedAt: new Date((i.date ?? i.created_at) * 1000).toISOString(),
       url: i.short_url ?? null,
     }));
+  }
+
+  async confirmCheckout(input: {
+    paymentId: string;
+    subscriptionId: string;
+    signature: string;
+  }): Promise<SubscriptionUpdate> {
+    const secret = process.env.RAZORPAY_KEY_SECRET ?? '';
+    if (
+      !secret ||
+      !verifyCheckoutSignature(input.paymentId, input.subscriptionId, input.signature, secret)
+    ) {
+      throw new Error('bad_signature');
+    }
+    const sub = await this.call<RzpSubscription>('GET', `/subscriptions/${input.subscriptionId}`);
+    return updateFromSubscription(
+      'checkout.confirmed',
+      sub,
+      `confirm:${input.subscriptionId}:${input.paymentId}`,
+    );
   }
 
   verifyWebhook(rawBody: string, signature: string | null): boolean {
