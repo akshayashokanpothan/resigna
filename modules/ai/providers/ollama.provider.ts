@@ -12,12 +12,16 @@ import { parseJson } from './openrouter.provider';
 export const OLLAMA_DEFAULT_BASE_URL = 'http://localhost:11434/v1';
 /** Override with OLLAMA_MODEL (every tier) or OLLAMA_MODEL_FAST / _BALANCED / _DEEP. */
 export const OLLAMA_DEFAULT_MODEL = 'gemma4:26b';
-/** Small requests keep a local model quick. */
-export const OLLAMA_MAX_INPUT_CHARS = 5_000;
-/** Local models are slow; the run pipeline's own deadline still applies. */
-const REQUEST_TIMEOUT_MS = 150_000;
+/**
+ * Small requests keep a local model quick. The run pipeline cuts any provider call
+ * off at 105 s (PROVIDER_DEADLINE_MS), and a laptop CPU writes about 10 to 30 tokens
+ * per second, so one request must stay small enough to be answered well inside that.
+ */
+export const OLLAMA_MAX_INPUT_CHARS = 1_200;
+/** Just under the pipeline's 105 s deadline, so a request that is too slow is cancelled and Ollama stops working on it. */
+const REQUEST_TIMEOUT_MS = 100_000;
 /** Cap on the reply length: short replies keep a laptop-sized model inside the timeout. */
-const MAX_OUTPUT_TOKENS = 2_000;
+const MAX_OUTPUT_TOKENS = 1_200;
 
 export interface OllamaOptions {
   baseUrl?: string;
