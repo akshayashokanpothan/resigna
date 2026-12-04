@@ -21,13 +21,13 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   }
   const current = (c.plan === 'atlas' ? 'atlas' : 'pro') as 'pro' | 'atlas';
   try {
-    await billingProvider().changePlan({
+    const takesEffect = await billingProvider().changePlan({
       subscriptionId: c.subscriptionId,
       ...choice,
       seats: c.billableSeats,
       when: planRank(choice.plan) >= planRank(current) ? 'now' : 'cycle_end',
     });
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, takesEffect });
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : 'Could not change the plan.' },

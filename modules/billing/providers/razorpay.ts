@@ -189,26 +189,54 @@ export class RazorpayProvider implements BillingProvider {
     await this.call('POST', `/subscriptions/${subscriptionId}/cancel`, { cancel_at_cycle_end: 1 });
   }
 
+  /**
+   * Changes a subscription now, or at the end of the period when Razorpay refuses (a card
+   * mandate cannot be changed in the middle of a period). Returns when it takes effect.
+   */
+  private async patch(
+    subscriptionId: string,
+    body: Record<string, unknown>,
+    when: 'now' | 'cycle_end',
+  ): Promise<'now' | 'cycle_end'> {
+    try {
+      await this.call('PATCH', `/subscriptions/${subscriptionId}`, {
+        ...body,
+        schedule_change_at: when,
+      });
+      return when;
+    } catch (e) {
+      const message = e instanceof Error ? e.message : '';
+      if (when === 'now' && /mandate|immediately/i.test(message)) {
+        await this.call('PATCH', `/subscriptions/${subscriptionId}`, {
+          ...body,
+          schedule_change_at: 'cycle_end',
+        });
+        return 'cycle_end';
+      }
+      throw e;
+    }
+  }
+
   async changePlan(input: {
     subscriptionId: string;
     plan: PaidPlanId;
     interval: BillingInterval;
     seats: number;
     when: 'now' | 'cycle_end';
-  }): Promise<void> {
-    await this.call('PATCH', `/subscriptions/${input.subscriptionId}`, {
-      plan_id: this.requirePlan(input.plan, input.interval),
-      quantity: Math.max(1, input.seats),
-      schedule_change_at: input.when === 'now' ? 'now' : 'cycle_end',
-      customer_notify: 1,
-    });
+  }): Promise<'now' | 'cycle_end'> {
+    return this.patch(
+      input.subscriptionId,
+      {
+        plan_id: this.requirePlan(input.plan, input.interval),
+        quantity: Math.max(1, input.seats),
+        customer_notify: 1,
+      },
+      input.when,
+    );
   }
 
   async setSeats(subscriptionId: string, seats: number): Promise<void> {
-    await this.call('PATCH', `/subscriptions/${subscriptionId}`, {
-      quantity: Math.max(1, seats),
-      schedule_change_at: 'now',
-    });
+    await this.patch(subscriptionId, { quantity: Math.max(1, seats) }, 'now');
   }
 
   async listInvoices(subscriptionId: string): Promise<BillingInvoice[]> {

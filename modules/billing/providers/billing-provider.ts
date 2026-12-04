@@ -49,7 +49,8 @@ export interface BillingProvider {
     seats: number;
     /** Upgrades apply now; downgrades at the end of the period. */
     when: 'now' | 'cycle_end';
-  }): Promise<void>;
+    /** Resolves to when it takes effect: a card mandate can only change at the next renewal. */
+  }): Promise<'now' | 'cycle_end'>;
   setSeats(subscriptionId: string, seats: number): Promise<void>;
   listInvoices(subscriptionId: string): Promise<BillingInvoice[]>;
   /**

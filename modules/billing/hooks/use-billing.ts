@@ -163,10 +163,14 @@ export function useBillingActions(workspaceId: string | undefined, workspaceName
     }),
     change: useMutation({
       mutationFn: (choice: { plan: PaidPlanId; interval: BillingInterval }) =>
-        post(`${base}/change`, choice),
-      onSuccess: () => {
+        post<{ takesEffect?: 'now' | 'cycle_end' }>(`${base}/change`, choice),
+      onSuccess: (result) => {
         waitForWebhook();
-        toast.success('Plan change requested. It shows here in a moment.');
+        toast.success(
+          result.takesEffect === 'cycle_end'
+            ? 'Plan change scheduled. Card subscriptions change at the next renewal.'
+            : 'Plan change requested. It shows here in a moment.',
+        );
       },
       onError,
     }),
