@@ -243,14 +243,14 @@ function TokenList({
           key={t.id}
           className="flex min-h-14 items-center justify-between gap-4 px-4 py-3 max-sm:flex-col max-sm:items-start"
         >
-          <div className="min-w-0">
+          <div className="min-w-0 max-sm:max-w-full">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[13px] font-medium text-fg">{t.name}</span>
+              <span className="break-words text-[13px] font-medium text-fg">{t.name}</span>
               <Badge tone={t.scopes.includes('write') ? 'accent' : 'neutral'}>
                 {t.scopes.includes('write') ? 'Read and write' : 'Read only'}
               </Badge>
             </div>
-            <p className="mt-0.5 text-xs text-fg-secondary">
+            <p className="mt-0.5 break-words text-xs text-fg-secondary">
               <span className="font-mono">{t.prefix}…</span> · created{' '}
               {formatRelativeDate(t.createdAt)} ·{' '}
               {t.lastUsedAt ? `last used ${formatRelativeDate(t.lastUsedAt)}` : 'never used'} ·{' '}
