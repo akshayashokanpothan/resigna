@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Dialog } from './Dialog';
@@ -43,5 +44,24 @@ describe('Dialog', () => {
       </Dialog>,
     );
     expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+  });
+
+  it('keeps focus in a field while the caller re-renders with a new onClose', async () => {
+    function Host() {
+      const [text, setText] = useState('');
+      return (
+        // A new onClose on every render, like a typical caller.
+        <Dialog open onClose={() => setText('')} title="Delete project">
+          <input aria-label="Confirm" value={text} onChange={(e) => setText(e.target.value)} />
+        </Dialog>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Host />);
+    const input = screen.getByLabelText('Confirm');
+    await user.click(input);
+    await user.keyboard('Del');
+    expect(input).toHaveValue('Del');
+    expect(input).toHaveFocus();
   });
 });

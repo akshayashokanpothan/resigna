@@ -36,6 +36,12 @@ export function Dialog({
   const titleId = useId();
   const descriptionId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
+  // Callers pass a new onClose on every render. Read it through a ref so the focus
+  // setup below runs once per opening, not on every keystroke in a field inside.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -49,7 +55,7 @@ export function Dialog({
         // Escape on an open dropdown list closes only the list.
         if (event.defaultPrevented || isOpenSelect(event.target)) return;
         event.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== 'Tab' || !panel) return;
@@ -71,7 +77,7 @@ export function Dialog({
       document.removeEventListener('keydown', onKeyDown);
       previouslyFocused?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   return (
     <AnimatePresence>
