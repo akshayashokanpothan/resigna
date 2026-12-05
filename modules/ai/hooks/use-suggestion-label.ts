@@ -14,7 +14,8 @@ export function useSuggestionLabel(): { label: string; short: string; ruleBased:
     ? EARLY_ACCESS_ENGINE
     : AI_ENGINES[status.data?.plan ?? 'free'];
   const ruleBased = engine.name === 'Resigna Basic';
-  return ruleBased
-    ? { label: 'Resigna Basic', short: 'Basic', ruleBased }
+  if (ruleBased) return { label: 'Resigna Basic', short: 'Basic', ruleBased };
+  return status.data?.earlyAccessAi
+    ? { label: engine.name, short: 'AI', ruleBased }
     : { label: 'AI suggestion', short: 'AI', ruleBased };
 }

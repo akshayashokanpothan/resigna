@@ -161,7 +161,7 @@ function AISettingsForm({
       {EARLY_ACCESS_AVAILABLE && (
         <div className="flex flex-col gap-3">
           <Switch
-            label="Use Resigna AI (early access)"
+            label="Use Motif (early access)"
             description={`Better suggestions from an AI model instead of Resigna Basic's word rules. Powered by ${EARLY_ACCESS_PROVIDER}. Off by default.`}
             checked={earlyAccess}
             onCheckedChange={(on) => {
@@ -172,12 +172,12 @@ function AISettingsForm({
           {earlyAccess && !initialEarlyAccess && (
             <Notification tone="warning" title="Before you turn this on">
               <p>
-                Resigna AI sends text from your sources to {EARLY_ACCESS_PROVIDER}, an AI company
-                outside Resigna. Only text that passes your consent rules is sent: never
-                participants who withdrew, and participants with limited or pending consent, or
-                sensitive sources, only where a study allows it. It sees participant codes, never
-                names. It is an early-access engine, so suggestions can be wrong; nothing is saved
-                until a person accepts it. You can turn it off at any time.
+                Motif sends text from your sources to {EARLY_ACCESS_PROVIDER}, an AI company outside
+                Resigna. Only text that passes your consent rules is sent: never participants who
+                withdrew, and participants with limited or pending consent, or sensitive sources,
+                only where a study allows it. It sees participant codes, never names. It is an
+                early-access engine, so suggestions can be wrong; nothing is saved until a person
+                accepts it. You can turn it off at any time.
               </p>
               <div className="mt-2">
                 <Checkbox
