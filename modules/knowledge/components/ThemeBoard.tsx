@@ -353,7 +353,7 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
   return (
     <>
       {toolbar}
-      <div className="bg-canvas">
+      <div>
         <AIRunSteps
           runKey={themesRunKey(projectId)}
           className="mx-auto mt-3 w-[calc(100%-1.5rem)] max-w-2xl"
