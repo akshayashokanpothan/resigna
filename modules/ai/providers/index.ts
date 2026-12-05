@@ -13,12 +13,14 @@ import { RulesProvider } from './rules/rules.provider';
 /**
  * The engine for a run. With AI_PROVIDER=sarvam, openai or gemini (and that
  * engine's API key) set, never on production, every workspace uses it, so Beta
- * can be tested on it. Otherwise paid workspaces get Claude when the server has
+ * can be tested on it. A workspace whose owner turned on early-access AI (after the
+ * consent note) runs on Sarvam when the server has SARVAM_API_KEY, on any build.
+ * Otherwise paid workspaces get Claude when the server has
  * ANTHROPIC_API_KEY; everyone else (and paid workspaces on a server without a
  * key) gets Resigna Basic, the free rule-based engine.
  */
 export function getAIProvider(
-  settings: Pick<WorkspaceAISettings, 'inferenceRegion' | 'plan'>,
+  settings: Pick<WorkspaceAISettings, 'inferenceRegion' | 'plan' | 'earlyAccessAi'>,
   env: Record<string, string | undefined> = process.env,
 ): AIProvider {
   const beta = betaEngineOf(env);
@@ -30,6 +32,15 @@ export function getAIProvider(
     if (env[`${upper}_MODEL_DEEP`]) models.deep = env[`${upper}_MODEL_DEEP`];
     const preset = { sarvam: SARVAM_PRESET, openai: OPENAI_PRESET, gemini: GEMINI_PRESET }[beta];
     return new OpenAICompatibleProvider(preset, env[`${upper}_API_KEY`]!.trim(), { models });
+  }
+
+  const sarvamKey = env.SARVAM_API_KEY?.trim();
+  if (settings.earlyAccessAi && sarvamKey) {
+    const models: Partial<Record<ModelTier, string>> = {};
+    if (env.SARVAM_MODEL_FAST) models.fast = env.SARVAM_MODEL_FAST;
+    if (env.SARVAM_MODEL_BALANCED) models.balanced = env.SARVAM_MODEL_BALANCED;
+    if (env.SARVAM_MODEL_DEEP) models.deep = env.SARVAM_MODEL_DEEP;
+    return new OpenAICompatibleProvider(SARVAM_PRESET, sarvamKey, { models });
   }
 
   const key = env.ANTHROPIC_API_KEY;

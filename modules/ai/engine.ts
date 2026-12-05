@@ -49,3 +49,20 @@ export const AI_ENGINES: Record<WorkspacePlan, Engine> = TEST_ENGINE
       paid: { ...PLAN_ENGINES.paid, ...TEST_ENGINE },
     }
   : PLAN_ENGINES;
+
+/**
+ * Engine names (Akshay, 5 Dec 2026): Free = Resigna Basic (word rules, not an AI model),
+ * Pro = Motif, Atlas = Chorus. Early-access AI runs as Motif today. Chorus is for Atlas
+ * (Phase 8d, when paid AI gets per-plan tiers); the names are labels, so the model
+ * behind them can change without renaming.
+ */
+/** The engine a workspace runs on once its owner turned on early-access AI. */
+export const EARLY_ACCESS_ENGINE: Engine = {
+  name: 'Motif',
+  planName: 'Early access',
+  about:
+    'Motif, Resigna’s AI engine, reads your sources to suggest quotes, observations and tags. Powered by Sarvam, an Indian AI company. Only text that passes your consent rules is sent to it. It is an early-access engine, so expect rough edges and edit suggestions freely.',
+};
+
+/** The provider behind Motif, named wherever people agree to send text to it. */
+export const EARLY_ACCESS_PROVIDER = 'Sarvam';

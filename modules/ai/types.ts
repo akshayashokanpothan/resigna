@@ -114,6 +114,8 @@ export interface WorkspaceAISettings {
   monthlyCapUsd: number;
   inferenceRegion: 'global' | 'us';
   enabledAt: string | null;
+  /** An owner or admin turned on the Sarvam early-access engine, after the consent note. */
+  earlyAccessAi: boolean;
   /** Free gets Resigna Basic (rule-based, no cost); paid gets Claude when the server has a key. */
   plan: WorkspacePlan;
 }
@@ -125,5 +127,6 @@ export const DEFAULT_AI_SETTINGS: Omit<WorkspaceAISettings, 'workspaceId'> = {
   monthlyCapUsd: 5,
   inferenceRegion: 'global',
   enabledAt: null,
+  earlyAccessAi: false,
   plan: 'free',
 };
