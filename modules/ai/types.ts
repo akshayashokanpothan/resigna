@@ -64,11 +64,13 @@ export interface AIProvider {
   readonly name: string;
   /** True for engines that call no paid model (Resigna Basic): the monthly cap doesn't apply. */
   readonly free?: boolean;
-  /** Smaller engines (Groq free plan) ask the source reader to send less text per run. */
+  /** Weaker engines get one repair retry when a reply misses the schema (free engines always do). */
+  readonly repairs?: boolean;
+  /** Engines with small limits ask the source reader to send less text per run. */
   readonly maxInputChars?: number;
   /**
    * `repair` is set on a second try after the first reply failed the task's
-   * schema: engines that can (the free test engines) show the model its own
+   * schema: engines that can (the non-Claude engines) show the model its own
    * reply and the validator's error. Others may ignore it.
    */
   runTask<I, O>(task: AITask<I, O>, input: I, repair?: AIRepair): Promise<AIProviderResult>;

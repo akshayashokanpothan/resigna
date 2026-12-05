@@ -1,5 +1,5 @@
 import type { NextConfig } from 'next';
-import { testEngineOf } from './modules/ai/test-engine';
+import { betaEngineOf } from './modules/ai/beta-engine';
 
 /** GA on Vercel production, Beta everywhere else (see shared/constants/release.ts). */
 const releaseChannel =
@@ -9,8 +9,8 @@ const releaseChannel =
 const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_RELEASE_CHANNEL: releaseChannel,
-    // Lets the app label AI as a free test engine (never on production).
-    NEXT_PUBLIC_AI_TEST_ENGINE: testEngineOf(process.env) ?? '',
+    // Lets the app label the Beta AI engine (never on production).
+    NEXT_PUBLIC_AI_BETA_ENGINE: betaEngineOf(process.env) ?? '',
   },
 };
 
