@@ -88,7 +88,7 @@
     "prettier": "^3.10.1",
     "supabase": "3.4.0",
     "tailwindcss": "^4",
-    "typescript": "^5",
+    "typescript": "^7",
     "vitest": "^3.2.4"
   },
   "overrides": {
