@@ -56,7 +56,7 @@ test.describe('Insights', () => {
     const panel = page.getByTestId('ai-suggestions');
     await bar.getByRole('button', { name: 'Find evidence' }).click();
     const evidence = panel.getByRole('region', { name: 'Suggested evidence' });
-    await evidence.getByRole('button', { name: 'Accept all' }).click({ timeout: 15_000 });
+    await evidence.getByRole('button', { name: /^Accept \d+/ }).click({ timeout: 15_000 });
     await expect(evidence).toBeHidden();
     await bar.getByRole('button', { name: 'Suggest observations' }).click();
     const observations = panel.getByRole('region', { name: 'Suggested observations' });

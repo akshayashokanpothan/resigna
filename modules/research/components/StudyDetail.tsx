@@ -186,7 +186,11 @@ export function StudyDetail({ projectId, studyId }: StudyDetailProps) {
                     action={addButton || undefined}
                   />
                 ) : (
-                  <SourceList sources={sourceList} participants={participants.data ?? []} />
+                  <SourceList
+                    sources={sourceList}
+                    participants={participants.data ?? []}
+                    readOnly={readOnly}
+                  />
                 )}
               </div>
             </section>

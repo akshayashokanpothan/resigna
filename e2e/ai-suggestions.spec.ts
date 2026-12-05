@@ -87,7 +87,7 @@ test.describe('AI suggestions', () => {
     await expect(first).toBeHidden();
     const rest = suggested.getByRole('listitem').first();
     if (await rest.isVisible().catch(() => false)) {
-      await rest.getByRole('button', { name: 'Dismiss evidence suggestion' }).click();
+      await rest.getByRole('button', { name: /Dismiss evidence/ }).click();
     }
     await page.getByRole('tab', { name: /^Evidence/ }).click();
     await expect(
