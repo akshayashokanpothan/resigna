@@ -51,7 +51,9 @@ export function SourceList({ sources, participants, studies, readOnly = false }:
                 onPointerEnter={() => prefetchSource(source.projectId, source.id)}
                 onFocus={() => prefetchSource(source.projectId, source.id)}
                 className={cn(
-                  'flex h-11 items-center gap-3 px-4 transition-colors duration-fast ease-standard',
+                  'flex h-11 items-center gap-3 px-4 transition-[background-color,padding] duration-fast ease-standard',
+                  // Leave room for the hover actions so they never sit on top of the text.
+                  !readOnly && 'group-focus-within:pr-24 group-hover:pr-24',
                   'hover:bg-layer-hover focus-ring-inset',
                 )}
               >
