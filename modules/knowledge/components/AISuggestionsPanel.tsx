@@ -134,7 +134,7 @@ export function AISuggestionsPanel({
         <div
           role="group"
           aria-label="Show suggestions"
-          className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-1.5 bg-canvas px-1 py-1"
+          className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-1.5 bg-surface px-1 py-1"
         >
           {FILTERS.filter((f) => f.id === 'all' || counts[f.id] > 0).map((f) => (
             <button
