@@ -19,12 +19,60 @@ import { useAIRun, useAIRunStore, type AIRunStep } from '../hooks/use-ai-run';
  */
 
 const AUTO_CLOSE_SECONDS = 5;
+/** How long the pill takes to slide in or out; the cards under it move with it. */
+const SLIDE_MS = 250;
+
+/**
+ * Slides the pill open (the cards under it move down) and closed (they move back up),
+ * and keeps the last run on screen while it closes. The bottom padding leaves the
+ * same gap under the pill as above it.
+ */
 export function AIRunSteps({ runKey, className }: { runKey: string; className?: string }) {
   const run = useAIRun(runKey);
+  const [held, setHeld] = useState(run);
+  const [shown, setShown] = useState(false);
+  if (run && run !== held) setHeld(run);
+
+  useEffect(() => {
+    if (run) {
+      // Mount collapsed, then open on the next frame so the slide plays.
+      const frame = requestAnimationFrame(() => setShown(true));
+      return () => cancelAnimationFrame(frame);
+    }
+    const timer = setTimeout(() => setHeld(undefined), SLIDE_MS);
+    return () => clearTimeout(timer);
+  }, [run]);
+
+  if (!held) return null;
+  const closing = !run;
+  return (
+    <div
+      aria-hidden={closing || undefined}
+      inert={closing}
+      className={cn(
+        'grid transition-[grid-template-rows,opacity,visibility] duration-standard ease-standard motion-reduce:transition-none',
+        shown && !closing ? 'grid-rows-[1fr] opacity-100' : 'invisible grid-rows-[0fr] opacity-0',
+      )}
+    >
+      <div className="min-h-0 overflow-hidden pb-3">
+        <RunCard runKey={runKey} run={held} className={className} />
+      </div>
+    </div>
+  );
+}
+
+function RunCard({
+  runKey,
+  run,
+  className,
+}: {
+  runKey: string;
+  run: NonNullable<ReturnType<typeof useAIRun>>;
+  className?: string;
+}) {
   const clear = useAIRunStore((s) => s.set);
   const [paused, setPaused] = useState(false);
   const [open, setOpen] = useState(false);
-  if (!run) return null;
   const running = run.status === 'running';
   const failed = run.status === 'failed';
   const close = () => clear(runKey, undefined);

@@ -83,6 +83,7 @@ export function mapAISettings(
     monthlyCapUsd: Number(row['monthly_cap_usd']),
     inferenceRegion: row['inference_region'] as WorkspaceAISettings['inferenceRegion'],
     enabledAt: (row['enabled_at'] as string | null) ?? null,
+    earlyAccessAi: Boolean(row['early_access_ai']),
     plan,
   };
 }
@@ -92,13 +93,12 @@ export async function loadPlan(
   supabase: SupabaseClient,
   workspaceId: string,
 ): Promise<WorkspacePlan> {
-  const { data, error } = await supabase
-    .from('workspace_plans')
-    .select('plan')
-    .eq('workspace_id', workspaceId)
-    .maybeSingle();
+  // The effective plan: a lapsed trial, failed payment past its grace, or ended period is Free.
+  const { data, error } = await supabase.rpc('workspace_effective_plan', {
+    p_workspace_id: workspaceId,
+  });
   if (error) throw new Error(`could not load the plan: ${error.message}`);
-  return (data as Row | null)?.['plan'] === 'paid' ? 'paid' : 'free';
+  return typeof data === 'string' && data !== 'free' ? 'paid' : 'free';
 }
 
 export async function loadAISettings(
@@ -119,7 +119,10 @@ export async function loadAISettings(
 
 export async function saveAISettings(
   supabase: SupabaseClient,
-  settings: Pick<WorkspaceAISettings, 'workspaceId' | 'aiEnabled' | 'monthlyCapUsd'>,
+  settings: Pick<
+    WorkspaceAISettings,
+    'workspaceId' | 'aiEnabled' | 'monthlyCapUsd' | 'earlyAccessAi'
+  >,
   userId: string,
 ): Promise<WorkspaceAISettings> {
   const { data, error } = await supabase
@@ -129,6 +132,9 @@ export async function saveAISettings(
       ai_enabled: settings.aiEnabled,
       monthly_cap_usd: settings.monthlyCapUsd,
       enabled_at: settings.aiEnabled ? new Date().toISOString() : null,
+      early_access_ai: settings.earlyAccessAi,
+      early_access_consented_at: settings.earlyAccessAi ? new Date().toISOString() : null,
+      early_access_consented_by: settings.earlyAccessAi ? userId : null,
       updated_by: userId,
     })
     .select('*')

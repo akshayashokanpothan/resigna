@@ -36,9 +36,8 @@ export function Dialog({
   const titleId = useId();
   const descriptionId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-  // Callers often pass a new onClose on every render. Reading it through a ref keeps the
-  // effect below from re-running (and pulling focus back to the first control) on each
-  // keystroke, which closed the keyboard on phones.
+  // Callers pass a new onClose on every render. Read it through a ref so the focus
+  // setup below runs once per opening, not on every keystroke in a field inside.
   const onCloseRef = useRef(onClose);
   useEffect(() => {
     onCloseRef.current = onClose;

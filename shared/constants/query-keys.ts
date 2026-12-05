@@ -7,10 +7,15 @@ export const queryKeys = {
     session: () => ['auth', 'session'] as const,
     user: () => ['auth', 'user'] as const,
   },
+  feedback: {
+    reports: () => ['feedback', 'reports'] as const,
+  },
   workspaces: {
     all: () => ['workspaces'] as const,
     detail: (id: string) => ['workspaces', id] as const,
     team: (id: string) => ['workspaces', id, 'team'] as const,
+    billing: (id: string) => ['workspaces', id, 'billing'] as const,
+    invoices: (id: string) => ['workspaces', id, 'invoices'] as const,
     invite: (token: string) => ['workspaces', 'invite', token] as const,
   },
   projects: {

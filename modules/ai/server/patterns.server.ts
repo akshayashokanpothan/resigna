@@ -50,7 +50,7 @@ export async function runPatternDetection(
     'access',
     'Collecting the quotes you accepted',
     async () => {
-      const [settings, eligible, tagRows, themes, signals, sources, participants, studies] =
+      const [settings, eligible, tagRows, themes, signals, sourceRows, participants, studies] =
         await Promise.all([
           loadAISettings(supabase, project.workspace_id as string),
           loadEligibleEvidence(supabase, args.projectId),
@@ -74,11 +74,14 @@ export async function runPatternDetection(
           select(
             supabase.from('research_signals').select('topic').eq('project_id', args.projectId),
           ),
-          supabase
-            .from('research_sources')
-            .select('id', { count: 'exact', head: true })
-            .eq('project_id', args.projectId)
-            .then(({ count }) => count ?? 0),
+          select(
+            supabase
+              .from('research_sources')
+              .select('id, title')
+              .eq('project_id', args.projectId)
+              .order('created_at')
+              .limit(5000),
+          ),
           supabase
             .from('participants')
             .select('id', { count: 'exact', head: true })
@@ -102,10 +105,15 @@ export async function runPatternDetection(
       const accepted = eligible
         .filter((e) => e.validationStatus === 'accepted')
         .slice(0, MAX_EVIDENCE);
-      if (new Set(accepted.map((e) => e.sourceId)).size < 2) {
+      const sources = sourceRows.length;
+      const withQuotes = new Set(accepted.map((e) => e.sourceId));
+      if (withQuotes.size < 2) {
         throw new AIRunError(
           'invalid_input',
-          'Accept quotes from at least two sources first. A pattern is something that comes up in more than one.',
+          notEnoughSourcesMessage(
+            sourceRows.map((r) => ({ id: r['id'] as string, title: r['title'] as string })),
+            withQuotes,
+          ),
         );
       }
       const input: DetectPatternsInput = {
@@ -251,4 +259,24 @@ async function select(query: PromiseLike<{ data: unknown; error: { message: stri
   const { data, error } = await query;
   if (error) throw new Error(error.message);
   return (data ?? []) as Row[];
+}
+
+/**
+ * Why Find patterns can't start yet, in the researcher's terms: which sources
+ * already have accepted quotes and which one to open next. A source counts only
+ * once it has quotes the researcher accepted and AI may read.
+ */
+export function notEnoughSourcesMessage(
+  sources: { id: string; title: string }[],
+  withQuotes: Set<string>,
+): string {
+  const why = 'A pattern is something that comes up in at least two sources.';
+  const how = 'choose Find evidence, then accept the quotes that matter.';
+  if (sources.length === 0) return `Add at least two sources first. ${why}`;
+  if (sources.length === 1) return `Add a second source first. ${why}`;
+  const done = sources.find((s) => withQuotes.has(s.id));
+  const next = sources.find((s) => !withQuotes.has(s.id))!;
+  return done
+    ? `Only “${done.title}” has accepted quotes so far. Open another source, such as “${next.title}”, ${how} ${why}`
+    : `None of your ${sources.length} sources has accepted quotes yet. Open “${next.title}”, ${how} Then do the same for one more source. ${why}`;
 }

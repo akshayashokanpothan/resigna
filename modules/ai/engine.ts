@@ -6,14 +6,26 @@ interface Engine {
   about: string;
 }
 
-/** Shown on every plan when the OpenRouter test engine is on (Beta builds only). */
-const OPENROUTER_TEST_ENGINE: Omit<Engine, 'planName'> = {
-  name: 'OpenRouter (test)',
-  about:
-    'This Beta build runs AI on free OpenRouter models (Gemma 4 and Nemotron 3) to test the AI features. Free models may log what is sent, so use made-up research data only.',
+/** Shown on every plan when a Beta engine is on (never on production). */
+const BETA_ENGINES: Record<string, Omit<Engine, 'planName'>> = {
+  sarvam: {
+    name: 'Sarvam',
+    about:
+      'This Beta build runs AI on Sarvam (sarvam-105b), an Indian AI company’s model, to test the AI features. Only text that passes your consent rules is sent.',
+  },
+  openai: {
+    name: 'OpenAI',
+    about:
+      'This Beta build runs AI on OpenAI to test the AI features. Only text that passes your consent rules is sent.',
+  },
+  gemini: {
+    name: 'Gemini',
+    about:
+      'This Beta build runs AI on Google Gemini to test the AI features. Only text that passes your consent rules is sent.',
+  },
 };
 
-const testEngineOn = process.env.NEXT_PUBLIC_AI_TEST_ENGINE === 'openrouter';
+const TEST_ENGINE = BETA_ENGINES[process.env.NEXT_PUBLIC_AI_BETA_ENGINE ?? ''] ?? null;
 
 const PLAN_ENGINES: Record<WorkspacePlan, Engine> = {
   free: {
@@ -31,9 +43,26 @@ const PLAN_ENGINES: Record<WorkspacePlan, Engine> = {
 };
 
 /** The engine each plan runs on, as shown in the app. */
-export const AI_ENGINES: Record<WorkspacePlan, Engine> = testEngineOn
+export const AI_ENGINES: Record<WorkspacePlan, Engine> = TEST_ENGINE
   ? {
-      free: { ...PLAN_ENGINES.free, ...OPENROUTER_TEST_ENGINE },
-      paid: { ...PLAN_ENGINES.paid, ...OPENROUTER_TEST_ENGINE },
+      free: { ...PLAN_ENGINES.free, ...TEST_ENGINE },
+      paid: { ...PLAN_ENGINES.paid, ...TEST_ENGINE },
     }
   : PLAN_ENGINES;
+
+/**
+ * Engine names (Akshay, 5 Dec 2026): Free = Resigna Basic (word rules, not an AI model),
+ * Pro = Motif, Atlas = Chorus. Early-access AI runs as Motif today. Chorus is for Atlas
+ * (Phase 8d, when paid AI gets per-plan tiers); the names are labels, so the model
+ * behind them can change without renaming.
+ */
+/** The engine a workspace runs on once its owner turned on early-access AI. */
+export const EARLY_ACCESS_ENGINE: Engine = {
+  name: 'Motif',
+  planName: 'Early access',
+  about:
+    'Motif, Resigna’s AI engine, reads your sources to suggest quotes, observations and tags. Powered by Sarvam, an Indian AI company. Only text that passes your consent rules is sent to it. It is an early-access engine, so expect rough edges and edit suggestions freely.',
+};
+
+/** The provider behind Motif, named wherever people agree to send text to it. */
+export const EARLY_ACCESS_PROVIDER = 'Sarvam';

@@ -1,40 +1,46 @@
 import 'server-only';
 import type { AIProvider, ModelTier, WorkspaceAISettings } from '../types';
-import { isOpenRouterOn } from '../test-engine';
+import { betaEngineOf } from '../beta-engine';
 import { AnthropicProvider } from './anthropic.provider';
-import { OpenRouterProvider } from './openrouter.provider';
+import {
+  GEMINI_PRESET,
+  OPENAI_PRESET,
+  OpenAICompatibleProvider,
+  SARVAM_PRESET,
+} from './openai-compatible.provider';
 import { RulesProvider } from './rules/rules.provider';
 
 /**
- * The engine for a run. With AI_PROVIDER=openrouter and OPENROUTER_API_KEY set
- * (never on production), every workspace gets free OpenRouter models, for
- * testing with synthetic data. Otherwise paid workspaces get Claude when the
- * server has ANTHROPIC_API_KEY; everyone else (and paid workspaces on a server
- * without a key) gets Resigna Basic, the free rule-based engine.
+ * The engine for a run. With AI_PROVIDER=sarvam, openai or gemini (and that
+ * engine's API key) set, never on production, every workspace uses it, so Beta
+ * can be tested on it. A workspace whose owner turned on early-access AI (after the
+ * consent note) runs on Sarvam when the server has SARVAM_API_KEY, on any build.
+ * Otherwise paid workspaces get Claude when the server has
+ * ANTHROPIC_API_KEY; everyone else (and paid workspaces on a server without a
+ * key) gets Resigna Basic, the free rule-based engine.
  */
 export function getAIProvider(
-  settings: Pick<WorkspaceAISettings, 'inferenceRegion' | 'plan'>,
+  settings: Pick<WorkspaceAISettings, 'inferenceRegion' | 'plan' | 'earlyAccessAi'>,
   env: Record<string, string | undefined> = process.env,
 ): AIProvider {
-  if (isOpenRouterOn(env)) {
+  const beta = betaEngineOf(env);
+  if (beta) {
+    const upper = beta.toUpperCase();
     const models: Partial<Record<ModelTier, string>> = {};
-    if (env.OPENROUTER_MODEL_FAST) models.fast = env.OPENROUTER_MODEL_FAST;
-    if (env.OPENROUTER_MODEL_BALANCED) models.balanced = env.OPENROUTER_MODEL_BALANCED;
-    if (env.OPENROUTER_MODEL_DEEP) models.deep = env.OPENROUTER_MODEL_DEEP;
-    return new OpenRouterProvider(env.OPENROUTER_API_KEY!.trim(), {
-      models,
-      ...(env.OPENROUTER_MODEL_BACKUP !== undefined
-        ? { backup: env.OPENROUTER_MODEL_BACKUP || null }
-        : {}),
-      ...(env.OPENROUTER_MODEL_QUICK !== undefined
-        ? {
-            quick: env.OPENROUTER_MODEL_QUICK.split(',')
-              .map((m) => m.trim())
-              .filter(Boolean),
-          }
-        : {}),
-      ...(env.NEXT_PUBLIC_APP_URL ? { appUrl: env.NEXT_PUBLIC_APP_URL } : {}),
-    });
+    if (env[`${upper}_MODEL_FAST`]) models.fast = env[`${upper}_MODEL_FAST`];
+    if (env[`${upper}_MODEL_BALANCED`]) models.balanced = env[`${upper}_MODEL_BALANCED`];
+    if (env[`${upper}_MODEL_DEEP`]) models.deep = env[`${upper}_MODEL_DEEP`];
+    const preset = { sarvam: SARVAM_PRESET, openai: OPENAI_PRESET, gemini: GEMINI_PRESET }[beta];
+    return new OpenAICompatibleProvider(preset, env[`${upper}_API_KEY`]!.trim(), { models });
+  }
+
+  const sarvamKey = env.SARVAM_API_KEY?.trim();
+  if (settings.earlyAccessAi && sarvamKey) {
+    const models: Partial<Record<ModelTier, string>> = {};
+    if (env.SARVAM_MODEL_FAST) models.fast = env.SARVAM_MODEL_FAST;
+    if (env.SARVAM_MODEL_BALANCED) models.balanced = env.SARVAM_MODEL_BALANCED;
+    if (env.SARVAM_MODEL_DEEP) models.deep = env.SARVAM_MODEL_DEEP;
+    return new OpenAICompatibleProvider(SARVAM_PRESET, sarvamKey, { models });
   }
 
   const key = env.ANTHROPIC_API_KEY;

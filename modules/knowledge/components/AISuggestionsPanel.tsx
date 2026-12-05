@@ -17,6 +17,7 @@ import { IconButton } from '@/shared/components/IconButton';
 import { Skeleton } from '@/shared/components/Skeleton';
 import { cn } from '@/shared/utils/cn';
 import { useReviewSuggestions, useSourceSuggestions } from '../hooks/use-knowledge';
+import { EvidenceReview } from './EvidenceReview';
 import { OBSERVATION_KIND_LABELS } from '../domain/knowledge.domain';
 import type { Observation, PiiCategory } from '../types/knowledge.types';
 
@@ -134,7 +135,7 @@ export function AISuggestionsPanel({
         <div
           role="group"
           aria-label="Show suggestions"
-          className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-1.5 bg-canvas px-1 py-1"
+          className="sticky top-0 z-10 -mx-1 flex flex-wrap items-center gap-1.5 bg-surface px-1 py-1"
         >
           {FILTERS.filter((f) => f.id === 'all' || counts[f.id] > 0).map((f) => (
             <button
@@ -392,72 +393,15 @@ export function AISuggestionsPanel({
       ) : (
         <>
           {show('evidence') && (
-            <section className="flex flex-col gap-2" aria-label="Suggested evidence">
-              <SectionHeader
-                icon={Quote}
-                title="Evidence"
-                count={s.evidence.length}
-                action={
-                  !readOnly && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      leadingIcon={Check}
-                      isLoading={review.evidence.isPending}
-                      onClick={() =>
-                        review.evidence.mutate({ ids: s.evidence.map((e) => e.id), accept: true })
-                      }
-                    >
-                      Accept all
-                    </Button>
-                  )
-                }
-              />
-              <ul className="flex flex-col gap-2">
-                {s.evidence.map((e) => {
-                  const who = e.participantId ? participantLabels.get(e.participantId) : null;
-                  return (
-                    <li
-                      key={e.id}
-                      id={`suggestion-${e.id}`}
-                      className={cn(
-                        'flex flex-col gap-2 rounded-control border border-dashed bg-surface p-3',
-                        focusedId === e.id
-                          ? 'border-accent bg-accent-subtle/40'
-                          : 'border-accent-border',
-                      )}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => onFocusEvidence(e.id)}
-                        className="text-left type-body-sm text-fg focus-ring rounded-xs"
-                        aria-label={`Show in source: ${e.content.slice(0, 80)}`}
-                      >
-                        <span className="line-clamp-4">“{e.content}”</span>
-                      </button>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <SuggestionBadge />
-                        {who && <Badge tone="neutral">{who}</Badge>}
-                        {!who && e.speaker && (
-                          <span className="font-mono type-caption text-fg-secondary">
-                            {e.speaker}
-                          </span>
-                        )}
-                      </div>
-                      {e.aiRationale && <Why>{e.aiRationale}</Why>}
-                      {!readOnly && (
-                        <ReviewButtonsCard
-                          onAccept={() => review.evidence.mutate({ ids: [e.id], accept: true })}
-                          onDismiss={() => review.evidence.mutate({ ids: [e.id], accept: false })}
-                          disabled={review.evidence.isPending}
-                          label="evidence"
-                        />
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
+            <EvidenceReview
+              items={s.evidence}
+              participantLabels={participantLabels}
+              focusedId={focusedId}
+              onFocusEvidence={onFocusEvidence}
+              onReview={(ids, accept) => review.evidence.mutate({ ids, accept })}
+              pending={review.evidence.isPending}
+              readOnly={readOnly}
+            />
           )}
 
           {show('personalData') && (

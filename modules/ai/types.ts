@@ -44,6 +44,12 @@ export interface AIUsage {
   costUsd: number;
 }
 
+/** A failed first reply and why it failed, fed back for one retry. */
+export interface AIRepair {
+  previous: unknown;
+  error: string;
+}
+
 export interface AIProviderResult {
   /** Raw structured output, validated against the task's schema by the caller. */
   output: unknown;
@@ -58,7 +64,16 @@ export interface AIProvider {
   readonly name: string;
   /** True for engines that call no paid model (Resigna Basic): the monthly cap doesn't apply. */
   readonly free?: boolean;
-  runTask<I, O>(task: AITask<I, O>, input: I): Promise<AIProviderResult>;
+  /** Weaker engines get one repair retry when a reply misses the schema (free engines always do). */
+  readonly repairs?: boolean;
+  /** Engines with small limits ask the source reader to send less text per run. */
+  readonly maxInputChars?: number;
+  /**
+   * `repair` is set on a second try after the first reply failed the task's
+   * schema: engines that can (the non-Claude engines) show the model its own
+   * reply and the validator's error. Others may ignore it.
+   */
+  runTask<I, O>(task: AITask<I, O>, input: I, repair?: AIRepair): Promise<AIProviderResult>;
 }
 
 /** Evidence as AI is allowed to see it: pseudonymous, consent-filtered. */
@@ -99,6 +114,8 @@ export interface WorkspaceAISettings {
   monthlyCapUsd: number;
   inferenceRegion: 'global' | 'us';
   enabledAt: string | null;
+  /** An owner or admin turned on the Sarvam early-access engine, after the consent note. */
+  earlyAccessAi: boolean;
   /** Free gets Resigna Basic (rule-based, no cost); paid gets Claude when the server has a key. */
   plan: WorkspacePlan;
 }
@@ -110,5 +127,6 @@ export const DEFAULT_AI_SETTINGS: Omit<WorkspaceAISettings, 'workspaceId'> = {
   monthlyCapUsd: 5,
   inferenceRegion: 'global',
   enabledAt: null,
+  earlyAccessAi: false,
   plan: 'free',
 };

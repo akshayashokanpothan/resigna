@@ -2,6 +2,7 @@ import {
   Bell,
   Blocks,
   Building2,
+  LifeBuoy,
   CreditCard,
   ShieldCheck,
   SlidersHorizontal,
@@ -20,7 +21,8 @@ export type SettingsSectionId =
   | 'members'
   | 'billing'
   | 'ai'
-  | 'integrations';
+  | 'integrations'
+  | 'issues';
 
 export interface SettingsNavItem {
   id: SettingsSectionId;
@@ -60,6 +62,12 @@ export const settingsNavGroups: SettingsNavGroup[] = [
         description: 'Your name and the email you sign in with.',
       },
       {
+        id: 'issues',
+        label: 'Reported issues',
+        icon: LifeBuoy,
+        description: 'Problems you reported in early access, with their reference numbers.',
+      },
+      {
         id: 'notifications',
         label: 'Notifications',
         icon: Bell,
@@ -97,7 +105,6 @@ export const settingsNavGroups: SettingsNavGroup[] = [
         label: 'Billing',
         icon: CreditCard,
         description: 'Your plan, usage and invoices.',
-        comingSoon: true,
       },
     ],
   },

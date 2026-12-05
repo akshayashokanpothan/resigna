@@ -28,7 +28,7 @@ export async function addSourceWithObservations(
   await bar.getByRole('button', { name: 'Find evidence' }).click();
   const panel = page.getByTestId('ai-suggestions');
   const evidence = panel.getByRole('region', { name: 'Suggested evidence' });
-  await evidence.getByRole('button', { name: 'Accept all' }).click();
+  await evidence.getByRole('button', { name: /^Accept \d+/ }).click();
   await expect(evidence).toBeHidden();
   if (!withObservations) return;
   await bar.getByRole('button', { name: 'Suggest observations' }).click();

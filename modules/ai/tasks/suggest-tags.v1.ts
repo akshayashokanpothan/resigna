@@ -67,6 +67,10 @@ export const suggestTagsV1: AITask<SuggestTagsInput, SuggestTagsOutput> = {
     "Reuse the project's existing tags whenever one fits, spelled exactly as given.",
     'Create a new tag only when none fits; keep new tags short (one to three words),',
     'general enough to apply to other evidence, and in sentence case.',
+    'When the project has no tags yet, prefer these starter tags: Pain point, Need, Workaround,',
+    'Goal, Confusion, Delight, Trust, Cost, Time, Collaboration, Tooling, Onboarding.',
+    'Example: evidence "I copy last month\'s invoice and change the dates by hand" gets the tag',
+    '"Workaround" (category behaviour), with a one-sentence why.',
     'Do not suggest a tag the evidence already has. Cite only refs you were given.',
   ].join('\n'),
   buildPrompt: (i) =>

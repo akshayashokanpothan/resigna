@@ -48,7 +48,7 @@ select 'ok: rows only via record_transcription, bad lengths refused';
 
 -- Paid plan: no limit (plans are set by the service role, not members).
 reset role;
-insert into workspace_plans (workspace_id, plan) select workspace_id, 'paid' from projects where id = :P1;
+insert into workspace_plans (workspace_id, plan, status) select workspace_id, 'pro', 'active' from projects where id = :P1;
 set role authenticated;
 do $$ declare a record; begin
   select * into a from record_transcription('11111111-0000-0000-0000-000000000001', 120 * 60);

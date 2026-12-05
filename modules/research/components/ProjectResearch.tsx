@@ -279,6 +279,7 @@ export function ProjectResearch({ projectId, readOnly = false, overview }: Proje
                     sources={sourceList}
                     participants={participantList}
                     studies={studyList}
+                    readOnly={readOnly}
                   />
                 )}
               </>
