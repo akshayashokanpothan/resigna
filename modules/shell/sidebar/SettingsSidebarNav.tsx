@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ChevronLeft, Search } from 'lucide-react';
+import { ArrowLeftRight, ChevronLeft, LogOut, Search, type LucideIcon } from 'lucide-react';
+import { useCurrentUser, useSignOut } from '@/modules/auth';
+import { toast } from '@/shared/utils/toast';
 import { settingsNavGroups, settingsSection } from '@/config/settings-nav';
 import { ROUTES } from '@/shared/constants/routes';
 import { Tooltip } from '@/shared/components/Tooltip';
@@ -15,6 +17,48 @@ const rowClass = cn(
   'transition-colors duration-fast ease-standard',
 );
 
+/** One account action in the Account group: an icon and a label, icon only when collapsed. */
+function AccountAction({
+  icon: Icon,
+  label,
+  onClick,
+  disabled,
+  collapsed,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  collapsed: boolean;
+}) {
+  return (
+    <li>
+      <Tooltip
+        content={label}
+        side="right"
+        disabled={!collapsed}
+        describesTrigger={false}
+        triggerClassName="flex w-full"
+      >
+        <button
+          type="button"
+          onClick={onClick}
+          disabled={disabled}
+          aria-label={collapsed ? label : undefined}
+          className={cn(
+            rowClass,
+            'text-fg-secondary hover:bg-layer-hover hover:text-fg disabled:opacity-60',
+            collapsed && 'justify-center px-0',
+          )}
+        >
+          <Icon size={15} className="shrink-0" aria-hidden="true" />
+          {!collapsed && <span className="truncate">{label}</span>}
+        </button>
+      </Tooltip>
+    </li>
+  );
+}
+
 /**
  * The sidebar while Settings is open (Linear pattern): "Back to app", a filter, and the
  * settings sections grouped by who they affect. It replaces the app navigation.
@@ -24,6 +68,9 @@ export function SettingsSidebarNav() {
   const current = settingsSection(useSearchParams().get('tab')).id;
   const [filter, setFilter] = useState('');
   const term = filter.trim().toLowerCase();
+  const { user } = useCurrentUser();
+  const signOut = useSignOut();
+  const showAccount = !term || 'account switch account log out sign out'.includes(term);
 
   const groups = settingsNavGroups
     .map((group) => ({
@@ -127,7 +174,31 @@ export function SettingsSidebarNav() {
             </ul>
           </div>
         ))}
-        {groups.length === 0 && (
+        {showAccount && (
+          <div>
+            {!isCollapsed && (
+              <p className="flex h-6 items-center px-2 text-xs font-medium text-fg-secondary">
+                Account
+              </p>
+            )}
+            <ul role="list" className="mt-0.5 flex flex-col gap-px">
+              <AccountAction
+                icon={ArrowLeftRight}
+                label="Switch account"
+                collapsed={isCollapsed}
+                onClick={() => toast.info('Switching accounts is coming soon.')}
+              />
+              <AccountAction
+                icon={LogOut}
+                label={signOut.isPending ? 'Logging out…' : 'Log out'}
+                collapsed={isCollapsed}
+                disabled={signOut.isPending || !user}
+                onClick={() => signOut.mutate()}
+              />
+            </ul>
+          </div>
+        )}
+        {groups.length === 0 && !showAccount && (
           <p className="px-2 type-body-sm text-fg-secondary">No settings match “{filter}”.</p>
         )}
       </nav>
