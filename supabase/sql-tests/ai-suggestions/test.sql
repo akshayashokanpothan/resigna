@@ -114,7 +114,7 @@ set role authenticated;
 do $$ begin
   if (select plan from workspace_plans) <> 'free' then raise exception 'member cannot read plan'; end if;
   begin
-    update workspace_plans set plan = 'pro', status = 'active';
+    update workspace_plans set plan = 'paid';
     raise exception 'member upgraded their own plan';
   exception when insufficient_privilege then null; end;
 end $$;

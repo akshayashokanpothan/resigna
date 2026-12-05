@@ -9,10 +9,6 @@
     {
       "path": "/api/cron/project-trash",
       "schedule": "0 2 * * *"
-    },
-    {
-      "path": "/api/cron/billing-seats",
-      "schedule": "0 3 * * *"
     }
   ]
 }

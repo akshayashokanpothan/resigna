@@ -7,7 +7,6 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/modules/ai', () => ({ AISettingsPanel: () => null }));
 vi.mock('@/modules/integrations', () => ({ IntegrationsSettings: () => null }));
-vi.mock('@/modules/billing', () => ({ BillingSettings: () => null }));
 vi.mock('@/modules/feedback', () => ({ IssueReportsSettings: () => null }));
 vi.mock('@/modules/workspace', () => ({ TeamSettings: () => null }));
 vi.mock('./AppearanceSettings', () => ({ AppearanceSettings: () => null }));
