@@ -6,36 +6,26 @@ interface Engine {
   about: string;
 }
 
-/** Shown on every plan when the OpenRouter test engine is on (Beta builds only). */
-const OPENROUTER_TEST_ENGINE: Omit<Engine, 'planName'> = {
-  name: 'OpenRouter (test)',
-  about:
-    'This Beta build runs AI on free OpenRouter models (Gemma 4 and Nemotron 3) to test the AI features. Free models may log what is sent, so use made-up research data only.',
+/** Shown on every plan when a Beta engine is on (never on production). */
+const BETA_ENGINES: Record<string, Omit<Engine, 'planName'>> = {
+  sarvam: {
+    name: 'Sarvam',
+    about:
+      'This Beta build runs AI on Sarvam (sarvam-105b), an Indian AI company’s model, to test the AI features. Only text that passes your consent rules is sent.',
+  },
+  openai: {
+    name: 'OpenAI',
+    about:
+      'This Beta build runs AI on OpenAI to test the AI features. Only text that passes your consent rules is sent.',
+  },
+  gemini: {
+    name: 'Gemini',
+    about:
+      'This Beta build runs AI on Google Gemini to test the AI features. Only text that passes your consent rules is sent.',
+  },
 };
 
-/** Same idea for Groq's free plan. */
-const GROQ_TEST_ENGINE: Omit<Engine, 'planName'> = {
-  name: 'Groq (test)',
-  about:
-    'This Beta build runs AI on Groq’s free plan (gpt-oss) to test the AI features. It is rate limited, so long sources are read in small parts and may take a few minutes. Free models may log what is sent, so use made-up research data only.',
-};
-
-/** Local Ollama, for development on your own computer (never on Vercel). */
-const OLLAMA_TEST_ENGINE: Omit<Engine, 'planName'> = {
-  name: 'Ollama (local)',
-  about:
-    'This local build runs AI on a model on your own computer through Ollama, so nothing leaves your machine. It can be slow on long sources.',
-};
-
-const testEngine = process.env.NEXT_PUBLIC_AI_TEST_ENGINE;
-const TEST_ENGINE =
-  testEngine === 'openrouter'
-    ? OPENROUTER_TEST_ENGINE
-    : testEngine === 'groq'
-      ? GROQ_TEST_ENGINE
-      : testEngine === 'ollama'
-        ? OLLAMA_TEST_ENGINE
-        : null;
+const TEST_ENGINE = BETA_ENGINES[process.env.NEXT_PUBLIC_AI_BETA_ENGINE ?? ''] ?? null;
 
 const PLAN_ENGINES: Record<WorkspacePlan, Engine> = {
   free: {

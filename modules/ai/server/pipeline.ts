@@ -143,9 +143,9 @@ export async function runTaskPipeline<I, O>(args: {
   }
 
   let parsedOutput = task.output.safeParse(result.output);
-  // Weaker (free test) engines often miss the schema by a field. Show one retry
+  // Weaker (non-Claude) engines often miss the schema by a field. Show one retry
   // its own reply and the validator's error, as Claude rarely needs it.
-  if (!parsedOutput.success && provider.free) {
+  if (!parsedOutput.success && (provider.free || provider.repairs)) {
     try {
       const retry = await withDeadline(
         provider.runTask(task, input, {
