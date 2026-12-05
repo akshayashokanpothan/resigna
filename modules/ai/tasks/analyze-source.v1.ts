@@ -104,6 +104,14 @@ export const analyzeSourceV1: AITask<AnalyzeSourceInput, AnalyzeSourceOutput> = 
     '',
     'For each item give a one-sentence "why" in plain words. Participants are pseudonyms;',
     'never guess who they are. Return empty lists when nothing fits.',
+    '',
+    'Example. Segments: [S1] (RESEARCHER) How do you send invoices? [S2] (P01) Honestly I copy',
+    "last month's invoice into a spreadsheet and change the dates by hand. My email is",
+    'sam@example.com. Reply:',
+    '{"quotes":[{"segment":"S2","quote":"I copy last month\'s invoice into a spreadsheet and change the dates by hand.","why":"A manual workaround for invoicing."}],',
+    '"personalData":[{"segment":"S2","text":"sam@example.com","category":"email","why":"An email address."}]}',
+    'The quote is copied exactly, without "Honestly", S1 is skipped because it is the researcher.',
+    'Reply with the JSON object only.',
   ].join('\n'),
   buildPrompt: (i) =>
     [

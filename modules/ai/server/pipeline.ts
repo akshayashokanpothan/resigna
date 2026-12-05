@@ -142,7 +142,34 @@ export async function runTaskPipeline<I, O>(args: {
     throw new AIRunError('provider_failed', message, runId);
   }
 
-  const parsedOutput = task.output.safeParse(result.output);
+  let parsedOutput = task.output.safeParse(result.output);
+  // Weaker (non-Claude) engines often miss the schema by a field. Show one retry
+  // its own reply and the validator's error, as Claude rarely needs it.
+  if (!parsedOutput.success && (provider.free || provider.repairs)) {
+    try {
+      const retry = await withDeadline(
+        provider.runTask(task, input, {
+          previous: result.output,
+          error: parsedOutput.error.message.slice(0, 600),
+        }),
+        args.deadlineMs ?? PROVIDER_DEADLINE_MS,
+      );
+      const again = task.output.safeParse(retry.output);
+      if (again.success) {
+        parsedOutput = again;
+        result = {
+          ...retry,
+          usage: {
+            ...retry.usage,
+            inputTokens: retry.usage.inputTokens + result.usage.inputTokens,
+            outputTokens: retry.usage.outputTokens + result.usage.outputTokens,
+          },
+        };
+      }
+    } catch {
+      // Keep the first failure below.
+    }
+  }
   if (!parsedOutput.success) {
     await recorder.finish(runId, {
       status: 'failed',
