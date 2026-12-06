@@ -54,7 +54,7 @@ export function AIRunSteps({ runKey, className }: { runKey: string; className?: 
         shown && !closing ? 'grid-rows-[1fr] opacity-100' : 'invisible grid-rows-[0fr] opacity-0',
       )}
     >
-      <div className="min-h-0 overflow-hidden pb-3">
+      <div className="@container min-h-0 min-w-0 overflow-hidden pb-3">
         <RunCard runKey={runKey} run={held} className={className} />
       </div>
     </div>
@@ -213,7 +213,7 @@ function StepDots({ steps, running }: { steps: AIRunStep[]; running: boolean }) 
   const done = steps.filter((s) => s.state === 'done').length;
   return (
     <span
-      className="flex shrink-0 items-center gap-1"
+      className="hidden shrink-0 items-center gap-1 @sm:flex"
       aria-hidden="true"
       title={`${done} of ${steps.length} steps done`}
     >
@@ -281,7 +281,7 @@ function WaitTime({ startedAt, estimateMs }: { startedAt: number; estimateMs?: n
     >
       {formatWait(elapsed)}
       {usual && (
-        <span className={cn('max-sm:hidden', slow && 'text-warning-text')}>
+        <span className={cn('hidden @xl:inline', slow && 'text-warning-text')}>
           {' · '}
           {slow ? `longer than usual (${formatWait(estimateMs!)})` : usual}
         </span>
