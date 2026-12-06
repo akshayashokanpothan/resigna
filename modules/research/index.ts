@@ -6,6 +6,7 @@ export type {
   ResearchSourceSummary,
   ConsentStatus,
   SourceType,
+  SourceNote,
   StudyMethod,
   StudyStatus,
 } from './types/research.types';
@@ -18,6 +19,7 @@ export {
   useParticipants,
   useSources,
   useSource,
+  useSourceNotes,
   useResearchSearch,
   usePrefetchProjectResearch,
   usePrefetchStudy,

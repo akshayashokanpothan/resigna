@@ -33,6 +33,14 @@ const input = z.object({
     )
     .min(1)
     .max(200),
+  /**
+   * The researcher's own notes on the interview. Context only: they can colour how an
+   * observation is worded but are never evidence and can't be cited.
+   */
+  notes: z
+    .array(z.object({ at: z.string().nullable(), text: z.string().min(1) }))
+    .max(100)
+    .optional(),
 });
 
 const output = z.object({
@@ -50,6 +58,10 @@ const output = z.object({
           .array(z.string())
           .min(1)
           .describe('Refs of the evidence this rests on, e.g. ["E2", "E5"].'),
+        usedNotes: z
+          .boolean()
+          .optional()
+          .describe('True only when the researcher notes shaped this observation.'),
       }),
     )
     .max(25),
@@ -88,7 +100,11 @@ export const extractObservationsV2: AITask<
     'or expectation. It is not a conclusion, an insight or a design recommendation.',
     'Each observation cites the evidence refs it rests on; cite only refs you were given,',
     'and only evidence that really supports it. One evidence can support several',
-    'observations. Do not repeat existing observations. Participants are pseudonyms;',
+    "observations. Researcher notes, when given, are the researcher's own remarks: use them",
+    'only as context to understand the evidence, never cite them, never treat them as what',
+    'a participant said, and never suggest an observation the evidence does not support.',
+    'Set usedNotes true only when a note really shaped an observation.',
+    'Do not repeat existing observations. Participants are pseudonyms;',
     'never guess who they are. Return an empty list when nothing fits.',
   ].join('\n'),
   buildPrompt: (i) =>
@@ -98,6 +114,11 @@ export const extractObservationsV2: AITask<
         ? `Research questions:\n- ${i.researchQuestions.join('\n- ')}`
         : null,
       i.existing.length ? `Existing observations:\n- ${i.existing.join('\n- ')}` : null,
+      i.notes?.length
+        ? `Researcher notes (context only, not evidence):\n${i.notes
+            .map((n) => `- ${n.at ? `[${n.at}] ` : ''}${n.text}`)
+            .join('\n')}`
+        : null,
       'Evidence:',
       i.evidence
         .map((e, n) => `[${ref('E', n)}] ${e.participant ?? 'Unattributed'}: ${e.text}`)

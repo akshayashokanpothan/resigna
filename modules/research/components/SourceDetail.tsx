@@ -35,6 +35,7 @@ import { ExtractionStatus } from './ExtractionStatus';
 import { researchService } from '../services/research.service';
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog';
 import { EditSourceDialog } from './EditSourceDialog';
+import { ResearcherNotes } from './ResearcherNotes';
 
 interface SourceDetailProps {
   projectId: string;
@@ -219,6 +220,10 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
           Keep this source out of analysis. You can delete {participant.label} with all their data
           from the project’s Participants tab.
         </Notification>
+      )}
+
+      {src.contentText && src.status === 'ready' && (
+        <ResearcherNotes source={src} readOnly={readOnly} />
       )}
 
       {src.contentText && src.status === 'ready' ? (
