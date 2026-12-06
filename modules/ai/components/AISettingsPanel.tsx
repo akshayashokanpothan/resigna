@@ -162,7 +162,7 @@ function AISettingsForm({
         <div className="flex flex-col gap-3">
           <Switch
             label="Use Motif (early access)"
-            description={`Better suggestions from an AI model instead of Resigna Basic's word rules. Powered by ${EARLY_ACCESS_PROVIDER}. Off by default.`}
+            description="Better suggestions from an AI model instead of Resigna Basic's word rules. Off by default."
             checked={earlyAccess}
             onCheckedChange={(on) => {
               setEarlyAccess(on);

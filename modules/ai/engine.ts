@@ -9,9 +9,9 @@ interface Engine {
 /** Shown on every plan when a Beta engine is on (never on production). */
 const BETA_ENGINES: Record<string, Omit<Engine, 'planName'>> = {
   sarvam: {
-    name: 'Sarvam',
+    name: 'Motif',
     about:
-      'This Beta build runs AI on Sarvam (sarvam-105b), an Indian AI company’s model, to test the AI features. Only text that passes your consent rules is sent.',
+      'This Beta build runs AI on Motif, Resigna’s AI engine, to test the AI features. Only text that passes your consent rules is sent.',
   },
   openai: {
     name: 'OpenAI',
@@ -61,7 +61,7 @@ export const EARLY_ACCESS_ENGINE: Engine = {
   name: 'Motif',
   planName: 'Early access',
   about:
-    'Motif, Resigna’s AI engine, reads your sources to suggest quotes, observations and tags. Powered by Sarvam, an Indian AI company. Only text that passes your consent rules is sent to it. It is an early-access engine, so expect rough edges and edit suggestions freely.',
+    'Motif, Resigna’s AI engine, reads your sources to suggest quotes, observations and tags. Only text that passes your consent rules is sent to it. It is an early-access engine, so expect rough edges and edit suggestions freely.',
 };
 
 /** The provider behind Motif, named wherever people agree to send text to it. */
