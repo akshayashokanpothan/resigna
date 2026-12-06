@@ -49,13 +49,17 @@ export function SettingsRow({
         className,
       )}
     >
-      <div className="min-w-0">
+      <div className="min-w-0 max-sm:max-w-full">
         <Label htmlFor={htmlFor} className="block text-[13px] font-medium text-fg">
           {label}
         </Label>
         {description && <p className="mt-0.5 text-xs text-fg-secondary">{description}</p>}
       </div>
-      {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
+      {children && (
+        <div className="flex shrink-0 items-center gap-2 max-sm:max-w-full max-sm:flex-wrap">
+          {children}
+        </div>
+      )}
     </div>
   );
 }
