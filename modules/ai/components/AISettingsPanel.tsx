@@ -14,7 +14,7 @@ import { Notification } from '@/shared/components/Notification';
 import { Skeleton } from '@/shared/components/Skeleton';
 import { toast } from '@/shared/utils/toast';
 import { loadAISettings, saveAISettings, spendThisMonth } from '../repositories/ai.repository';
-import { AI_ENGINES, EARLY_ACCESS_ENGINE, EARLY_ACCESS_PROVIDER } from '../engine';
+import { AI_ENGINES, EARLY_ACCESS_ENGINE } from '../engine';
 
 /** Whether this server can run early-access AI (it has the engine's key). */
 const EARLY_ACCESS_AVAILABLE = process.env.NEXT_PUBLIC_EARLY_ACCESS_AI === '1';
@@ -172,16 +172,16 @@ function AISettingsForm({
           {earlyAccess && !initialEarlyAccess && (
             <Notification tone="warning" title="Before you turn this on">
               <p>
-                Motif sends text from your sources to {EARLY_ACCESS_PROVIDER}, an AI company outside
-                Resigna. Only text that passes your consent rules is sent: never participants who
-                withdrew, and participants with limited or pending consent, or sensitive sources,
-                only where a study allows it. It sees participant codes, never names. It is an
-                early-access engine, so suggestions can be wrong; nothing is saved until a person
-                accepts it. You can turn it off at any time.
+                Motif sends text from your sources to its AI provider, a company outside Resigna
+                (named on our Privacy page). Only text that passes your consent rules is sent: never
+                participants who withdrew, and participants with limited or pending consent, or
+                sensitive sources, only where a study allows it. It sees participant codes, never
+                names. It is an early-access engine, so suggestions can be wrong; nothing is saved
+                until a person accepts it. You can turn it off at any time.
               </p>
               <div className="mt-2">
                 <Checkbox
-                  label={`I am allowed to share this workspace's research text with ${EARLY_ACCESS_PROVIDER}.`}
+                  label={`I am allowed to share this workspace's research text with Motif's AI provider.`}
                   checked={consented}
                   onChange={(e) => setConsented(e.target.checked)}
                 />

@@ -24,7 +24,7 @@ Follows the [AI Implementation Plan v1.0](https://claude.ai/artifact/LTT3TumQ5Sx
 
 ## Naming rule: engine names, never vendors
 
-People only see the engine names **Resigna Basic** (Free), **Motif** (Pro) and **Chorus** (Atlas). Never print a vendor or model name (Sarvam, Claude, Gemini, OpenAI, `sarvam-105b`) in any UI string, toast, progress step, error, email or doc. Set a provider's `name` to its engine name, and show `engine.name` from `engine.ts`. Env vars, adapter ids and code comments may keep vendor names. The only exceptions are the consent note and the privacy page, which name who receives the text. `naming/vendor-names.test.ts` fails on a new vendor name in app strings; its `ALLOWED` list holds those exceptions and the known leaks marked TODO.
+People only see the engine names **Resigna Basic** (Free), **Motif** (Pro) and **Chorus** (Atlas). Never print a vendor or model name (Sarvam, Claude, Gemini, OpenAI, `sarvam-105b`) in any UI string, toast, progress step, error, email or doc. Set a provider's `name` to its engine name, and show `engine.name` from `engine.ts`. Env vars, adapter ids and code comments may keep vendor names. The only exception is the privacy page, which names the providers behind each engine. `naming/vendor-names.test.ts` fails on a new vendor name in app strings; its `ALLOWED` list holds those exceptions and the known leaks marked TODO.
 
 ## Phase 4a: suggestions on a source
 

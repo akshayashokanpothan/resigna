@@ -35,10 +35,10 @@ const PLAN_ENGINES: Record<WorkspacePlan, Engine> = {
       'Resigna Basic finds quotes by the words people use for problems, needs, habits, workarounds and feelings, and groups them by shared words. It runs inside Resigna, sends nothing to an AI company and costs nothing. Its suggestions are simpler than Claude’s, so edit them freely.',
   },
   paid: {
-    name: 'Claude',
+    name: 'Motif',
     planName: 'Paid plan',
     about:
-      'Claude, by Anthropic, reads the source and suggests what to keep. Only text that passes your consent rules is sent, and each run’s cost counts toward the monthly limit.',
+      'Motif, Resigna’s AI engine, reads the source and suggests what to keep. Only text that passes your consent rules is sent, and each run’s cost counts toward the monthly limit.',
   },
 };
 
@@ -63,6 +63,3 @@ export const EARLY_ACCESS_ENGINE: Engine = {
   about:
     'Motif, Resigna’s AI engine, reads your sources to suggest quotes, observations and tags. Only text that passes your consent rules is sent to it. It is an early-access engine, so expect rough edges and edit suggestions freely.',
 };
-
-/** The provider behind Motif, named wherever people agree to send text to it. */
-export const EARLY_ACCESS_PROVIDER = 'Sarvam';

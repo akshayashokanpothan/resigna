@@ -6,23 +6,15 @@ import { describe, expect, it } from 'vitest';
  * Naming rule (Akshay, 6 Dec 2026): people only ever see the engine names Resigna Basic
  * (Free), Motif (Pro) and Chorus (Atlas), never the vendor or model behind them. This
  * scans app code for vendor names inside string literals and fails on a new one.
- * Add a file to ALLOWED only for a consent note or the privacy page, or, with a TODO, a
+ * Add a file to ALLOWED only for a privacy page, or, with a TODO, a
  * leak that is already known and waits for a decision.
  */
 const VENDORS = /\b(Sarvam|Claude|Gemini|OpenAI|Anthropic)\b/;
 
 const ALLOWED: Record<string, string> = {
-  'modules/ai/engine.ts':
-    'TODO: paid "Claude" and the openai/gemini test engines; consent EARLY_ACCESS_PROVIDER',
-  'modules/ai/components/AISettingsPanel.tsx': 'consent note names the company receiving text',
-  'modules/ai/providers/anthropic.provider.ts':
-    'TODO: provider.name "Claude" shows in progress steps',
-  'modules/ai/providers/openai-compatible.provider.ts':
-    'TODO: openai/gemini preset names (test engines)',
-  'modules/billing/domain/plans.ts':
-    'TODO: plan copy names Claude; billing is held, rename with 8c',
-  'modules/billing/domain/state.ts': 'TODO: billing copy names Claude; rename with 8c',
-  'app/(marketing)/privacy': 'privacy page may name processors',
+  'modules/ai/engine.ts': 'TODO: the openai/gemini test engines (never on production)',
+  'modules/ai/providers/openai-compatible.provider.ts': 'TODO: openai/gemini preset names',
+  'app/(marketing)/privacy': 'privacy page names the providers behind each engine',
 };
 
 function files(dir: string, out: string[] = []): string[] {
