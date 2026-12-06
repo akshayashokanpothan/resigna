@@ -31,7 +31,8 @@ const INR_PER_USD = 88;
 
 export const SARVAM_PRESET: OpenAICompatiblePreset = {
   id: 'sarvam',
-  name: 'Sarvam',
+  // Shown to people (progress steps, errors): Sarvam runs Motif behind the scenes.
+  name: 'Motif',
   endpoint: 'https://api.sarvam.ai/v2/chat/completions',
   keyHeader: 'api-subscription-key',
   // sarvam-105b is the main model. Compare others with SARVAM_MODEL_* (docs.sarvam.ai/api/token-factory).
