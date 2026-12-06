@@ -13,6 +13,7 @@ import type {
   CreateSourceInput,
   ParticipantInput,
   SourceMetadataInput,
+  SourceNotesInput,
   StudyInput,
 } from '../types/research.types';
 
@@ -61,6 +62,15 @@ export function useSources(projectId: string, studyId?: string) {
   return useQuery({
     queryKey: keys.sources(projectId, studyId),
     queryFn: () => researchService().listSources({ projectId, studyId }),
+  });
+}
+
+/** A source's researcher notes (their own evidence type, never participant quotes). */
+export function useSourceNotes(projectId: string, sourceId: string | undefined) {
+  return useQuery({
+    queryKey: keys.sourceNotes(projectId, sourceId ?? ''),
+    queryFn: () => researchService().listSourceNotes(sourceId!),
+    enabled: !!sourceId,
   });
 }
 
@@ -176,6 +186,18 @@ export function useSaveStudy(projectId: string) {
       toast.success(args.id ? 'Study updated' : 'Study created');
     },
     onError: (error) => toast.error('Could not save the study. Please try again.', error),
+  });
+}
+
+export function useSaveSourceNotes(projectId: string, sourceId: string) {
+  const invalidate = useInvalidateProject(projectId);
+  return useMutation({
+    mutationFn: (input: SourceNotesInput) => researchService().saveSourceNotes(sourceId, input),
+    onSuccess: (_void, input) => {
+      void invalidate();
+      toast.success(input.notesText.trim() ? 'Researcher notes saved' : 'Researcher notes removed');
+    },
+    onError: (error) => toast.error('Could not save the notes. Please try again.', error),
   });
 }
 

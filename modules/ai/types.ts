@@ -92,6 +92,16 @@ export interface EligibleEvidence {
   validationStatus: string;
 }
 
+/** A researcher note as AI is allowed to see it (ai_eligible_notes): context only, never evidence. */
+export interface EligibleNote {
+  noteId: string;
+  sourceId: string;
+  studyId: string;
+  participantLabel: string | null;
+  content: string;
+  startMs: number | null;
+}
+
 /** A part of a source AI may read (ai_eligible_segments): consent-filtered, pseudonymous. */
 export interface EligibleSegment {
   segmentId: string;

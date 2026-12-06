@@ -7,6 +7,8 @@ import type {
   ResearchSourceSummary,
   SearchResults,
   SourceMetadataInput,
+  SourceNote,
+  SourceNotesInput,
   Study,
   StudyInput,
 } from '../types/research.types';
@@ -35,6 +37,10 @@ export interface ResearchRepository {
   createSource(input: CreateSourceInput): Promise<ResearchSourceSummary>;
   updateSourceMetadata(id: string, input: SourceMetadataInput): Promise<ResearchSourceSummary>;
   deleteSource(id: string): Promise<void>;
+  /** Researcher notes on a source: their own evidence type, never participant quotes. */
+  listSourceNotes(sourceId: string): Promise<SourceNote[]>;
+  /** Replaces the source's notes. An empty text clears them. */
+  saveSourceNotes(sourceId: string, input: SourceNotesInput): Promise<void>;
   /** Reads the source's text and segments it on the server (a background job). */
   extractSource(id: string): Promise<{ status: string; errorMessage: string | null }>;
   /** A short-lived link to download the original uploaded file. */

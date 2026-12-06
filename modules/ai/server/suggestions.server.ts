@@ -5,6 +5,7 @@ import { getAIProvider } from '../providers';
 import {
   loadAISettings,
   loadEligibleEvidence,
+  loadEligibleNotes,
   loadEligibleSegments,
 } from '../repositories/ai.repository';
 import { analyzeSourceV1, segmentIdOf, type AnalyzeSourceInput } from '../tasks/analyze-source.v1';
@@ -13,6 +14,7 @@ import { evidenceIdOfTag, suggestTagsV1, TAG_CATEGORIES } from '../tasks/suggest
 import { locateQuote } from '../text/locate';
 import { findPatternPii, maskRanges } from '../text/pii-patterns';
 import type { EligibleSegment } from '../types';
+import { formatClock } from '@/modules/research/domain/notes.domain';
 import { AIRunError } from './pipeline';
 import { runAITask } from './run-task.server';
 
@@ -525,10 +527,19 @@ async function suggestObservations(ctx: RunContext) {
         .eq('study_id', source.studyId)
         .neq('validation_status', 'rejected')
         .limit(200);
+      // Researcher notes on this source, through the consent filter and the study's switch.
+      const notes = (await loadEligibleNotes(supabase, source.projectId, source.studyId))
+        .filter((n) => n.sourceId === source.id)
+        .slice(0, 100)
+        .map((n) => ({
+          at: n.startMs === null ? null : formatClock(n.startMs),
+          text: n.content,
+        }));
       return {
         studyGoal: source.studyGoal,
         researchQuestions: source.researchQuestions,
         existing: (existingRows ?? []).map((r) => r.content as string),
+        ...(notes.length ? { notes } : {}),
         evidence: evidence.map((e) => ({
           id: e.evidenceId,
           participant: e.participantLabel,
@@ -592,7 +603,8 @@ async function suggestObservations(ctx: RunContext) {
           content: o.content,
           origin: 'ai',
           validation_status: 'suggested',
-          ai_rationale: o.why,
+          ai_rationale:
+            o.usedNotes && input.notes?.length ? `${o.why} (From researcher notes.)` : o.why,
           ai_run_id: run.runId,
           ai_original: { kind: o.kind, content: o.content },
           created_by: userId,

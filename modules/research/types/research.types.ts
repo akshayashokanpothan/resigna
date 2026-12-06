@@ -51,6 +51,8 @@ export interface Study {
   aiIncludeLimitedConsent: boolean;
   /** AI may use this study's sources marked sensitive. */
   aiIncludeSensitiveSources: boolean;
+  /** AI may read researcher notes attached to this study's sources. */
+  aiIncludeResearcherNotes: boolean;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
@@ -66,6 +68,7 @@ export interface StudyInput {
   endsOn: string | null;
   aiIncludeLimitedConsent: boolean;
   aiIncludeSensitiveSources: boolean;
+  aiIncludeResearcherNotes: boolean;
 }
 
 export interface Participant {
@@ -112,6 +115,10 @@ export interface ResearchSource extends ResearchSourceSummary {
   /** Why reading the text failed, in words a researcher can act on. */
   errorMessage: string | null;
   normalizedAt: string | null;
+  /** What the researcher pasted or uploaded as notes; null when there are none. */
+  notesText: string | null;
+  /** Notes start with a time (12:40) that anchors them to the transcript. */
+  notesHaveTimestamps: boolean;
 }
 
 export interface SourceMetadataInput {
@@ -149,4 +156,24 @@ export interface SearchResults {
     /** A short piece of the source text around the match, when the match is in the text. */
     snippet: string | null;
   }[];
+}
+
+/** One line of a source's researcher notes. Never participant evidence. */
+export interface SourceNote {
+  id: string;
+  sourceId: string;
+  ordinal: number;
+  content: string;
+  /** Milliseconds into the interview, when the note has a time. */
+  startMs: number | null;
+  /** The transcript segment the note sits at, when it could be anchored. */
+  anchorSegmentId: string | null;
+  /** A short piece of the transcript at that moment, for display. */
+  anchorSnippet: string | null;
+}
+
+export interface SourceNotesInput {
+  /** The raw text, kept so it can be edited later. Empty clears the notes. */
+  notesText: string;
+  notesHaveTimestamps: boolean;
 }
