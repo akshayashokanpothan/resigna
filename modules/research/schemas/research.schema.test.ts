@@ -11,6 +11,7 @@ const study = {
   endsOn: '',
   aiIncludeLimitedConsent: false,
   aiIncludeSensitiveSources: false,
+  aiIncludeResearcherNotes: true,
 };
 
 describe('studyFormSchema', () => {
