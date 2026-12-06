@@ -164,7 +164,7 @@ export function designModel(
   // The "not in a column" column only shows when a line is in it.
   let columns = columnsLayout ? stages.map((s) => s.name || 'Untitled') : [];
   if (columnsLayout) {
-    const loose = sections.some((s) => (s.cells.at(-1) ?? []).length > 0);
+    const loose = sections.some((s) => (s.cells[s.cells.length - 1] ?? []).length > 0);
     if (loose || columns.length === 0) columns = [...columns, template.stages?.none ?? 'Other'];
     else for (const s of sections) s.cells.pop();
   }
