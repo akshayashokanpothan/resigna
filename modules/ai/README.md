@@ -22,6 +22,10 @@ Follows the [AI Implementation Plan v1.0](https://claude.ai/artifact/LTT3TumQ5Sx
 - No SDK calls outside a provider in this module. Components never call AI.
 - AI output is saved as `origin = 'ai'`, `validation_status = 'suggested'` with `ai_rationale` and `ai_run_id`; a person accepts it.
 
+## Naming rule: engine names, never vendors
+
+People only see the engine names **Resigna Basic** (Free), **Motif** (Pro) and **Chorus** (Atlas). Never print a vendor or model name (Sarvam, Claude, Gemini, OpenAI, `sarvam-105b`) in any UI string, toast, progress step, error, email or doc. Set a provider's `name` to its engine name, and show `engine.name` from `engine.ts`. Env vars, adapter ids and code comments may keep vendor names. The only exception is the privacy page, which names the providers behind each engine. `naming/vendor-names.test.ts` fails on a new vendor name in app strings; its `ALLOWED` list holds those exceptions and the known leaks marked TODO.
+
 ## Phase 4a: suggestions on a source
 
 - **Engines by plan.** `workspace_plans.plan` (migration 0013) is `free` (default, no row needed) or `paid`. Members can read it; only the service role or the SQL editor can change it until billing exists. `providers/index.ts` picks the engine: paid + `ANTHROPIC_API_KEY` on the server gives Claude, everything else gives Resigna Basic. Labels for the app are in `engine.ts`.
