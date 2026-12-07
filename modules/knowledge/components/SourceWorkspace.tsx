@@ -79,6 +79,11 @@ export function SourceWorkspace({
   const [editingSuggestion, setEditingSuggestion] = useState<Observation | null>(null);
 
   const [pickedTab, setTab] = useState<string | null>(null);
+  // Asks the suggestions list to show the kind that was just requested (observations, tags…).
+  const [filterRequest, setFilterRequest] = useState<{
+    kind: 'evidence' | 'observations' | 'tags' | null;
+    n: number;
+  }>({ kind: null, n: 0 });
   const [focused, setFocused] = useState<string | null>(searchParams.get('evidence'));
   const [observationFor, setObservationFor] = useState<
     | { kind: 'selection'; selection: TextSelection }
@@ -213,7 +218,14 @@ export function SourceWorkspace({
         ) : (
           <>
             {!readOnly && (
-              <AIActionBar projectId={projectId} sourceId={source.id} onRan={() => setTab('ai')} />
+              <AIActionBar
+                projectId={projectId}
+                sourceId={source.id}
+                onRan={(kind) => {
+                  setTab('ai');
+                  setFilterRequest((r) => ({ kind, n: r.n + 1 }));
+                }}
+              />
             )}
             {!readOnly &&
               onReprocess &&
@@ -314,6 +326,7 @@ export function SourceWorkspace({
                     sourceId={source.id}
                     participantLabels={participantLabels}
                     focusedId={focused}
+                    filterRequest={filterRequest}
                     onFocusEvidence={focusEvidence}
                     onEditObservation={setEditingSuggestion}
                     readOnly={readOnly}
