@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { Check, EyeOff, MessageSquarePlus, Pencil, Quote, Tag as TagIcon, X } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
+import { useBrief } from '@/modules/brief';
+import { describeBriefTag, type AiBrief } from '@/modules/brief/domain/brief-context';
 import {
   AITag,
   SUGGESTION_LIST,
@@ -61,6 +63,18 @@ function Why({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** How a suggestion relates to the project brief: which question, which assumption, or outside. */
+function BriefChip({ tag, brief }: { tag: Observation['briefTag']; brief: AiBrief | null }) {
+  const label = tag ? describeBriefTag(tag, brief) : null;
+  if (!tag || !label) return null;
+  const tone = tag.stance === 'contradicts' ? 'warning' : tag.outside ? 'neutral' : 'info';
+  return (
+    <div>
+      <Badge tone={tone}>{label}</Badge>
+    </div>
+  );
+}
+
 function SectionHeader({
   icon: Icon,
   title,
@@ -100,6 +114,15 @@ export function AISuggestionsPanel({
 }: AISuggestionsPanelProps) {
   const { user } = useCurrentUser();
   const suggestions = useSourceSuggestions(projectId, sourceId);
+  const brief = useBrief(projectId).data;
+  const aiBrief: AiBrief | null = brief
+    ? {
+        questions: brief.researchQuestions,
+        decision: brief.decision || null,
+        goal: brief.goal || null,
+        hypotheses: brief.hypotheses,
+      }
+    : null;
   const review = useReviewSuggestions(projectId, user?.id);
 
   const [picked, setPicked] = useState<SuggestionFilter>('all');
@@ -324,6 +347,7 @@ export function AISuggestionsPanel({
                       }
                     >
                       <p className="type-body-sm text-fg">{o.content}</p>
+                      <BriefChip tag={o.briefTag} brief={aiBrief} />
                       {o.aiRationale && <Why>{o.aiRationale}</Why>}
                       <ul
                         className="flex flex-col gap-1 border-l-2 border-accent-border pl-2"

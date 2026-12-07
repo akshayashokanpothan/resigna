@@ -41,6 +41,18 @@ const input = z.object({
     .array(z.object({ at: z.string().nullable(), text: z.string().min(1) }))
     .max(100)
     .optional(),
+  /**
+   * The project brief: what the team wants to understand and what they already believe.
+   * Context only: it steers attention, it is never evidence and can't be cited.
+   */
+  brief: z
+    .object({
+      questions: z.array(z.string()).max(10),
+      decision: z.string().nullable(),
+      goal: z.string().nullable(),
+      hypotheses: z.array(z.object({ id: z.string(), text: z.string() })).max(20),
+    })
+    .optional(),
 });
 
 const output = z.object({
@@ -62,6 +74,20 @@ const output = z.object({
           .boolean()
           .optional()
           .describe('True only when the researcher notes shaped this observation.'),
+        relevantTo: z
+          .string()
+          .optional()
+          .describe(
+            'Only with a brief: "Q1", "Q2"… for the brief question it helps answer, or "outside".',
+          ),
+        hypothesis: z
+          .object({
+            id: z.string(),
+            stance: z.enum(['supports', 'contradicts', 'nuance']),
+          })
+          .nullable()
+          .optional()
+          .describe('Only with a brief: an assumption this evidence bears on, and how.'),
       }),
     )
     .max(25),
@@ -104,6 +130,14 @@ export const extractObservationsV2: AITask<
     'only as context to understand the evidence, never cite them, never treat them as what',
     'a participant said, and never suggest an observation the evidence does not support.',
     'Set usedNotes true only when a note really shaped an observation.',
+    'When a project brief is given, it tells you what the team wants to learn. Prefer',
+    'observations that bear on it, but still report other things the evidence clearly shows',
+    'and mark them relevantTo "outside". Set relevantTo to the brief question (Q1, Q2…) an',
+    'observation helps answer. When the evidence bears on one of the listed assumptions (h1,',
+    'h2…), set hypothesis to that id and say whether it supports, contradicts or adds nuance.',
+    'Treat contradicting evidence with the same care as supporting evidence. The brief is not',
+    'evidence: never cite it, never treat an assumption as true, and never change or invent a',
+    'quote to fit it.',
     'Do not repeat existing observations. Participants are pseudonyms;',
     'never guess who they are. Return an empty list when nothing fits.',
   ].join('\n'),
@@ -112,6 +146,21 @@ export const extractObservationsV2: AITask<
       i.studyGoal ? `Study goal: ${i.studyGoal}` : null,
       i.researchQuestions.length
         ? `Research questions:\n- ${i.researchQuestions.join('\n- ')}`
+        : null,
+      i.brief
+        ? [
+            'Project brief (context only, not evidence):',
+            i.brief.goal ? `Goal: ${i.brief.goal}` : null,
+            i.brief.decision ? `Decision it informs: ${i.brief.decision}` : null,
+            i.brief.questions.length
+              ? `Questions:\n${i.brief.questions.map((q, n) => `Q${n + 1}. ${q}`).join('\n')}`
+              : null,
+            i.brief.hypotheses.length
+              ? `Assumptions:\n${i.brief.hypotheses.map((h) => `${h.id}. ${h.text}`).join('\n')}`
+              : null,
+          ]
+            .filter(Boolean)
+            .join('\n')
         : null,
       i.existing.length ? `Existing observations:\n- ${i.existing.join('\n- ')}` : null,
       i.notes?.length

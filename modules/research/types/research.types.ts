@@ -53,6 +53,8 @@ export interface Study {
   aiIncludeSensitiveSources: boolean;
   /** AI may read researcher notes attached to this study's sources. */
   aiIncludeResearcherNotes: boolean;
+  /** The study uses the project brief as AI context (default). Off: it stands on its own goal and questions. */
+  useProjectBrief: boolean;
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
@@ -69,6 +71,7 @@ export interface StudyInput {
   aiIncludeLimitedConsent: boolean;
   aiIncludeSensitiveSources: boolean;
   aiIncludeResearcherNotes: boolean;
+  useProjectBrief: boolean;
 }
 
 export interface Participant {

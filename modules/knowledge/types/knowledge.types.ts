@@ -84,6 +84,8 @@ export interface ObservationEvidence {
   stance: 'supports' | 'contradicts' | 'context';
 }
 
+import type { BriefTag } from '@/modules/brief/domain/brief-context';
+
 export interface Observation {
   id: string;
   projectId: string;
@@ -93,6 +95,8 @@ export interface Observation {
   origin: Origin;
   validationStatus: ValidationStatus;
   aiRationale: string | null;
+  /** How the AI related this to the project brief (only when the project had one). */
+  briefTag?: BriefTag | null;
   createdAt: string;
   tags: Tag[];
   evidence: ObservationEvidence[];

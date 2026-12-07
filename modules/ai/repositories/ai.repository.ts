@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { withoutOffLimits, type AiBrief } from '@/modules/brief/domain/brief-context';
 import {
   DEFAULT_AI_SETTINGS,
   type EligibleEvidence,
@@ -15,6 +16,58 @@ type Row = Record<string, unknown>;
  * client; RLS applies to the first two.
  */
 
+/**
+ * The project's off-limits topics (from its brief). The AI never reads text that mentions
+ * them: every loader below drops matching rows, and the task pipeline only accepts evidence
+ * ids that come back from these loaders, so a prompt can't bring them back.
+ */
+export async function loadOffLimits(
+  supabase: SupabaseClient,
+  projectId: string,
+): Promise<string[]> {
+  const { data } = await supabase
+    .from('project_briefs')
+    .select('off_limits')
+    .eq('project_id', projectId)
+    .maybeSingle();
+  return ((data as Row | null)?.['off_limits'] as string[] | null) ?? [];
+}
+
+/**
+ * The brief as the AI may see it. Null when the project has none, it is empty, or the study
+ * stands on its own goal and questions (brief_mode = 'own').
+ */
+export async function loadBriefForAi(
+  supabase: SupabaseClient,
+  projectId: string,
+  studyId?: string | null,
+): Promise<AiBrief | null> {
+  const { data } = await supabase
+    .from('project_briefs')
+    .select('research_questions, decision, goal, hypotheses')
+    .eq('project_id', projectId)
+    .maybeSingle();
+  if (!data) return null;
+  if (studyId) {
+    const { data: study } = await supabase
+      .from('studies')
+      .select('brief_mode')
+      .eq('id', studyId)
+      .maybeSingle();
+    if ((study as Row | null)?.['brief_mode'] === 'own') return null;
+  }
+  const row = data as Row;
+  const brief: AiBrief = {
+    questions: (row['research_questions'] as string[] | null) ?? [],
+    decision: (row['decision'] as string | null) ?? null,
+    goal: (row['goal'] as string | null) ?? null,
+    hypotheses: (row['hypotheses'] as { id: string; text: string }[] | null) ?? [],
+  };
+  const empty =
+    brief.questions.length === 0 && !brief.decision && !brief.goal && brief.hypotheses.length === 0;
+  return empty ? null : brief;
+}
+
 /** Evidence AI may use, through the ai_eligible_evidence() consent filter (migration 0012). */
 export async function loadEligibleEvidence(
   supabase: SupabaseClient,
@@ -26,7 +79,7 @@ export async function loadEligibleEvidence(
     p_study_id: studyId ?? null,
   });
   if (error) throw new Error(`could not load eligible evidence: ${error.message}`);
-  return ((data ?? []) as Row[]).map((r) => ({
+  const mapped = ((data ?? []) as Row[]).map((r) => ({
     evidenceId: r['evidence_id'] as string,
     sourceId: r['source_id'] as string,
     studyId: r['study_id'] as string,
@@ -39,6 +92,7 @@ export async function loadEligibleEvidence(
     speaker: (r['speaker'] as string | null) ?? null,
     validationStatus: (r['validation_status'] as string | undefined) ?? 'accepted',
   }));
+  return withoutOffLimits(mapped, (e) => e.content, await loadOffLimits(supabase, projectId)).kept;
 }
 
 /**
@@ -55,7 +109,7 @@ export async function loadEligibleNotes(
     p_study_id: studyId ?? null,
   });
   if (error) throw new Error(`could not load eligible notes: ${error.message}`);
-  return ((data ?? []) as Row[]).map((r) => ({
+  const mapped = ((data ?? []) as Row[]).map((r) => ({
     noteId: r['note_id'] as string,
     sourceId: r['source_id'] as string,
     studyId: r['study_id'] as string,
@@ -63,6 +117,7 @@ export async function loadEligibleNotes(
     content: r['content'] as string,
     startMs: (r['start_ms'] as number | null) ?? null,
   }));
+  return withoutOffLimits(mapped, (n) => n.content, await loadOffLimits(supabase, projectId)).kept;
 }
 
 /** A source's segments AI may read, through ai_eligible_segments() (migration 0013). */
@@ -71,6 +126,12 @@ export async function loadEligibleSegments(
   sourceId: string,
 ): Promise<EligibleSegment[]> {
   const all: EligibleSegment[] = [];
+  const { data: src } = await supabase
+    .from('research_sources')
+    .select('project_id')
+    .eq('id', sourceId)
+    .maybeSingle();
+  const offLimits = src ? await loadOffLimits(supabase, (src as Row)['project_id'] as string) : [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .rpc('ai_eligible_segments', { p_source_id: sourceId })
@@ -92,7 +153,7 @@ export async function loadEligibleSegments(
         content: r['content'] as string,
       })),
     );
-    if (rows.length < 1000) return all;
+    if (rows.length < 1000) return withoutOffLimits(all, (x) => x.content, offLimits).kept;
   }
 }
 
@@ -181,4 +242,21 @@ export async function spendThisMonth(
   });
   if (error) throw new Error(`could not load AI spend: ${error.message}`);
   return Number(data ?? 0);
+}
+
+/** A study's goal and questions plus the project brief's, without repeats. The brief is context only. */
+export function withBriefContext(
+  studyGoal: string | null,
+  questions: string[],
+  brief: AiBrief | null,
+): { studyGoal: string | null; researchQuestions: string[] } {
+  if (!brief) return { studyGoal, researchQuestions: questions };
+  const seen = new Set<string>();
+  const researchQuestions = [...questions, ...brief.questions].filter((q) => {
+    const k = q.trim().toLowerCase();
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  return { studyGoal: studyGoal ?? brief.goal ?? brief.decision, researchQuestions };
 }

@@ -1,7 +1,11 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAIProvider } from '../providers';
-import { loadAISettings, loadEligibleEvidence } from '../repositories/ai.repository';
+import {
+  loadAISettings,
+  loadBriefForAi,
+  loadEligibleEvidence,
+} from '../repositories/ai.repository';
 import {
   contradictionSides,
   contradictionThemeId,
@@ -102,8 +106,13 @@ export async function runGapCheck(
       }
       const ids = new Set(accepted.map((e) => e.evidenceId));
       const input: FindGapsInput = {
+        // The study questions plus the project brief's: a gap card then says which brief
+        // question the evidence doesn't answer yet.
         researchQuestions: [
-          ...new Set(studies.flatMap((s) => (s['research_questions'] as string[] | null) ?? [])),
+          ...new Set([
+            ...studies.flatMap((s) => (s['research_questions'] as string[] | null) ?? []),
+            ...((await loadBriefForAi(supabase, args.projectId))?.questions ?? []),
+          ]),
         ]
           .map((q) => q.trim())
           .filter(Boolean)
