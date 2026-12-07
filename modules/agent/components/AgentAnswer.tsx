@@ -6,6 +6,7 @@ import { Badge } from '@/shared/components/Badge';
 import { LogoSymbol } from '@/shared/components/Logo';
 import { SignalTrace } from '@/shared/components/SignalTrace';
 import { ROUTES } from '@/shared/constants/routes';
+import { AskAnswerBody } from './AskAnswerBody';
 import type { AgentTurn } from '../hooks/use-agent';
 
 const heading = 'mb-1.5 flex items-center gap-1.5 type-caption font-medium text-fg-secondary';
@@ -47,6 +48,7 @@ export function AgentAnswer({ turn, onRetry }: { turn: AgentTurn; onRetry: () =>
               </button>
             </p>
           )}
+          {turn.ask && <AskAnswerBody ask={turn.ask} />}
           {a && (
             <>
               <p className="text-sm leading-6 text-fg">{a.lead}</p>

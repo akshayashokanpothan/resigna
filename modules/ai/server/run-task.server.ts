@@ -27,6 +27,8 @@ export async function runAITask<I, O>(
     provider: AIProvider;
     /** Set when the task reads a source's text: its segments are checked against the consent filter. */
     sourceId?: string;
+    /** Other projects whose eligible evidence the input may hold (workspace-wide Ask). */
+    alsoEligibleProjectIds?: string[];
   },
 ) {
   const { data: project, error } = await supabase
@@ -98,8 +100,11 @@ export async function runAITask<I, O>(
     guards: {
       settings: () => loadAISettings(supabase, workspaceId),
       spend: () => spendThisMonth(supabase, workspaceId),
-      eligibleEvidenceIds: async () =>
-        new Set((await loadEligibleEvidence(supabase, args.projectId)).map((e) => e.evidenceId)),
+      eligibleEvidenceIds: async () => {
+        const projectIds = [args.projectId, ...(args.alsoEligibleProjectIds ?? [])];
+        const lists = await Promise.all(projectIds.map((id) => loadEligibleEvidence(supabase, id)));
+        return new Set(lists.flat().map((e) => e.evidenceId));
+      },
       eligibleSegmentIds: async () =>
         args.sourceId
           ? new Set((await loadEligibleSegments(supabase, args.sourceId)).map((s) => s.segmentId))

@@ -2,6 +2,7 @@ import type { AIProvider, AITask, AIUsage, WorkspaceAISettings } from '../types'
 
 /** Why an AI run did not happen or was not accepted. */
 export type AIRunErrorCode =
+  | 'plan_required'
   | 'ai_disabled'
   | 'cap_reached'
   | 'invalid_input'
