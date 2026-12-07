@@ -1,7 +1,11 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAIProvider } from '../providers';
-import { loadAISettings, loadEligibleEvidence } from '../repositories/ai.repository';
+import {
+  loadAISettings,
+  loadBriefForAi,
+  loadEligibleEvidence,
+} from '../repositories/ai.repository';
 import {
   draftInsightsV1,
   insightContradictIds,
@@ -133,8 +137,12 @@ export async function runInsightDrafts(
         ...[...accepted.values()].filter((e) => !inThemes.has(e.evidenceId)),
       ].slice(0, MAX_EVIDENCE);
       const kept = new Set(ordered.map((e) => e.evidenceId));
+      const brief = await loadBriefForAi(supabase, args.projectId);
+      const studyGoal: string | null =
+        studies.length === 1 ? ((studies[0]!['goal'] as string | null) ?? null) : null;
       const input: DraftInsightsInput = {
-        studyGoal: studies.length === 1 ? ((studies[0]!['goal'] as string | null) ?? null) : null,
+        // The decision the brief says this informs gives insight wording a direction.
+        studyGoal: studyGoal ?? brief?.decision ?? brief?.goal ?? null,
         totalParticipants: participants,
         existing: insights.map((i) => i['statement'] as string),
         evidence: ordered.map((e) => ({

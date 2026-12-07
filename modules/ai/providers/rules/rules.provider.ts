@@ -263,7 +263,31 @@ export function extractObservations(i: ExtractObservationsV2Input): ExtractObser
     words: [...new Set(keywords(e.text))],
   }));
   const existing = new Set(i.existing.map((s) => s.toLowerCase()));
-  const study = new Set(keywords([i.studyGoal ?? '', ...i.researchQuestions].join(' ')));
+  const study = new Set(
+    keywords(
+      [
+        i.studyGoal ?? '',
+        ...i.researchQuestions,
+        ...(i.brief ? [i.brief.goal ?? '', i.brief.decision ?? '', ...i.brief.questions] : []),
+      ].join(' '),
+    ),
+  );
+  // Resigna Basic only matches words: it says which brief question an observation shares the
+  // most words with, or "outside". It never judges supports or contradicts.
+  const briefQuestions = (i.brief?.questions ?? []).map((q) => new Set(keywords(q)));
+  const relevance = (words: string[]): string | undefined => {
+    if (!i.brief) return undefined;
+    let best = 0;
+    let bestOverlap = 0;
+    briefQuestions.forEach((qw, n) => {
+      const overlap = words.filter((w) => qw.has(w)).length;
+      if (overlap > bestOverlap) {
+        best = n + 1;
+        bestOverlap = overlap;
+      }
+    });
+    return best > 0 ? `Q${best}` : 'outside';
+  };
   // Names of people and companies (capitalised mid-sentence) make poor topics and may be personal data.
   const names = properNouns(i.evidence.map((e) => e.text));
   const observations: ExtractObservationsV2Output['observations'] = [];
@@ -307,6 +331,7 @@ export function extractObservations(i: ExtractObservationsV2Input): ExtractObser
           `${cited.length === 1 ? 'describes' : 'describe'} ${cited[0]!.hits[0]!.label} ` +
           `and ${cited.length === 1 ? 'mentions' : 'mention'} “${topic}”.`,
         evidence: cited.map((c) => c.ref),
+        ...(i.brief ? { relevantTo: relevance(cited.flatMap((c) => c.words)) } : {}),
       });
     }
   }

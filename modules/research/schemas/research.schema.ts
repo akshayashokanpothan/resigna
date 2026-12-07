@@ -40,6 +40,7 @@ export const studyFormSchema = z
     aiIncludeLimitedConsent: z.boolean(),
     aiIncludeSensitiveSources: z.boolean(),
     aiIncludeResearcherNotes: z.boolean(),
+    useProjectBrief: z.boolean(),
   })
   .refine((v) => !v.startsOn || !v.endsOn || v.endsOn >= v.startsOn, {
     message: 'The end date must be on or after the start date',
