@@ -34,7 +34,7 @@ export const SOURCE_TYPES = [
 ] as const;
 export type SourceType = (typeof SOURCE_TYPES)[number];
 
-export type SourceInputMethod = 'file' | 'paste';
+export type SourceInputMethod = 'file' | 'paste' | 'import';
 export type SourceStatus = 'pending' | 'extracting' | 'normalizing' | 'ready' | 'failed';
 
 export interface Study {
