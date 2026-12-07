@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { NotebookPen, Pencil, Upload } from 'lucide-react';
+import { ChevronDown, ChevronRight, NotebookPen, Pencil, Upload } from 'lucide-react';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
 import { Checkbox } from '@/shared/components/Choice';
@@ -26,6 +26,7 @@ interface ResearcherNotesProps {
 export function ResearcherNotes({ source, readOnly }: ResearcherNotesProps) {
   const notes = useSourceNotes(source.projectId, source.id);
   const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState(false);
   const list = notes.data ?? [];
   const hasNotes = Boolean(source.notesText);
 
@@ -35,7 +36,23 @@ export function ResearcherNotes({ source, readOnly }: ResearcherNotesProps) {
       className="border-b border-border bg-canvas/40 px-5 py-3"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <NotebookPen size={14} aria-hidden="true" className="text-fg-secondary" />
+        {hasNotes ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={open ? 'Collapse researcher notes' : 'Expand researcher notes'}
+            onClick={() => setOpen((v) => !v)}
+            className="flex items-center gap-1 rounded-control text-fg-secondary hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            {open ? (
+              <ChevronDown size={14} aria-hidden="true" />
+            ) : (
+              <ChevronRight size={14} aria-hidden="true" />
+            )}
+          </button>
+        ) : (
+          <NotebookPen size={14} aria-hidden="true" className="text-fg-secondary" />
+        )}
         <h2 className="type-label text-fg">Researcher notes</h2>
         <Badge tone="info">Researcher note</Badge>
         {hasNotes && (
@@ -63,7 +80,7 @@ export function ResearcherNotes({ source, readOnly }: ResearcherNotesProps) {
           participant said, but they are never a participant quote and can’t create an insight on
           their own.
         </p>
-      ) : (
+      ) : !open ? null : (
         <ul className="mt-2 flex max-h-56 flex-col gap-1.5 overflow-y-auto">
           {list.map((note) => (
             <li
