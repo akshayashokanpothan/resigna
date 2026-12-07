@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   DEFAULT_AI_SETTINGS,
   type EligibleEvidence,
+  type EligibleNote,
   type EligibleSegment,
   type WorkspaceAISettings,
   type WorkspacePlan,
@@ -37,6 +38,30 @@ export async function loadEligibleEvidence(
     endOffset: (r['end_offset'] as number | null) ?? null,
     speaker: (r['speaker'] as string | null) ?? null,
     validationStatus: (r['validation_status'] as string | undefined) ?? 'accepted',
+  }));
+}
+
+/**
+ * Researcher notes AI may read, through ai_eligible_notes() (migration 0034): the same
+ * consent and sensitivity rules as evidence, plus the study's notes switch. Context only.
+ */
+export async function loadEligibleNotes(
+  supabase: SupabaseClient,
+  projectId: string,
+  studyId?: string | null,
+): Promise<EligibleNote[]> {
+  const { data, error } = await supabase.rpc('ai_eligible_notes', {
+    p_project_id: projectId,
+    p_study_id: studyId ?? null,
+  });
+  if (error) throw new Error(`could not load eligible notes: ${error.message}`);
+  return ((data ?? []) as Row[]).map((r) => ({
+    noteId: r['note_id'] as string,
+    sourceId: r['source_id'] as string,
+    studyId: r['study_id'] as string,
+    participantLabel: (r['participant_label'] as string | null) ?? null,
+    content: r['content'] as string,
+    startMs: (r['start_ms'] as number | null) ?? null,
   }));
 }
 

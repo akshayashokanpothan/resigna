@@ -47,6 +47,7 @@ function defaults(study?: Study): StudyFormValues {
     endsOn: study?.endsOn ?? '',
     aiIncludeLimitedConsent: study?.aiIncludeLimitedConsent ?? false,
     aiIncludeSensitiveSources: study?.aiIncludeSensitiveSources ?? false,
+    aiIncludeResearcherNotes: study?.aiIncludeResearcherNotes ?? true,
   };
 }
 
@@ -93,6 +94,7 @@ export function StudyFormDialog({
           endsOn: emptyToNull(values.endsOn),
           aiIncludeLimitedConsent: values.aiIncludeLimitedConsent,
           aiIncludeSensitiveSources: values.aiIncludeSensitiveSources,
+          aiIncludeResearcherNotes: values.aiIncludeResearcherNotes,
         },
       });
       onClose();
@@ -209,6 +211,10 @@ export function StudyFormDialog({
           <Checkbox
             label="Let AI use sources marked sensitive"
             {...register('aiIncludeSensitiveSources')}
+          />
+          <Checkbox
+            label="Let AI use researcher notes as context"
+            {...register('aiIncludeResearcherNotes')}
           />
         </fieldset>
 

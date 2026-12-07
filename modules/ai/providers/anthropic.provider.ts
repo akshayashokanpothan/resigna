@@ -62,7 +62,8 @@ const SUPPORTS_FALLBACKS = new Set(['claude-sonnet-5-5', 'claude-opus-5-5']);
 
 export class AnthropicProvider implements AIProvider {
   readonly id = 'anthropic';
-  readonly name = 'Claude';
+  // Shown to people: the paid plan's engine is called Motif.
+  readonly name = 'Motif';
   private readonly client: Anthropic;
 
   constructor(

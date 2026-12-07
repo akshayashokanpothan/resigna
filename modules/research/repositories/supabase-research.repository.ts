@@ -1,6 +1,8 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '@/shared/errors/AppError';
 import { ErrorCode } from '@/shared/errors/error-codes';
+import { createOffsetMap } from '@/shared/utils/text-offsets';
+import { parseNotes } from '../domain/notes.domain';
 import { postgrestOrIlike, sourceStoragePath } from '../domain/research.domain';
 import type {
   ConsentStatus,
@@ -13,6 +15,8 @@ import type {
   SearchResults,
   SourceInputMethod,
   SourceMetadataInput,
+  SourceNote,
+  SourceNotesInput,
   SourceStatus,
   SourceType,
   Study,
@@ -46,6 +50,7 @@ function mapStudy(row: Row): Study {
     endsOn: (row['ends_on'] as string | null) ?? null,
     aiIncludeLimitedConsent: Boolean(row['ai_include_limited_consent']),
     aiIncludeSensitiveSources: Boolean(row['ai_include_sensitive_sources']),
+    aiIncludeResearcherNotes: row['ai_include_researcher_notes'] !== false,
     createdBy: (row['created_by'] as string | null) ?? null,
     createdAt: row['created_at'] as string,
     updatedAt: row['updated_at'] as string,
@@ -63,6 +68,7 @@ function studyRow(input: StudyInput) {
     ends_on: input.endsOn,
     ai_include_limited_consent: input.aiIncludeLimitedConsent,
     ai_include_sensitive_sources: input.aiIncludeSensitiveSources,
+    ai_include_researcher_notes: input.aiIncludeResearcherNotes,
   };
 }
 
@@ -108,6 +114,8 @@ function mapSource(row: Row): ResearchSource {
     storagePath: (row['storage_path'] as string | null) ?? null,
     errorMessage: (row['error_message'] as string | null) ?? null,
     normalizedAt: (row['normalized_at'] as string | null) ?? null,
+    notesText: (row['notes_text'] as string | null) ?? null,
+    notesHaveTimestamps: Boolean(row['notes_have_timestamps']),
   };
 }
 
@@ -396,6 +404,69 @@ export class SupabaseResearchRepository implements ResearchRepository {
       .single();
     if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
     return mapSourceSummary(data as Row);
+  }
+
+  async listSourceNotes(sourceId: string): Promise<SourceNote[]> {
+    const { data, error } = await this.supabase
+      .from('source_notes')
+      .select('id, source_id, ordinal, content, start_ms, anchor_segment_id')
+      .eq('source_id', sourceId)
+      .order('ordinal', { ascending: true });
+    if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
+    const rows = (data ?? []) as Row[];
+
+    // A short piece of the transcript at each anchor, so a note reads in context.
+    const anchorIds = [
+      ...new Set(rows.map((r) => r['anchor_segment_id'] as string | null).filter(Boolean)),
+    ] as string[];
+    const snippets = new Map<string, string>();
+    if (anchorIds.length > 0) {
+      const [segments, source] = await Promise.all([
+        this.supabase
+          .from('source_segments')
+          .select('id, start_offset, end_offset')
+          .in('id', anchorIds),
+        this.supabase.from('research_sources').select('content_text').eq('id', sourceId).single(),
+      ]);
+      if (segments.error) fail(ErrorCode.RESEARCH_LOAD_FAILED, segments.error);
+      if (source.error) fail(ErrorCode.RESEARCH_LOAD_FAILED, source.error);
+      const text = ((source.data as Row | null)?.['content_text'] as string | null) ?? '';
+      const map = createOffsetMap(text);
+      for (const seg of (segments.data ?? []) as Row[]) {
+        const from = map.toUtf16(seg['start_offset'] as number);
+        const to = map.toUtf16(seg['end_offset'] as number);
+        const snippet = text
+          .slice(from, Math.min(to, from + 400))
+          .replace(/\s+/g, ' ')
+          .trim();
+        snippets.set(
+          seg['id'] as string,
+          snippet.length > 140 ? `${snippet.slice(0, 140)}…` : snippet,
+        );
+      }
+    }
+
+    return rows.map((r) => ({
+      id: r['id'] as string,
+      sourceId: r['source_id'] as string,
+      ordinal: r['ordinal'] as number,
+      content: r['content'] as string,
+      startMs: (r['start_ms'] as number | null) ?? null,
+      anchorSegmentId: (r['anchor_segment_id'] as string | null) ?? null,
+      anchorSnippet: snippets.get((r['anchor_segment_id'] as string | null) ?? '') ?? null,
+    }));
+  }
+
+  async saveSourceNotes(sourceId: string, input: SourceNotesInput): Promise<void> {
+    const text = input.notesText.trim();
+    const lines = text ? parseNotes(text, input.notesHaveTimestamps) : [];
+    const { error } = await this.supabase.rpc('replace_source_notes', {
+      p_source_id: sourceId,
+      p_notes_text: text,
+      p_have_timestamps: input.notesHaveTimestamps,
+      p_lines: lines.map((l) => ({ content: l.content, ts_ms: l.tsMs })),
+    });
+    if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
   }
 
   async deleteSource(id: string): Promise<void> {
