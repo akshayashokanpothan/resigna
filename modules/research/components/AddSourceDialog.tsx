@@ -31,11 +31,12 @@ import { SourceMetadataFields } from './SourceMetadataFields';
 import { RecordingTranscriber } from './RecordingTranscriber';
 import { useTranscription, useTranscriptionAllowance } from '../transcription/use-transcription';
 import { MeetingImportPanel } from '@/modules/integrations/meetings/MeetingImportPanel';
+import { SurveyImportPanel } from '../survey/SurveyImportPanel';
 
 const addSourceSchema = sourceMetadataSchema
   .extend({
     studyId: z.string().min(1, 'Choose the study this source belongs to'),
-    mode: z.enum(['paste', 'file', 'record', 'meeting']),
+    mode: z.enum(['paste', 'file', 'record', 'meeting', 'survey']),
     contentText: z.string().optional(),
   })
   .superRefine((v, ctx) => {
@@ -73,6 +74,7 @@ const MODES = [
   { id: 'file', label: 'Upload a file' },
   { id: 'record', label: 'Transcribe a recording' },
   { id: 'meeting', label: 'From a meeting' },
+  { id: 'survey', label: 'Survey (CSV)' },
 ];
 
 export function AddSourceDialog({
@@ -210,7 +212,7 @@ export function AddSourceDialog({
       onClose={close}
       size="lg"
       title="Add source"
-      description="Bring in an interview transcript, notes, a document, a recording or a meeting. The original is kept exactly as you add it."
+      description="Bring in an interview transcript, notes, a document, a recording, a meeting or a survey. The original is kept exactly as you add it."
     >
       <form
         onSubmit={(e) => {
@@ -267,6 +269,8 @@ export function AddSourceDialog({
                   />
                 </Field>
               </div>
+            ) : selected === 'survey' ? (
+              <SurveyImportPanel projectId={projectId} studyId={chosenStudy} onClose={close} />
             ) : selected === 'meeting' ? (
               <MeetingImportPanel projectId={projectId} studyId={chosenStudy} onClose={close} />
             ) : selected === 'record' ? (
@@ -367,11 +371,16 @@ export function AddSourceDialog({
           }
         </Tabs>
 
-        {mode !== 'meeting' && (
+        {mode !== 'meeting' && mode !== 'survey' && (
           <SourceMetadataFields register={register} errors={errors} participants={participants} />
         )}
 
-        <div className={cn('mt-2 flex justify-end gap-2', mode === 'meeting' && 'hidden')}>
+        <div
+          className={cn(
+            'mt-2 flex justify-end gap-2',
+            (mode === 'meeting' || mode === 'survey') && 'hidden',
+          )}
+        >
           <Button variant="secondary" onClick={close} disabled={create.isPending}>
             Cancel
           </Button>
