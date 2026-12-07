@@ -30,7 +30,8 @@ export const ROUTES = {
       | 'insights'
       | 'opportunities'
       | 'decisions'
-      | 'artifacts',
+      | 'artifacts'
+      | 'findings',
   ) => (tab ? `/projects/${id}?tab=${tab}` : `/projects/${id}`),
   study: (projectId: string, studyId: string) => `/projects/${projectId}/studies/${studyId}`,
   source: (projectId: string, sourceId: string, evidenceId?: string) =>
@@ -38,6 +39,10 @@ export const ROUTES = {
   artifact: (projectId: string, artifactId: string) =>
     `/projects/${projectId}/artifacts/${artifactId}`,
   artifacts: '/artifacts',
+  /** A Findings page in the app (editor for researchers, reader for viewers). */
+  findingsPage: (projectId: string, pageId: string) => `/projects/${projectId}/findings/${pageId}`,
+  /** The public address of a published Findings page (token link). */
+  findings: (token: string) => `/f/${token}`,
   /** A read-only link anyone can open (6d). */
   shared: (token: string) => `/s/${token}`,
   /** The print layout of an artifact, for Save as PDF (6d). */
