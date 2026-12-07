@@ -31,6 +31,8 @@ interface ParticipantFormDialogProps {
   participant?: Participant;
   /** Label suggested for a new participant, such as "P04". */
   suggestedLabel?: string;
+  /** Called with the saved participant, so a caller can select it right away. */
+  onSaved?: (participant: Participant) => void;
 }
 
 function defaults(participant?: Participant, suggestedLabel?: string): ParticipantFormValues {
@@ -48,6 +50,7 @@ export function ParticipantFormDialog({
   onClose,
   participant,
   suggestedLabel,
+  onSaved,
 }: ParticipantFormDialogProps) {
   const { user } = useCurrentUser();
   const save = useSaveParticipant(projectId);
@@ -71,7 +74,7 @@ export function ParticipantFormDialog({
       return;
     }
     try {
-      await save.mutateAsync({
+      const saved = await save.mutateAsync({
         id: participant?.id,
         createdBy: user.id,
         input: {
@@ -81,6 +84,7 @@ export function ParticipantFormDialog({
           consentNotes: emptyToNull(values.consentNotes),
         },
       });
+      onSaved?.(saved);
       onClose();
     } catch {
       // The mutation shows the error.
@@ -132,6 +136,7 @@ export function ParticipantFormDialog({
           label="Attributes"
           optional
           helperText="One per line, as Name: value. For example, Role: Store manager."
+          error={errors.attributes?.message}
         >
           <Textarea
             rows={3}

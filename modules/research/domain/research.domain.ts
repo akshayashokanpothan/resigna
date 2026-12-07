@@ -106,6 +106,22 @@ export function parseAttributes(text: string | undefined | null): Record<string,
   return out;
 }
 
+/**
+ * Lines in the attributes box that cannot be read as "Name: value" (1-based line numbers).
+ * They used to be dropped without a word, so what a researcher typed never came back.
+ */
+export function unreadableAttributeLines(text: string | undefined | null): number[] {
+  if (!text) return [];
+  const bad: number[] = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (!line.trim()) return;
+    const index = line.indexOf(':');
+    if (index <= 0 || !line.slice(0, index).trim() || !line.slice(index + 1).trim())
+      bad.push(i + 1);
+  });
+  return bad;
+}
+
 export function formatAttributes(attributes: Record<string, string>): string {
   return Object.entries(attributes)
     .map(([key, value]) => `${key}: ${value}`)
