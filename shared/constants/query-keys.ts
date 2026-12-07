@@ -39,6 +39,8 @@ export const queryKeys = {
       ['research', projectId, 'sources', studyId ?? 'all'] as const,
     source: (projectId: string, sourceId: string) =>
       ['research', projectId, 'source', sourceId] as const,
+    survey: (projectId: string, sourceId: string) =>
+      ['research', projectId, 'survey', sourceId] as const,
     sourceNotes: (projectId: string, sourceId: string) =>
       ['research', projectId, 'source-notes', sourceId] as const,
     search: (workspaceId: string, term: string) => ['research-search', workspaceId, term] as const,

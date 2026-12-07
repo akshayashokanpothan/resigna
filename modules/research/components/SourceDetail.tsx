@@ -36,6 +36,7 @@ import { researchService } from '../services/research.service';
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog';
 import { EditSourceDialog } from './EditSourceDialog';
 import { ResearcherNotes } from './ResearcherNotes';
+import { SurveyResponses } from '../survey/SurveyResponses';
 
 interface SourceDetailProps {
   projectId: string;
@@ -199,7 +200,12 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
               )}
             </InlineDetail>
             <InlineDetail label="Added">
-              {formatDate(src.createdAt)} · {src.inputMethod === 'paste' ? 'Pasted' : 'Uploaded'}
+              {formatDate(src.createdAt)} ·{' '}
+              {src.inputMethod === 'paste'
+                ? 'Pasted'
+                : src.inputMethod === 'import'
+                  ? 'Imported'
+                  : 'Uploaded'}
             </InlineDetail>
             {src.originalFilename && (
               <InlineDetail label="File">
@@ -222,7 +228,11 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
         </Notification>
       )}
 
-      {src.contentText && src.status === 'ready' && (
+      {src.sourceType === 'survey_response' && src.inputMethod === 'import' && (
+        <SurveyResponses projectId={projectId} sourceId={src.id} />
+      )}
+
+      {src.contentText && src.status === 'ready' && src.sourceType !== 'survey_response' && (
         <ResearcherNotes source={src} readOnly={readOnly} />
       )}
 
@@ -285,7 +295,12 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
                 )}
               </Detail>
               <Detail label="Added">
-                {formatDate(src.createdAt)} · {src.inputMethod === 'paste' ? 'Pasted' : 'Uploaded'}
+                {formatDate(src.createdAt)} ·{' '}
+                {src.inputMethod === 'paste'
+                  ? 'Pasted'
+                  : src.inputMethod === 'import'
+                    ? 'Imported'
+                    : 'Uploaded'}
               </Detail>
               {src.originalFilename && (
                 <Detail label="File">
