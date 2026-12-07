@@ -17,6 +17,9 @@ interface DialogProps {
   size?: 'sm' | 'md' | 'lg';
 }
 
+/** Open dialogs, oldest first. Escape closes only the one on top (a dialog opened from a dialog). */
+const openDialogs: symbol[] = [];
+
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -47,6 +50,8 @@ export function Dialog({
     if (!open) return;
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const panel = panelRef.current;
+    const me = Symbol('dialog');
+    openDialogs.push(me);
     const first = panel?.querySelector<HTMLElement>(FOCUSABLE);
     (first ?? panel)?.focus();
 
@@ -54,6 +59,7 @@ export function Dialog({
       if (event.key === 'Escape') {
         // Escape on an open dropdown list closes only the list.
         if (event.defaultPrevented || isOpenSelect(event.target)) return;
+        if (openDialogs[openDialogs.length - 1] !== me) return;
         event.stopPropagation();
         onCloseRef.current();
         return;
@@ -75,6 +81,8 @@ export function Dialog({
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
+      const at = openDialogs.indexOf(me);
+      if (at >= 0) openDialogs.splice(at, 1);
       previouslyFocused?.focus?.();
     };
   }, [open]);

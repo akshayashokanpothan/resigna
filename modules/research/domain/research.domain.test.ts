@@ -9,6 +9,7 @@ import {
   ilikePattern,
   isTextFile,
   nextParticipantLabel,
+  unreadableAttributeLines,
   parseAttributes,
   parseResearchQuestions,
   postgrestOrIlike,
@@ -126,5 +127,20 @@ describe('nextParticipantLabel', () => {
 describe('formatDay', () => {
   it('formats a calendar date without shifting it a day', () => {
     expect(formatDay('2026-11-28')).toBe('Nov 28, 2026');
+  });
+});
+
+describe('unreadableAttributeLines', () => {
+  it('accepts Name: value lines and blank lines', () => {
+    expect(unreadableAttributeLines('Role: Founder\n\nSegment: Fashion')).toEqual([]);
+    expect(unreadableAttributeLines('')).toEqual([]);
+    expect(unreadableAttributeLines(undefined)).toEqual([]);
+  });
+
+  it('reports lines that would have been dropped, by line number', () => {
+    expect(unreadableAttributeLines('Role: Founder\nfashion brand in Jaipur\nSegment:')).toEqual([
+      2, 3,
+    ]);
+    expect(unreadableAttributeLines(': no name')).toEqual([1]);
   });
 });
