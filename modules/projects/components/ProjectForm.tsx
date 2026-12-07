@@ -19,6 +19,9 @@ interface ProjectFormProps {
   isPending: boolean;
   onSubmit: (values: ProjectFormValues) => Promise<boolean>;
   onCancel: () => void;
+  /** When set, the form offers "Set up brief" next to a quick create (the guided brief flow). */
+  onContinue?: (values: ProjectFormValues) => void;
+  continueLabel?: string;
 }
 
 export function ProjectForm({
@@ -28,6 +31,8 @@ export function ProjectForm({
   isPending,
   onSubmit,
   onCancel,
+  onContinue,
+  continueLabel = 'Set up brief',
 }: ProjectFormProps) {
   const {
     register,
@@ -74,9 +79,19 @@ export function ProjectForm({
         <Button variant="secondary" onClick={onCancel} disabled={isPending}>
           Cancel
         </Button>
-        <Button type="submit" isLoading={isPending} loadingText={pendingLabel}>
+        <Button
+          type="submit"
+          variant={onContinue ? 'secondary' : 'primary'}
+          isLoading={isPending}
+          loadingText={pendingLabel}
+        >
           {submitLabel}
         </Button>
+        {onContinue && (
+          <Button type="button" onClick={handleSubmit((values) => onContinue(values))}>
+            {continueLabel}
+          </Button>
+        )}
       </div>
     </form>
   );

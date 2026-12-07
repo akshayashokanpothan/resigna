@@ -17,6 +17,7 @@ import {
 import { formatDate, formatRelativeDate } from '@/shared/utils/format';
 import { ROUTES } from '@/shared/constants/routes';
 import Link from 'next/link';
+import { BriefPanel } from '@/modules/brief';
 
 const day = (d: string) => formatDate(d, { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -83,6 +84,8 @@ export function ProjectOverview({
               </span>
             </div>
           </div>
+
+          <BriefPanel projectId={project.id} readOnly={isArchived} />
 
           <section aria-labelledby="overview-studies" className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
