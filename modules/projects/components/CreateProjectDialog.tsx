@@ -77,7 +77,7 @@ export function CreateProjectDialog({ workspaceId }: CreateProjectDialogProps) {
       ) : (
         <ProjectForm
           defaultValues={values ?? undefined}
-          submitLabel="Create without brief"
+          submitLabel="Create project"
           pendingLabel="Creating…"
           isPending={isPending}
           onCancel={close}
