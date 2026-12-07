@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
 import { useProject } from '@/modules/projects';
 import { useArtifact } from '@/modules/artifacts';
+import { useFindingsPage } from '@/modules/findings';
 import { useParticipants, useSource, useStudy } from '@/modules/research';
 import { ROUTES } from '@/shared/constants/routes';
 
@@ -40,6 +41,11 @@ export function Breadcrumbs() {
     child === 'artifacts' ? childId : undefined,
   );
 
+  const { data: findingsPage } = useFindingsPage(
+    projectId ?? '',
+    child === 'findings' ? (childId ?? '') : '',
+  );
+
   if (pathname === ROUTES.home) {
     return null;
   }
@@ -55,6 +61,11 @@ export function Breadcrumbs() {
     crumbs.push({ href: ROUTES.project(projectId), label: project?.name ?? 'Project' });
     crumbs.push({ href: ROUTES.project(projectId, 'artifacts'), label: 'Artifacts' });
     crumbs.push({ href: pathname, label: artifact?.title ?? 'Artifact' });
+  } else if (projectId && child === 'findings' && childId) {
+    crumbs.push({ href: ROUTES.projects, label: 'Projects' });
+    crumbs.push({ href: ROUTES.project(projectId), label: project?.name ?? 'Project' });
+    crumbs.push({ href: ROUTES.project(projectId, 'findings'), label: 'Findings' });
+    crumbs.push({ href: pathname, label: findingsPage?.title ?? 'Findings page' });
   } else if (projectId && (child === 'studies' || child === 'sources') && childId) {
     crumbs.push({ href: ROUTES.projects, label: 'Projects' });
     crumbs.push({ href: ROUTES.project(projectId), label: project?.name ?? 'Project' });

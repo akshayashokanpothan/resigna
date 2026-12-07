@@ -23,6 +23,7 @@ import {
   useThemes,
 } from '@/modules/knowledge';
 import { ArtifactList, useArtifacts } from '@/modules/artifacts';
+import { FindingsList, useFindingsPages } from '@/modules/findings';
 import { nextParticipantLabel } from '../domain/research.domain';
 import { useParticipants, useSources, useStudies } from '../hooks/use-research';
 import type { Participant } from '../types/research.types';
@@ -45,6 +46,7 @@ const TAB_IDS = [
   'opportunities',
   'decisions',
   'artifacts',
+  'findings',
 ] as const;
 type TabId = (typeof TAB_IDS)[number];
 
@@ -107,6 +109,7 @@ export function ProjectResearch({ projectId, readOnly = false, overview }: Proje
   const opportunities = useOpportunities(projectId);
   const decisions = useDecisions(projectId);
   const artifacts = useArtifacts(projectId);
+  const findingsPages = useFindingsPages(projectId);
 
   // A link to a card ("#theme-…", "#insight-…", "#opportunity-…", "#decision-…") scrolls to it
   // once it has loaded.
@@ -218,6 +221,7 @@ export function ProjectResearch({ projectId, readOnly = false, overview }: Proje
           },
           { id: 'decisions', label: 'Decisions', count: decisions.data?.length },
           { id: 'artifacts', label: 'Artifacts', count: artifacts.data?.length },
+          { id: 'findings', label: 'Findings', count: findingsPages.data?.length },
         ]}
       >
         {(selected) => (
@@ -384,6 +388,16 @@ export function ProjectResearch({ projectId, readOnly = false, overview }: Proje
                   participantLabels={new Map(participantList.map((p) => [p.id, p.label]))}
                   readOnly={readOnly}
                 />
+              </>
+            )}
+
+            {selected === 'findings' && (
+              <>
+                <SectionHeader
+                  title="Findings"
+                  description="Clean pages for product, design and leadership: your accepted insights, opportunities and decisions with the quotes behind them. Share by link, no seat needed."
+                />
+                <FindingsList projectId={projectId} readOnly={readOnly} />
               </>
             )}
 

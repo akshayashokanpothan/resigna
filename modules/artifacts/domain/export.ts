@@ -105,7 +105,7 @@ export function download(fileName: string, data: string | Blob, type = 'text/mar
   if (!url.startsWith('data:')) setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-interface SharedPayload {
+export interface SharedPayload {
   type: string;
   title: string;
   version: number;
