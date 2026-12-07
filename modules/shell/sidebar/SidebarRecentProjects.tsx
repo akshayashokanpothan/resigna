@@ -13,6 +13,7 @@ import {
   LayoutGrid,
   Lightbulb,
   MessageSquareQuote,
+  Newspaper,
   Users,
 } from 'lucide-react';
 import { useSidebarStore } from '@/stores/sidebar.store';
@@ -35,6 +36,7 @@ const PROJECT_VIEWS = [
   { tab: 'opportunities', label: 'Opportunities', icon: Compass },
   { tab: 'decisions', label: 'Decisions', icon: Gavel },
   { tab: 'artifacts', label: 'Artifacts', icon: Layers },
+  { tab: 'findings', label: 'Findings', icon: Newspaper },
 ] as const;
 
 const rowClass = cn(
