@@ -51,6 +51,7 @@ function mapStudy(row: Row): Study {
     aiIncludeLimitedConsent: Boolean(row['ai_include_limited_consent']),
     aiIncludeSensitiveSources: Boolean(row['ai_include_sensitive_sources']),
     aiIncludeResearcherNotes: row['ai_include_researcher_notes'] !== false,
+    useProjectBrief: row['brief_mode'] !== 'own',
     createdBy: (row['created_by'] as string | null) ?? null,
     createdAt: row['created_at'] as string,
     updatedAt: row['updated_at'] as string,
@@ -69,6 +70,7 @@ function studyRow(input: StudyInput) {
     ai_include_limited_consent: input.aiIncludeLimitedConsent,
     ai_include_sensitive_sources: input.aiIncludeSensitiveSources,
     ai_include_researcher_notes: input.aiIncludeResearcherNotes,
+    brief_mode: input.useProjectBrief ? 'inherit' : 'own',
   };
 }
 

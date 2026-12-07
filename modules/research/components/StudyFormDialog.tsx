@@ -48,6 +48,7 @@ function defaults(study?: Study): StudyFormValues {
     aiIncludeLimitedConsent: study?.aiIncludeLimitedConsent ?? false,
     aiIncludeSensitiveSources: study?.aiIncludeSensitiveSources ?? false,
     aiIncludeResearcherNotes: study?.aiIncludeResearcherNotes ?? true,
+    useProjectBrief: study?.useProjectBrief ?? true,
   };
 }
 
@@ -95,6 +96,7 @@ export function StudyFormDialog({
           aiIncludeLimitedConsent: values.aiIncludeLimitedConsent,
           aiIncludeSensitiveSources: values.aiIncludeSensitiveSources,
           aiIncludeResearcherNotes: values.aiIncludeResearcherNotes,
+          useProjectBrief: values.useProjectBrief,
         },
       });
       onClose();
@@ -215,6 +217,11 @@ export function StudyFormDialog({
           <Checkbox
             label="Let AI use researcher notes as context"
             {...register('aiIncludeResearcherNotes')}
+          />
+          <Checkbox
+            label="Use the project brief as context for this study"
+            description="Turn off to let this study stand on its own goal and questions. Off-limits topics in the brief still apply."
+            {...register('useProjectBrief')}
           />
         </fieldset>
 

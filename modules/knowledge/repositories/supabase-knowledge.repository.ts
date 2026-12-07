@@ -115,6 +115,9 @@ function mapObservation(row: Row): Observation {
     origin: row['origin'] as Observation['origin'],
     validationStatus: row['validation_status'] as Observation['validationStatus'],
     aiRationale: (row['ai_rationale'] as string | null) ?? null,
+    briefTag:
+      ((row['ai_original'] as Row | null)?.['brief'] as Observation['briefTag'] | undefined) ??
+      null,
     createdAt: row['created_at'] as string,
     tags: tagsOf(row),
     evidence: ((row['evidence_links'] as Row[] | null) ?? []).flatMap((l) => {
@@ -258,7 +261,7 @@ const THEME_COLUMNS =
   'id, project_id, name, description, origin, validation_status, ai_rationale, created_at, theme_observations(observation_id, position, origin, validation_status, ai_rationale)';
 
 const OBSERVATION_COLUMNS =
-  'id, project_id, study_id, kind, content, origin, validation_status, ai_rationale, created_at, tag_assignments(validation_status, tags(id, name, category, color)), evidence_links(id, stance, validation_status, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
+  'id, project_id, study_id, kind, content, origin, validation_status, ai_rationale, ai_original, created_at, tag_assignments(validation_status, tags(id, name, category, color)), evidence_links(id, stance, validation_status, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
 
 /** Evidence, observations, tags and source structure. RLS scopes every call. */
 export class SupabaseKnowledgeRepository {

@@ -1,7 +1,12 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAIProvider } from '../providers';
-import { loadAISettings, loadEligibleEvidence } from '../repositories/ai.repository';
+import {
+  loadAISettings,
+  loadBriefForAi,
+  loadEligibleEvidence,
+  withBriefContext,
+} from '../repositories/ai.repository';
 import {
   additionIds,
   suggestThemesV1,
@@ -194,9 +199,13 @@ export async function runThemeSuggestions(
       }.${skipped ? ` ${skipped} left out: some of their evidence can't go to AI.` : ''}`,
   );
 
+  const briefContext = withBriefContext(
+    studies.length === 1 ? ((studies[0]!['goal'] as string | null) ?? null) : null,
+    studies.flatMap((s) => (s['research_questions'] as string[] | null) ?? []),
+    await loadBriefForAi(supabase, args.projectId),
+  );
   const input: SuggestThemesInput = {
-    studyGoal: studies.length === 1 ? ((studies[0]!['goal'] as string | null) ?? null) : null,
-    researchQuestions: studies.flatMap((s) => (s['research_questions'] as string[] | null) ?? []),
+    ...briefContext,
     existingThemes: themes.map((t) => t['name'] as string),
     themes: targets,
     observations: unsorted.slice(0, MAX_OBSERVATIONS),

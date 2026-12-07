@@ -5,6 +5,7 @@ import { getAIProvider } from '../providers';
 import {
   loadAISettings,
   loadEligibleEvidence,
+  loadBriefForAi,
   loadEligibleNotes,
   loadEligibleSegments,
 } from '../repositories/ai.repository';
@@ -17,6 +18,7 @@ import type { EligibleSegment } from '../types';
 import { formatClock } from '@/modules/research/domain/notes.domain';
 import { AIRunError } from './pipeline';
 import { runAITask } from './run-task.server';
+import { validateBriefTag } from '@/modules/brief/domain/brief-context';
 
 /**
  * The three AI suggestion runs on a source (roadmap Phase 4a). Each run goes
@@ -535,11 +537,13 @@ async function suggestObservations(ctx: RunContext) {
           at: n.startMs === null ? null : formatClock(n.startMs),
           text: n.content,
         }));
+      const brief = await loadBriefForAi(supabase, source.projectId, source.studyId);
       return {
         studyGoal: source.studyGoal,
         researchQuestions: source.researchQuestions,
         existing: (existingRows ?? []).map((r) => r.content as string),
         ...(notes.length ? { notes } : {}),
+        ...(brief ? { brief } : {}),
         evidence: evidence.map((e) => ({
           id: e.evidenceId,
           participant: e.participantLabel,
@@ -595,6 +599,8 @@ async function suggestObservations(ctx: RunContext) {
     async () => {
       for (const { o, evidenceIds } of grounded) {
         const id = crypto.randomUUID();
+        // How it relates to the brief; anything the model made up is dropped here.
+        const briefTag = input.brief ? validateBriefTag(o, input.brief) : null;
         const { error } = await supabase.from('observations').insert({
           id,
           project_id: source.projectId,
@@ -606,7 +612,11 @@ async function suggestObservations(ctx: RunContext) {
           ai_rationale:
             o.usedNotes && input.notes?.length ? `${o.why} (From researcher notes.)` : o.why,
           ai_run_id: run.runId,
-          ai_original: { kind: o.kind, content: o.content },
+          ai_original: {
+            kind: o.kind,
+            content: o.content,
+            ...(briefTag ? { brief: briefTag } : {}),
+          },
           created_by: userId,
         });
         if (error) {

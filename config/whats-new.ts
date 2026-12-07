@@ -15,6 +15,19 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    id: '2026-12-07-project-brief',
+    date: '2026-12-07',
+    title: 'Start projects like a researcher: the project brief',
+    summary:
+      'Tell Resigna what you want to understand, and your agent reads your research with that in mind.',
+    highlights: [
+      'New projects open a short guided brief: questions, the decision, your goal, methods and starting assumptions. Skip any step.',
+      'Suggested observations show which brief question they answer, and, on Motif and Chorus, whether they support or contradict an assumption.',
+      'Topics you mark off limits are kept out of what the agent reads.',
+      'Each study can use the project brief or stand on its own goal and questions.',
+    ],
+  },
+  {
     id: '2026-12-02-home-r-agent-trash',
     date: '2026-12-02',
     title: 'A new Home, R-Agent and project trash',
