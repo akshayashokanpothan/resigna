@@ -15,7 +15,11 @@ export function useCreateProjectFlow(workspaceId: string | undefined) {
   const { user } = useCurrentUser();
   const mutation = useCreateProject();
 
-  const submit = async (values: ProjectFormValues): Promise<boolean> => {
+  const submit = async (
+    values: ProjectFormValues,
+    /** Runs after the project exists and before it opens (used to save the brief). */
+    afterCreate?: (projectId: string) => Promise<void>,
+  ): Promise<boolean> => {
     if (!workspaceId || !user) {
       toast.error('Your session is still loading. Please try again in a moment.');
       return false;
@@ -27,6 +31,15 @@ export function useCreateProjectFlow(workspaceId: string | undefined) {
         name: values.name,
         description: normalizeDescription(values.description),
       });
+      if (afterCreate) {
+        try {
+          await afterCreate(project.id);
+        } catch {
+          toast.error(
+            'The project was created, but its brief could not be saved. Add it from the project page.',
+          );
+        }
+      }
       router.push(ROUTES.project(project.id));
       return true;
     } catch {
