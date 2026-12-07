@@ -45,6 +45,8 @@ const FILTERS: { id: SuggestionFilter; label: string }[] = [
 ];
 
 interface AISuggestionsPanelProps {
+  /** When `n` changes, switch the list to this kind (a run was just started for it). */
+  filterRequest?: { kind: 'evidence' | 'observations' | 'tags' | null; n: number };
   projectId: string;
   sourceId: string;
   participantLabels: Map<string, string>;
@@ -108,6 +110,7 @@ export function AISuggestionsPanel({
   sourceId,
   participantLabels,
   focusedId,
+  filterRequest,
   onFocusEvidence,
   onEditObservation,
   readOnly = false,
@@ -126,6 +129,11 @@ export function AISuggestionsPanel({
   const review = useReviewSuggestions(projectId, user?.id);
 
   const [picked, setPicked] = useState<SuggestionFilter>('all');
+  const [seenRequest, setSeenRequest] = useState(filterRequest?.n ?? 0);
+  if (filterRequest && filterRequest.n !== seenRequest) {
+    setSeenRequest(filterRequest.n);
+    if (filterRequest.kind) setPicked(filterRequest.kind);
+  }
   const view = useSuggestionView();
 
   if (suggestions.isLoading) {
