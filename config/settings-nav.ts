@@ -105,7 +105,6 @@ export const settingsNavGroups: SettingsNavGroup[] = [
         label: 'Billing',
         icon: CreditCard,
         description: 'Your plan, usage and invoices.',
-        comingSoon: true,
       },
     ],
   },
