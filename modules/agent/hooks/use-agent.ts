@@ -10,6 +10,7 @@ import {
   type ProjectOverview,
   type WorkspaceSignal,
 } from '@/modules/knowledge';
+import type { AskResult } from '@/modules/ai/ask/ask.types';
 import { queryKeys } from '@/shared/constants/query-keys';
 import {
   intentOf,
@@ -42,6 +43,8 @@ export interface AgentTurn {
   scopeId: string | null;
   status: 'thinking' | 'done' | 'error';
   answer?: AgentAnswer;
+  /** Set when Ask your research answered (cited answer, cited results, or not enough evidence). */
+  ask?: AskResult;
 }
 
 interface AgentState {
@@ -137,6 +140,24 @@ export function useAskAgent(workspaceId: string | undefined) {
 
         // Words from the project's name only pick the project, so leave them out of the search.
         const rest = named ? text.replace(new RegExp(escape(named.projectName), 'ig'), ' ') : text;
+
+        // Ask your research: a project (chosen or named) is answered on the server through the
+        // consent filter, with a "not enough evidence" check. Without a project the whole
+        // workspace is asked, which is an Atlas feature; on other plans the keyword search below runs.
+        const asked = await askServer({
+          workspaceId,
+          question: rest.trim().length >= 3 ? rest.trim() : text,
+          scope: project ? 'project' : 'workspace',
+          projectId: project?.projectId ?? null,
+        });
+        if (asked.ok) {
+          update(id, { status: 'done', ask: asked.result });
+          return;
+        }
+        if (asked.code !== 'plan_required') {
+          update(id, { status: 'error' });
+          return;
+        }
         const words = searchWords(rest);
         const perWord = await Promise.all(
           words.map(async (word) => ({
@@ -188,4 +209,44 @@ export function useAskAgent(workspaceId: string | undefined) {
 
 function escape(s: string) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+type AskReply = { ok: true; result: AskResult } | { ok: false; code: string | null };
+
+async function askServer(body: {
+  workspaceId: string;
+  question: string;
+  scope: 'project' | 'workspace';
+  projectId: string | null;
+}): Promise<AskReply> {
+  try {
+    const res = await fetch('/api/ask', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const json = (await res.json().catch(() => null)) as (AskResult & { code?: string }) | null;
+    if (res.ok && json) return { ok: true, result: json };
+    return { ok: false, code: json?.code ?? null };
+  } catch {
+    return { ok: false, code: null };
+  }
+}
+
+/** Thumbs up or down on an answer; wrongCitation flags a quote that doesn't support its sentence. */
+export async function sendAskFeedback(
+  messageId: string,
+  feedback: 'up' | 'down' | null,
+  wrongCitation = false,
+): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/ask/${messageId}/feedback`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ feedback, wrongCitation }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
