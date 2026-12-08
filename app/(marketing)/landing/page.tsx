@@ -21,7 +21,7 @@ export default function LandingPage() {
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-canvas text-fg">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[url('/brand/patterns/research-grid-pattern.svg')] bg-[length:1200px_800px] bg-top opacity-60 [mask-image:radial-gradient(ellipse_at_top,black_10%,transparent_65%)]"
+        className="pointer-events-none absolute inset-0 bg-[image:var(--resigna-grid-pattern)] bg-[length:1200px_800px] bg-top opacity-60 [mask-image:radial-gradient(ellipse_at_top,black_10%,transparent_65%)]"
       />
       <header className="relative mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-6">
         <Logo height={24} />

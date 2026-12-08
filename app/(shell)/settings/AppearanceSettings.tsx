@@ -7,6 +7,8 @@ import { Radio, RadioGroup, Switch } from '@/shared/components/Choice';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
 import { Kbd } from '@/shared/components/Kbd';
+import { THEME_CHOICES, type ThemeChoice } from '@/shared/theme/theme';
+import { useThemeChoice } from '@/shared/theme/use-theme-choice';
 import { useAppearanceStore, type LayoutDensity } from '@/stores/appearance.store';
 import { useSidebarStore } from '@/stores/sidebar.store';
 import { useWhatsNewStore } from '@/stores/whats-new.store';
@@ -24,6 +26,45 @@ const LAYOUTS: { value: LayoutDensity; label: string; description: string }[] = 
     description: 'The earlier layout: each page sits in a narrower, centred column.',
   },
 ];
+
+const THEMES: { value: ThemeChoice; label: string; description: string }[] = [
+  { value: 'light', label: 'Light', description: 'Bright panels on a soft grey canvas.' },
+  { value: 'dark', label: 'Dark', description: 'The original Resigna look, easy on the eyes.' },
+  { value: 'system', label: 'System', description: 'Match your device, and switch with it.' },
+];
+
+/** A small sketch of each theme, drawn in that theme's own colours. System splits light and dark. */
+function ThemePreview({ value }: { value: ThemeChoice }) {
+  const half = (theme: 'light' | 'dark', className?: string) => (
+    <span data-theme={theme} className={cn('flex flex-1 gap-1 bg-canvas p-1.5', className)}>
+      <span className="flex w-5 flex-col gap-1 pt-1">
+        <span className="h-1 w-4 rounded-xs bg-layer-selected" />
+        <span className="h-1 w-3 rounded-xs bg-layer-hover" />
+      </span>
+      <span className="flex flex-1 flex-col gap-1 rounded-xs border border-border bg-surface p-1.5">
+        <span className="h-1.5 w-1/2 rounded-xs bg-fg-secondary" />
+        <span className="h-1 w-full rounded-xs bg-layer-selected" />
+        <span className="h-1 w-3/4 rounded-xs bg-layer-selected" />
+        <span className="mt-auto h-1.5 w-6 rounded-xs bg-accent" />
+      </span>
+    </span>
+  );
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-24 w-full overflow-hidden rounded-sm border border-border"
+    >
+      {value === 'system' ? (
+        <>
+          {half('light', 'basis-1/2 [&>span:last-child]:rounded-r-none')}
+          {half('dark', 'basis-1/2 [&>span:first-child]:hidden [&>span:last-child]:rounded-l-none')}
+        </>
+      ) : (
+        half(value)
+      )}
+    </span>
+  );
+}
 
 const SHORTCUTS: { label: string; keys: string[] }[] = [
   { label: 'Search and jump anywhere', keys: ['⌘', 'K'] },
@@ -66,10 +107,11 @@ function LayoutPreview({ value }: { value: LayoutDensity }) {
 
 /**
  * Settings → Preferences: layout (Default or Compact, side by side), sidebar, what's new and
- * keyboard shortcuts. Saved in this browser.
+ * keyboard shortcuts. The theme is saved to your account; the rest is saved in this browser.
  */
 export function AppearanceSettings() {
   const { layout, setLayout } = useAppearanceStore();
+  const { choice: themeChoice, setChoice: setThemeChoice } = useThemeChoice();
   const { isCollapsed, collapse, expand } = useSidebarStore();
   const { seenId, markSeen } = useWhatsNewStore();
   const showWhatsNew = !!latestRelease && seenId !== latestRelease.id;
@@ -77,6 +119,42 @@ export function AppearanceSettings() {
   return (
     <div className="flex flex-col gap-10">
       <SettingsGroup title="Appearance">
+        <div className="flex flex-col gap-3 border-b border-border px-4 py-4">
+          <RadioGroup
+            legend="Theme"
+            className="[&>legend]:text-[13px] [&>legend]:font-medium [&>legend]:text-fg"
+          >
+            <div className="grid w-full grid-cols-3 gap-3 max-sm:grid-cols-1">
+              {THEME_CHOICES.map((value) => {
+                const option = THEMES.find((t) => t.value === value)!;
+                return (
+                  // A div, not a label: the Radio renders its own label. Clicking the card also picks it.
+                  <div
+                    key={value}
+                    onClick={() => setThemeChoice(value)}
+                    className={cn(
+                      'flex cursor-pointer flex-col gap-3 rounded-control border p-3',
+                      'transition-colors duration-fast ease-standard hover:bg-layer-hover',
+                      themeChoice === value
+                        ? 'border-accent-border bg-accent-subtle'
+                        : 'border-border',
+                    )}
+                  >
+                    <ThemePreview value={value} />
+                    <Radio
+                      name="theme"
+                      value={value}
+                      label={option.label}
+                      description={option.description}
+                      checked={themeChoice === value}
+                      onChange={() => setThemeChoice(value)}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </RadioGroup>
+        </div>
         <div className="flex flex-col gap-3 px-4 py-4">
           <RadioGroup
             legend="Layout"

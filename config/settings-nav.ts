@@ -53,7 +53,7 @@ export const settingsNavGroups: SettingsNavGroup[] = [
         id: 'preferences',
         label: 'Preferences',
         icon: SlidersHorizontal,
-        description: 'How Resigna looks and behaves for you, in this browser.',
+        description: 'How Resigna looks and behaves for you. Your theme follows your account.',
       },
       {
         id: 'profile',

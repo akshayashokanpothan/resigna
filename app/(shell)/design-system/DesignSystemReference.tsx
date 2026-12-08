@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useThemeChoice } from '@/shared/theme/use-theme-choice';
 import {
   Archive,
   ArrowRight,
@@ -180,6 +181,72 @@ const TYPE_ROLES = [
   { cls: 'type-code', name: 'Code', spec: 'Plex Mono 12 / 16' },
 ];
 
+/** Reads a token's live value so swatches follow the active theme. */
+function toHex(rgb: string): string {
+  const m = /rgba?\((\d+)[ ,]+(\d+)[ ,]+(\d+)/.exec(rgb);
+  if (!m) return rgb;
+  return (
+    '#' +
+    [m[1], m[2], m[3]]
+      .map((n) => Number(n).toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase()
+  );
+}
+function luminance(hex: string): number {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const f = (v: number) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+function ratioOf(a: string, b: string): string {
+  const [la, lb] = [luminance(a), luminance(b)];
+  const [hi, lo] = la > lb ? [la, lb] : [lb, la];
+  return `${((hi + 0.05) / (lo + 0.05)).toFixed(1)}:1`;
+}
+
+function TokenSwatch({
+  token,
+}: {
+  token: { name: string; role: string; value: string; ratio?: string };
+}) {
+  const { resolved } = useThemeChoice();
+  const probe = useRef<HTMLSpanElement>(null);
+  const [live, setLive] = useState<{ hex: string; canvas: string } | null>(null);
+  useEffect(() => {
+    const el = probe.current;
+    if (!el) return;
+    const read = (v: string) => {
+      el.style.display = 'block';
+      el.style.background = v;
+      return toHex(getComputedStyle(el).backgroundColor);
+    };
+    setLive({ hex: read(`var(--color-${token.name})`), canvas: read('var(--color-canvas)') });
+  }, [resolved, token.name]);
+  const hex = live?.hex ?? token.value;
+  const against = token.ratio?.startsWith('white') ? '#FFFFFF' : (live?.canvas ?? '#0B0D12');
+  const ratio = token.ratio
+    ? (token.ratio.startsWith('white') ? 'white ' : '') + ratioOf(hex, against)
+    : undefined;
+  return (
+    <div className="overflow-hidden rounded-control border border-border">
+      <div
+        className="h-14"
+        style={{ background: `var(--color-${token.name})` }}
+        aria-hidden="true"
+      />
+      <span ref={probe} className="hidden" aria-hidden="true" />
+      <div className="bg-canvas px-3 py-2">
+        <p className="type-code text-fg">{token.name}</p>
+        <p className="type-caption text-fg-secondary">{token.role}</p>
+        <p className="mt-1 flex justify-between type-code text-fg-secondary">
+          <span>{hex}</span>
+          {ratio && <span>{ratio}</span>}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 const ILLUSTRATIONS: { group: string; names: IllustrationName[] }[] = [
   {
     group: 'Empty states',
@@ -253,7 +320,7 @@ export function DesignSystemReference() {
         eyebrow="Internal"
         title="Design system"
         meta={<Badge tone="accent">v1.0</Badge>}
-        description="Tokens, brand assets and every component with its states. Built from the Resigna brand kit v1.0 and the product vision. Dark-first, WCAG 2.2 AA."
+        description="Tokens, brand assets and every component with its states. Built from the Resigna brand kit v1.0 and the product vision. Light and dark, WCAG 2.2 AA."
       />
 
       <nav aria-label="Design system sections" className="mb-10 flex flex-wrap gap-2">
@@ -273,26 +340,13 @@ export function DesignSystemReference() {
         <Section
           id="foundations"
           title="Foundations"
-          description="Semantic tokens map the brand palette to a purpose. Components only use semantic tokens; Tailwind's default palette is switched off. Contrast ratios are against the canvas."
+          description="Semantic tokens map the brand palette to a purpose. Components only use semantic tokens; Tailwind's default palette is switched off. Swatches show the active theme (Settings → Appearance); contrast ratios are against the canvas."
         >
           {COLOR_GROUPS.map((group) => (
             <Specimen key={group.title} title={`Colour · ${group.title}`}>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4">
                 {group.tokens.map((t) => (
-                  <div
-                    key={t.name}
-                    className="overflow-hidden rounded-control border border-border"
-                  >
-                    <div className="h-14" style={{ background: t.value }} aria-hidden="true" />
-                    <div className="bg-canvas px-3 py-2">
-                      <p className="type-code text-fg">{t.name}</p>
-                      <p className="type-caption text-fg-secondary">{t.role}</p>
-                      <p className="mt-1 flex justify-between type-code text-fg-secondary">
-                        <span>{t.value}</span>
-                        {t.ratio && <span>{t.ratio}</span>}
-                      </p>
-                    </div>
-                  </div>
+                  <TokenSwatch key={t.name} token={t} />
                 ))}
               </div>
             </Specimen>
