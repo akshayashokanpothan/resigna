@@ -287,3 +287,15 @@ export function formatDay(isoDay: string): string {
     year: 'numeric',
   }).format(new Date(y, m - 1, d));
 }
+
+/**
+ * Why AI leaves out what a participant said in a source: their consent is limited or not recorded
+ * yet, and the study hasn't let AI use that. Withdrawn consent is shown separately.
+ */
+export function aiHeldBackByConsent(
+  consent: ConsentStatus | null | undefined,
+  studyIncludesLimited: boolean | null | undefined,
+): 'limited' | 'pending' | null {
+  if (studyIncludesLimited) return null;
+  return consent === 'limited' || consent === 'pending' ? consent : null;
+}

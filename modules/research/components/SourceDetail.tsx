@@ -16,6 +16,7 @@ import { ROUTES } from '@/shared/constants/routes';
 import { formatDate } from '@/shared/utils/format';
 import { toast } from '@/shared/utils/toast';
 import {
+  aiHeldBackByConsent,
   CONSENT_META,
   countWords,
   formatBytes,
@@ -31,8 +32,10 @@ import {
   useSource,
   useStudy,
 } from '../hooks/use-research';
+import { AIConsentNotice } from './AIConsentNotice';
 import { ExtractionStatus } from './ExtractionStatus';
 import { researchService } from '../services/research.service';
+import type { ConsentStatus } from '../types/research.types';
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog';
 import { EditSourceDialog } from './EditSourceDialog';
 import { ResearcherNotes } from './ResearcherNotes';
@@ -59,6 +62,35 @@ function InlineDetail({ label, children }: { label: string; children: React.Reac
       <dt className="text-fg-secondary">{label}</dt>
       <dd className="text-fg">{children}</dd>
     </div>
+  );
+}
+
+function AIConsentGate({
+  projectId,
+  studyId,
+  participant,
+  studyIncludesLimited,
+  readOnly,
+}: {
+  projectId: string;
+  studyId: string;
+  participant: { id: string; label: string; consentStatus: ConsentStatus };
+  studyIncludesLimited: boolean | undefined;
+  readOnly: boolean;
+}) {
+  // Wait for the study so the notice never flashes for a study that already allows it.
+  if (studyIncludesLimited === undefined) return null;
+  const reason = aiHeldBackByConsent(participant.consentStatus, studyIncludesLimited);
+  if (!reason) return null;
+  return (
+    <AIConsentNotice
+      projectId={projectId}
+      studyId={studyId}
+      participantId={participant.id}
+      participantLabel={participant.label}
+      reason={reason}
+      readOnly={readOnly}
+    />
   );
 }
 
@@ -227,6 +259,19 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
           from the project’s Participants tab.
         </Notification>
       )}
+
+      {participant &&
+        src.contentText &&
+        src.status === 'ready' &&
+        src.sourceType !== 'survey_response' && (
+          <AIConsentGate
+            projectId={projectId}
+            studyId={src.studyId}
+            participant={participant}
+            studyIncludesLimited={study.data?.aiIncludeLimitedConsent}
+            readOnly={readOnly}
+          />
+        )}
 
       {src.sourceType === 'survey_response' && src.inputMethod === 'import' && (
         <SurveyResponses projectId={projectId} sourceId={src.id} />
