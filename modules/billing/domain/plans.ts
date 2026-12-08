@@ -33,10 +33,10 @@ export const PLANS: Record<PlanId, PlanInfo> = {
   pro: {
     id: 'pro',
     name: 'Pro',
-    tagline: 'For researchers who want Claude beside the evidence.',
+    tagline: 'For researchers who want Motif beside the evidence.',
     monthlyPrice: 799,
     highlights: [
-      'Claude Haiku and Sonnet (about ₹250 of AI per seat a month)',
+      'Motif AI (about ₹250 of AI per seat a month)',
       'Unlimited people, projects and transcription',
       'FigJam and Figma two-way sync, Miro, Meet, Zoom, Teams',
       'Related evidence across studies, comments',
@@ -48,7 +48,7 @@ export const PLANS: Record<PlanId, PlanInfo> = {
     tagline: 'For teams building a shared research memory.',
     monthlyPrice: 1499,
     highlights: [
-      'Everything in Pro, with Claude Opus deep runs (about ₹500 of AI per seat)',
+      'Everything in Pro, with Chorus deep runs (about ₹500 of AI per seat)',
       'Gap and contradiction cards, knowledge search over all studies',
       'API and personal tokens',
       'Retention rules and consent history, priority support',
@@ -93,8 +93,8 @@ export const FEATURE_ROWS: FeatureRow[] = [
     label: 'AI engine',
     values: {
       free: 'Resigna Basic',
-      pro: 'Claude Haiku + Sonnet',
-      atlas: 'Claude incl. Opus deep runs',
+      pro: 'Motif',
+      atlas: 'Chorus, incl. deep runs',
     },
   },
   { label: 'Members', values: { free: 'Up to 3', pro: 'Unlimited', atlas: 'Unlimited' } },

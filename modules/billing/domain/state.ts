@@ -25,7 +25,7 @@ export function billingBanner(s: BillingSummary, now = new Date()): BillingBanne
     return {
       tone: 'info',
       title: `Pro trial: ${days} ${days === 1 ? 'day' : 'days'} left`,
-      description: `Your trial ends on ${dateText(s.trialEndsAt)}. No card is on file; pick a plan before then to keep Claude.`,
+      description: `Your trial ends on ${dateText(s.trialEndsAt)}. No card is on file; pick a plan before then to keep Motif.`,
     };
   }
   if (s.status === 'trialing') {
@@ -33,7 +33,7 @@ export function billingBanner(s: BillingSummary, now = new Date()): BillingBanne
       tone: 'warning',
       title: 'Your Pro trial has ended',
       description:
-        'You are on Free. Nothing was deleted; AI is back to Resigna Basic. Pick a plan to continue with Claude.',
+        'You are on Free. Nothing was deleted; AI is back to Resigna Basic. Pick a plan to continue with Motif.',
     };
   }
   if (s.status === 'past_due' && s.effectivePlan !== 'free') {
