@@ -11,6 +11,7 @@ import { EarlyAccessBanner, ReportIssueDialog } from '@/modules/feedback';
 import { useFeedbackStore } from '@/stores/feedback.store';
 import { useAppearanceStore } from '@/stores/appearance.store';
 import { useSuggestionViewStore } from '@/stores/suggestion-view.store';
+import { ThemeSync } from '@/shared/theme/ThemeSync';
 import { cn } from '@/shared/utils/cn';
 import { ROUTES } from '@/shared/constants/routes';
 
@@ -30,6 +31,7 @@ export default function ShellLayout({ children }: { children: React.ReactNode })
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-canvas" data-layout={layout}>
+      <ThemeSync />
       <EarlyAccessBanner />
       <div className="flex min-h-0 flex-1">
         <Sidebar />

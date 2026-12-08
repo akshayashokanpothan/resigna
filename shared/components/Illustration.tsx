@@ -39,16 +39,30 @@ interface IllustrationProps {
 }
 
 export function Illustration({ name, width = 200, className }: IllustrationProps) {
+  const file = ILLUSTRATIONS[name];
+  const common = {
+    'aria-hidden': true as const,
+    width,
+    height: Math.round((width * 460) / 600),
+    unoptimized: true,
+    draggable: false,
+  };
+  // Two copies, one per theme: the kit art is drawn on dark panels, so the light copy has the
+  // same shapes in light-theme colours. CSS (globals.css) shows the one that matches.
   return (
-    <Image
-      src={`/brand/illustrations/${ILLUSTRATIONS[name]}`}
-      alt=""
-      aria-hidden="true"
-      width={width}
-      height={Math.round((width * 460) / 600)}
-      unoptimized
-      draggable={false}
-      className={cn('pointer-events-none select-none', className)}
-    />
+    <>
+      <Image
+        {...common}
+        alt=""
+        src={`/brand/illustrations/${file}`}
+        className={cn('illustration-dark pointer-events-none select-none', className)}
+      />
+      <Image
+        {...common}
+        alt=""
+        src={`/brand/illustrations/${file.replace(/\.svg$/, '.light.svg')}`}
+        className={cn('illustration-light pointer-events-none hidden select-none', className)}
+      />
+    </>
   );
 }
