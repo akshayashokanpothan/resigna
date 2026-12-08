@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  aiHeldBackByConsent,
   checkSourceFile,
   countWords,
   emptyToNull,
@@ -142,5 +143,16 @@ describe('unreadableAttributeLines', () => {
       2, 3,
     ]);
     expect(unreadableAttributeLines(': no name')).toEqual([1]);
+  });
+});
+
+describe('aiHeldBackByConsent', () => {
+  it('flags limited and pending consent unless the study includes them', () => {
+    expect(aiHeldBackByConsent('limited', false)).toBe('limited');
+    expect(aiHeldBackByConsent('pending', false)).toBe('pending');
+    expect(aiHeldBackByConsent('limited', true)).toBeNull();
+    expect(aiHeldBackByConsent('granted', false)).toBeNull();
+    expect(aiHeldBackByConsent('withdrawn', false)).toBeNull();
+    expect(aiHeldBackByConsent(undefined, false)).toBeNull();
   });
 });
