@@ -367,7 +367,7 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
       </div>
       {suggested.length + accepted.length > 0 && (
         <div className="border-b border-border px-4 py-2">
-          <ReviewSummary noun="themes" accepted={accepted.length} suggested={suggested.length} />
+          <ReviewSummary noun="theme" accepted={accepted.length} suggested={suggested.length} />
         </div>
       )}
       {view === 'list' ? (

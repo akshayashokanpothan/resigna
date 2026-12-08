@@ -183,7 +183,7 @@ export function InsightList({ projectId, participantLabels, readOnly }: InsightL
         <>
           <div className="px-4 pt-3">
             <ReviewSummary
-              noun="insights"
+              noun="insight"
               accepted={list.filter((i) => i.validationStatus !== 'suggested').length}
               suggested={list.filter((i) => i.validationStatus === 'suggested').length}
             />

@@ -209,7 +209,7 @@ export function ReviewSummary({
         <>
           {' · '}
           <span className="text-warning-text">
-            {suggested} {noun} waiting for your review
+            {suggested} {suggested === 1 ? noun : `${noun}s`} waiting for your review
           </span>
         </>
       )}
