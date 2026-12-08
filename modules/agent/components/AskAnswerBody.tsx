@@ -149,49 +149,51 @@ export function AskAnswerBody({ ask }: { ask: AskResult }) {
           {ask.engine}
           {ask.sentences ? '' : ' · cited results, no written answer'}
         </span>
-        <span
-          className="ml-auto flex items-center gap-1"
-          role="group"
-          aria-label="Was this useful?"
-        >
-          <button
-            type="button"
-            aria-label="Useful"
-            aria-pressed={feedback === 'up'}
-            onClick={() => rate('up', false)}
-            className={cn(
-              'rounded-control p-1 hover:bg-layer-hover focus-ring',
-              feedback === 'up' && 'text-accent-text',
-            )}
+        {ask.messageId && (
+          <span
+            className="ml-auto flex items-center gap-1"
+            role="group"
+            aria-label="Was this useful?"
           >
-            <ThumbsUp size={14} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label="Not useful"
-            aria-pressed={feedback === 'down'}
-            onClick={() => rate('down')}
-            className={cn(
-              'rounded-control p-1 hover:bg-layer-hover focus-ring',
-              feedback === 'down' && 'text-accent-text',
+            <button
+              type="button"
+              aria-label="Useful"
+              aria-pressed={feedback === 'up'}
+              onClick={() => rate('up', false)}
+              className={cn(
+                'rounded-control p-1 hover:bg-layer-hover focus-ring',
+                feedback === 'up' && 'text-accent-text',
+              )}
+            >
+              <ThumbsUp size={14} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label="Not useful"
+              aria-pressed={feedback === 'down'}
+              onClick={() => rate('down')}
+              className={cn(
+                'rounded-control p-1 hover:bg-layer-hover focus-ring',
+                feedback === 'down' && 'text-accent-text',
+              )}
+            >
+              <ThumbsDown size={14} aria-hidden="true" />
+            </button>
+            {feedback === 'down' && (
+              <label className="ml-1 flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  checked={wrong}
+                  onChange={(e) => {
+                    setWrong(e.target.checked);
+                    rate('down', e.target.checked);
+                  }}
+                />
+                A quote doesn’t support its sentence
+              </label>
             )}
-          >
-            <ThumbsDown size={14} aria-hidden="true" />
-          </button>
-          {feedback === 'down' && (
-            <label className="ml-1 flex items-center gap-1.5">
-              <input
-                type="checkbox"
-                checked={wrong}
-                onChange={(e) => {
-                  setWrong(e.target.checked);
-                  rate('down', e.target.checked);
-                }}
-              />
-              A quote doesn’t support its sentence
-            </label>
-          )}
-        </span>
+          </span>
+        )}
       </div>
     </div>
   );

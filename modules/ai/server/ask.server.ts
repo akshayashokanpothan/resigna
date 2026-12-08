@@ -233,41 +233,49 @@ export async function runAsk(
   for (const id of Object.keys(result.citations)) if (!byId.has(id)) delete result.citations[id];
 
   // Save the thread and message. Only ids and the model's sentences are stored, never quote text.
-  let threadId = args.threadId;
-  if (!threadId) {
-    const { data, error } = await supabase
-      .from('ask_threads')
+  // Saving is best effort: an answer is still shown if it cannot be saved (for example before
+  // migration 0035 is applied), just without thumbs up/down.
+  let threadId = args.threadId ?? '';
+  let messageId = '';
+  try {
+    if (!args.threadId) {
+      const { data, error } = await supabase
+        .from('ask_threads')
+        .insert({
+          workspace_id: args.workspaceId,
+          user_id: args.userId,
+          scope: args.scope,
+          project_id: args.scope === 'workspace' ? null : args.projectId,
+          study_id: args.scope === 'study' ? args.studyId : null,
+          title: question.slice(0, 200),
+        })
+        .select('id')
+        .single();
+      if (error) throw new Error(error.message);
+      threadId = data.id as string;
+    }
+    const { data: message, error: messageError } = await supabase
+      .from('ask_messages')
       .insert({
+        thread_id: threadId,
         workspace_id: args.workspaceId,
         user_id: args.userId,
-        scope: args.scope,
-        project_id: args.scope === 'workspace' ? null : args.projectId,
-        study_id: args.scope === 'study' ? args.studyId : null,
-        title: question.slice(0, 200),
+        question,
+        verdict: result.verdict,
+        answer: result.sentences ? { sentences: result.sentences, counts: result.counts } : null,
+        retrieved_evidence_ids: retrievedIds,
+        ai_run_id: aiRunId,
+        engine: result.engine,
       })
       .select('id')
       .single();
-    if (error) throw new Error(error.message);
-    threadId = data.id as string;
+    if (messageError) throw new Error(messageError.message);
+    messageId = message.id as string;
+  } catch (error) {
+    console.error('[ask] could not save the question', error);
   }
-  const { data: message, error: messageError } = await supabase
-    .from('ask_messages')
-    .insert({
-      thread_id: threadId,
-      workspace_id: args.workspaceId,
-      user_id: args.userId,
-      question,
-      verdict: result.verdict,
-      answer: result.sentences ? { sentences: result.sentences, counts: result.counts } : null,
-      retrieved_evidence_ids: retrievedIds,
-      ai_run_id: aiRunId,
-      engine: result.engine,
-    })
-    .select('id')
-    .single();
-  if (messageError) throw new Error(messageError.message);
 
-  return { ...result, threadId, messageId: message.id as string };
+  return { ...result, threadId, messageId };
 }
 
 /** Thumbs up or down on an answer, with an optional "wrong citation" flag. Only the owner can. */
