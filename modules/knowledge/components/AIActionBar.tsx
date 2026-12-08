@@ -14,13 +14,16 @@ interface AIActionBarProps {
   /** Called after a run finishes, so the review list can come into view. */
   /** Called when a run starts, so its steps and results can come into view. */
   onRan?: (kind: SuggestionKind) => void;
+  /** Evidence already saved from this source: once there is some, the next step becomes the main button. */
+  evidenceCount?: number;
 }
 
 /**
  * The AI actions for a source, in a bar on top of its text: which engine runs
  * and the three ways to ask it for suggestions. Results go to the review list.
  */
-export function AIActionBar({ projectId, sourceId, onRan }: AIActionBarProps) {
+export function AIActionBar({ projectId, sourceId, onRan, evidenceCount = 0 }: AIActionBarProps) {
+  const hasEvidence = evidenceCount > 0;
   const status = useAIStatus();
   const run = useRunSuggestions(projectId, sourceId);
 
@@ -90,8 +93,18 @@ export function AIActionBar({ projectId, sourceId, onRan }: AIActionBarProps) {
         )}
       </div>
       <div className="flex flex-wrap gap-2">
-        {runButton('evidence', 'Find evidence', Sparkles, 'primary')}
-        {runButton('observations', 'Suggest observations', MessageSquarePlus)}
+        {runButton(
+          'evidence',
+          hasEvidence ? 'Find more evidence' : 'Find evidence',
+          Sparkles,
+          hasEvidence ? 'secondary' : 'primary',
+        )}
+        {runButton(
+          'observations',
+          'Suggest observations',
+          MessageSquarePlus,
+          hasEvidence ? 'primary' : 'secondary',
+        )}
         {runButton('tags', 'Suggest tags', TagIcon)}
       </div>
     </div>

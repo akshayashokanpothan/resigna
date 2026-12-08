@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useCurrentUser } from '@/modules/auth';
 import { Button } from '@/shared/components/Button';
@@ -21,7 +21,7 @@ import {
   useSourceSuggestions,
   useSpeakers,
 } from '../hooks/use-knowledge';
-import { stripSpeakerLabel } from '../domain/knowledge.domain';
+import { describeKept, stripSpeakerLabel, summariseSource } from '../domain/knowledge.domain';
 import type { Evidence, Observation } from '../types/knowledge.types';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
 import { AIActionBar } from './AIActionBar';
@@ -32,6 +32,8 @@ import { ObservationDialog } from './ObservationDialog';
 import { SourceReader, type TextSelection } from './SourceReader';
 import { SpeakerPanel } from './SpeakerPanel';
 import { useFillHeight } from '@/shared/hooks/use-fill-height';
+import { useStoredWidth } from '@/shared/hooks/use-stored-width';
+import { PanelResizer } from './PanelResizer';
 
 interface SourceWorkspaceProps {
   source: {
@@ -198,10 +200,28 @@ export function SourceWorkspace({
   const evidenceFill = useFillHeight({ bottomGap: 28 });
   const aiFill = useFillHeight({ bottomGap: 28 });
   const totalEvidence = accepted.length;
+  const kept = describeKept(summariseSource(accepted, observations.data ?? []));
+
+  // The side panel's width: 360 px (420 on wide screens) until the person drags it.
+  const [panelWidth, setPanelWidth] = useStoredWidth('resigna.source-panel-width', 340, 760);
+  const asideRef = useRef<HTMLElement>(null);
 
   return (
-    <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_420px]">
-      <section aria-labelledby="source-text-heading" className="min-w-0 border-border lg:border-r">
+    <div
+      className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_var(--panel-w,360px)] 2xl:grid-cols-[minmax(0,1fr)_var(--panel-w,420px)]"
+      style={panelWidth ? ({ '--panel-w': `${panelWidth}px` } as React.CSSProperties) : undefined}
+    >
+      <section
+        aria-labelledby="source-text-heading"
+        className="relative min-w-0 border-border lg:border-r"
+      >
+        <PanelResizer
+          min={340}
+          max={760}
+          width={() => asideRef.current?.getBoundingClientRect().width ?? 360}
+          onResize={(w, save) => setPanelWidth(w, save)}
+          onReset={() => setPanelWidth(null)}
+        />
         <div className="flex h-10 items-center justify-between border-b border-border px-5">
           <h2 id="source-text-heading" className="text-xs font-medium text-fg-secondary">
             Source text
@@ -219,6 +239,7 @@ export function SourceWorkspace({
           <>
             {!readOnly && (
               <AIActionBar
+                evidenceCount={accepted.length}
                 projectId={projectId}
                 sourceId={source.id}
                 onRan={(kind) => {
@@ -278,9 +299,16 @@ export function SourceWorkspace({
       </section>
 
       <aside
+        ref={asideRef}
         aria-label="Organise this source"
         className="flex min-w-0 flex-col gap-4 self-start max-lg:border-t max-lg:border-border lg:sticky lg:top-0"
       >
+        {kept && (
+          <p className="px-4 pt-3 type-caption text-fg-secondary" data-testid="source-kept">
+            <span className="text-fg">You’ve kept</span> {kept}
+            {suggestionCount ? ` · ${suggestionCount} waiting for review` : ''}
+          </p>
+        )}
         <Tabs
           label="Source panels"
           variant="pill"

@@ -30,6 +30,11 @@ export interface AITask<I, O> {
   evidenceIds(input: I): string[];
   /** Evidence ids the output cites; each must be one the input sent. */
   citedEvidenceIds(output: O, input: I): string[];
+  /**
+   * True when a valid reply holds no items although the input had material. Weaker engines
+   * sometimes answer with an empty list; the pipeline asks once more before accepting it.
+   */
+  isEmpty?(output: O): boolean;
   /** Source segment ids the input sends (tasks that read source text). */
   segmentIds?(input: I): string[];
   /** Segment ids the output cites; each must be one the input sent. */
@@ -48,6 +53,8 @@ export interface AIUsage {
 export interface AIRepair {
   previous: unknown;
   error: string;
+  /** The reply was valid but listed nothing; ask for a second look instead of a fix. */
+  empty?: boolean;
 }
 
 export interface AIProviderResult {
