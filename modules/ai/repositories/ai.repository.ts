@@ -179,13 +179,12 @@ export async function loadPlan(
   supabase: SupabaseClient,
   workspaceId: string,
 ): Promise<WorkspacePlan> {
-  const { data, error } = await supabase
-    .from('workspace_plans')
-    .select('plan')
-    .eq('workspace_id', workspaceId)
-    .maybeSingle();
+  // The effective plan: a lapsed trial, failed payment past its grace, or ended period is Free.
+  const { data, error } = await supabase.rpc('workspace_effective_plan', {
+    p_workspace_id: workspaceId,
+  });
   if (error) throw new Error(`could not load the plan: ${error.message}`);
-  return (data as Row | null)?.['plan'] === 'paid' ? 'paid' : 'free';
+  return typeof data === 'string' && data !== 'free' ? 'paid' : 'free';
 }
 
 export async function loadAISettings(

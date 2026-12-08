@@ -4,6 +4,13 @@ import type { Project, UpdateProjectInput } from '../types/project.types';
 import { queryKeys } from '@/shared/constants/query-keys';
 import { toast } from '@/shared/utils/toast';
 
+const PROJECT_LIMIT_MESSAGE =
+  'Free workspaces keep 3 active projects. Archive one, or upgrade in Settings → Billing.';
+
+/** The database refuses a 4th active project on Free (migration 0030). */
+const isProjectLimit = (error: unknown) =>
+  error instanceof Error && error.message.includes('project_limit');
+
 export function useCreateProject() {
   const queryClient = useQueryClient();
 
@@ -15,7 +22,12 @@ export function useCreateProject() {
       toast.success('Project created');
     },
     onError: (error) => {
-      toast.error('Could not create the project. Please try again.', error);
+      toast.error(
+        isProjectLimit(error)
+          ? PROJECT_LIMIT_MESSAGE
+          : 'Could not create the project. Please try again.',
+        error,
+      );
     },
   });
 }
@@ -50,7 +62,12 @@ export function useUpdateProject() {
     },
     onError: (error, _vars, context) => {
       context?.snapshot.forEach(([key, data]) => queryClient.setQueryData(key, data));
-      toast.error('Could not save the project. Please try again.', error);
+      toast.error(
+        isProjectLimit(error)
+          ? PROJECT_LIMIT_MESSAGE
+          : 'Could not save the project. Please try again.',
+        error,
+      );
     },
   });
 }
@@ -93,7 +110,12 @@ export function useRestoreProject() {
       queryClient.invalidateQueries({ queryKey: queryKeys.projects.root() });
     },
     onError: (error) => {
-      toast.error('Could not restore the project. Please try again.', error);
+      toast.error(
+        isProjectLimit(error)
+          ? PROJECT_LIMIT_MESSAGE
+          : 'Could not restore the project. Please try again.',
+        error,
+      );
     },
   });
 }
