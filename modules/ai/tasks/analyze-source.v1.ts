@@ -1,5 +1,6 @@
 import { z } from 'zod/v4';
 import type { AITask } from '../types';
+import { isMeaningful, MEANINGFUL_MESSAGE } from './meaningful';
 import { ref, resolveRef } from './refs';
 
 /**
@@ -53,6 +54,7 @@ const output = z.object({
           .string()
           .min(1)
           .max(400)
+          .refine(isMeaningful, MEANINGFUL_MESSAGE)
           .describe('One sentence: why this matters for the study goal or questions.'),
       }),
     )
@@ -84,6 +86,7 @@ export const analyzeSourceV1: AITask<AnalyzeSourceInput, AnalyzeSourceOutput> = 
   description: 'Suggest evidence quotes and flag personal data in one source.',
   input,
   output,
+  isEmpty: (o) => o.quotes.length === 0,
   system: [
     'You help a UX researcher organise qualitative research. You read one research source,',
     'split into numbered segments (S1, S2…), and return two lists.',

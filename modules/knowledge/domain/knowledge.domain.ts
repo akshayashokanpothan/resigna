@@ -1,5 +1,6 @@
 import type {
   Evidence,
+  Observation,
   ObservationKind,
   SourceSegment,
   TagCategory,
@@ -99,4 +100,38 @@ export function stripSpeakerLabel(text: string, start: number, speaker: string |
 
 export function evidenceLabel(e: Pick<Evidence, 'content'>, max = 140): string {
   return e.content.length > max ? `${e.content.slice(0, max - 1)}…` : e.content;
+}
+
+/** What a researcher has kept from one source so far, for the summary line above the panels. */
+export function summariseSource(
+  accepted: Pick<Evidence, 'tags' | 'observationIds'>[],
+  observations: Pick<Observation, 'id' | 'validationStatus' | 'tags'>[],
+): { evidence: number; observations: number; tags: number } {
+  const keptObservations = new Map(
+    observations.filter((o) => o.validationStatus === 'accepted').map((o) => [o.id, o]),
+  );
+  const linked = new Set<string>();
+  const tags = new Set<string>();
+  for (const e of accepted) {
+    for (const t of e.tags) tags.add(t.id);
+    for (const id of e.observationIds) {
+      const o = keptObservations.get(id);
+      if (!o) continue;
+      linked.add(id);
+      for (const t of o.tags) tags.add(t.id);
+    }
+  }
+  return { evidence: accepted.length, observations: linked.size, tags: tags.size };
+}
+
+const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "9 pieces of evidence · 11 observations · 14 tags", or null before anything is kept. */
+export function describeKept(s: { evidence: number; observations: number; tags: number }) {
+  if (s.evidence + s.observations + s.tags === 0) return null;
+  return [
+    countOf(s.evidence, 'piece of evidence', 'pieces of evidence'),
+    countOf(s.observations, 'observation', 'observations'),
+    countOf(s.tags, 'tag', 'tags'),
+  ].join(' · ');
 }

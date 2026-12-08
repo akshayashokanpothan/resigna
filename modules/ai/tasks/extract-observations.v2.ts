@@ -1,5 +1,6 @@
 import { z } from 'zod/v4';
 import type { AITask } from '../types';
+import { isMeaningful, MEANINGFUL_MESSAGE } from './meaningful';
 import { ref, resolveRef } from './refs';
 
 /**
@@ -64,8 +65,9 @@ const output = z.object({
           .string()
           .min(1)
           .max(400)
+          .refine(isMeaningful, MEANINGFUL_MESSAGE)
           .describe('One plain sentence describing what was noticed, not a recommendation.'),
-        why: z.string().min(1).max(400),
+        why: z.string().min(1).max(400).refine(isMeaningful, MEANINGFUL_MESSAGE),
         evidence: z
           .array(z.string())
           .min(1)
@@ -119,6 +121,7 @@ export const extractObservationsV2: AITask<
   description: 'Suggest observations grounded in evidence, each citing its evidence.',
   input,
   output,
+  isEmpty: (o) => o.observations.length === 0,
   system: [
     'You help a UX researcher organise qualitative research.',
     'From the evidence (E1, E2…), suggest observations: things noticed in the data, in',

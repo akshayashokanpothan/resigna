@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { formatMs, pieces, stripSpeakerLabel, trimRange } from './knowledge.domain';
+import {
+  describeKept,
+  formatMs,
+  pieces,
+  stripSpeakerLabel,
+  summariseSource,
+  trimRange,
+} from './knowledge.domain';
 
 describe('pieces', () => {
   it('cuts text at highlight edges and records overlaps', () => {
@@ -45,5 +52,30 @@ describe('formatMs', () => {
   it('formats minutes and hours', () => {
     expect(formatMs(75_000)).toBe('1:15');
     expect(formatMs(3_725_000)).toBe('1:02:05');
+  });
+});
+
+describe('summariseSource', () => {
+  const tag = (id: string) => ({ id, name: id, category: 'theme' as const, color: null });
+  it('counts what was kept, not what is only suggested', () => {
+    const result = summariseSource(
+      [
+        { tags: [tag('t1')], observationIds: ['o1', 'o2'] },
+        { tags: [tag('t1'), tag('t2')], observationIds: ['o1', 'o3'] },
+      ],
+      [
+        { id: 'o1', validationStatus: 'accepted', tags: [tag('t3')] },
+        { id: 'o2', validationStatus: 'suggested', tags: [] },
+        { id: 'o3', validationStatus: 'accepted', tags: [] },
+      ],
+    );
+    expect(result).toEqual({ evidence: 2, observations: 2, tags: 3 });
+    expect(describeKept(result)).toBe('2 pieces of evidence · 2 observations · 3 tags');
+  });
+  it('says nothing before anything is kept', () => {
+    expect(describeKept({ evidence: 0, observations: 0, tags: 0 })).toBeNull();
+    expect(describeKept({ evidence: 1, observations: 1, tags: 0 })).toBe(
+      '1 piece of evidence · 1 observation · 0 tags',
+    );
   });
 });
