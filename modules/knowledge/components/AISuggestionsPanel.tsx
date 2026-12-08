@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Check, EyeOff, MessageSquarePlus, Pencil, Quote, Tag as TagIcon, X } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { useBrief } from '@/modules/brief';
@@ -55,6 +56,8 @@ interface AISuggestionsPanelProps {
   onFocusEvidence: (id: string) => void;
   onEditObservation: (observation: Observation) => void;
   readOnly?: boolean;
+  /** Set when the participant's consent keeps AI from reading the source. */
+  consentHold?: ConsentHold;
 }
 
 function Why({ children }: { children: React.ReactNode }) {
@@ -106,6 +109,13 @@ function SectionHeader({
  * the exact words it rests on and why the AI suggested it. Nothing becomes
  * research until it is accepted; dismissed suggestions are not suggested again.
  */
+/** Why AI can't read this source: whose consent holds it back, and where to change it. */
+export interface ConsentHold {
+  label: string;
+  reason: 'limited' | 'pending';
+  changeHref: string;
+}
+
 export function AISuggestionsPanel({
   projectId,
   sourceId,
@@ -115,6 +125,7 @@ export function AISuggestionsPanel({
   onFocusEvidence,
   onEditObservation,
   readOnly = false,
+  consentHold,
 }: AISuggestionsPanelProps) {
   const { user } = useCurrentUser();
   const suggestions = useSourceSuggestions(projectId, sourceId);
@@ -192,13 +203,25 @@ export function AISuggestionsPanel({
       )}
 
       {total === 0 ? (
-        <p className="type-body-sm text-fg-secondary">
-          {run?.status === 'running'
-            ? 'Working on it. Suggestions appear here when it finishes.'
-            : run?.status === 'done'
-              ? 'That run found nothing new. Run it again, or select text in the source to save evidence yourself.'
-              : 'No suggestions waiting. Use Find evidence above the text; observations and tags are suggested from evidence you accept.'}
-        </p>
+        consentHold && run?.status !== 'running' ? (
+          <p className="type-body-sm text-fg-secondary" data-testid="consent-hold-empty">
+            {consentHold.reason === 'limited'
+              ? `AI can’t read what ${consentHold.label} said because they gave limited consent, so there is nothing to suggest here. `
+              : `AI can’t read what ${consentHold.label} said until their consent is recorded, so there is nothing to suggest here. `}
+            <Link href={consentHold.changeHref} className="text-accent-text hover:underline">
+              Change consent
+            </Link>
+            , or select text in the source to save evidence yourself.
+          </p>
+        ) : (
+          <p className="type-body-sm text-fg-secondary">
+            {run?.status === 'running'
+              ? 'Working on it. Suggestions appear here when it finishes.'
+              : run?.status === 'done'
+                ? 'That run found nothing new. Run it again, or select text in the source to save evidence yourself.'
+                : 'No suggestions waiting. Use Find evidence above the text; observations and tags are suggested from evidence you accept.'}
+          </p>
+        )
       ) : (
         <p className="type-caption text-fg-secondary">
           Each suggestion shows the exact words and why. Nothing is saved until you accept it.

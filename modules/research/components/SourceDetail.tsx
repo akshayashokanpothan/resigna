@@ -138,6 +138,18 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
   const status = SOURCE_STATUS_META[src.status];
   const participant = participants.data?.find((p) => p.id === src.participantId);
   const words = countWords(src.contentText);
+  const consentReason =
+    participant && study.data
+      ? aiHeldBackByConsent(participant.consentStatus, study.data.aiIncludeLimitedConsent)
+      : null;
+  const consentHold =
+    participant && consentReason
+      ? {
+          label: participant.label,
+          reason: consentReason,
+          changeHref: ROUTES.participant(projectId, participant.id),
+        }
+      : undefined;
 
   const download = async () => {
     if (!src.storagePath) return;
@@ -287,6 +299,7 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
             source={{ ...src, contentText: src.contentText }}
             participants={participants.data ?? []}
             readOnly={readOnly}
+            consentHold={consentHold}
             headerMeta={
               <span className="type-caption text-fg-secondary">
                 {words.toLocaleString('en-US')} words
