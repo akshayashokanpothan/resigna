@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { unreadableAttributeLines } from '../domain/research.domain';
 import {
   CONSENT_STATUSES,
   SOURCE_TYPES,
@@ -40,6 +41,7 @@ export const studyFormSchema = z
     aiIncludeLimitedConsent: z.boolean(),
     aiIncludeSensitiveSources: z.boolean(),
     aiIncludeResearcherNotes: z.boolean(),
+    useProjectBrief: z.boolean(),
   })
   .refine((v) => !v.startsOn || !v.endsOn || v.endsOn >= v.startsOn, {
     message: 'The end date must be on or after the start date',
@@ -54,7 +56,19 @@ export const participantFormSchema = z.object({
     .trim()
     .min(1, 'Give the participant a label, such as P01')
     .max(PARTICIPANT_LABEL_MAX, `Label must be ${PARTICIPANT_LABEL_MAX} characters or fewer`),
-  attributes: z.string().optional(),
+  attributes: z
+    .string()
+    .optional()
+    .superRefine((text, ctx) => {
+      const bad = unreadableAttributeLines(text);
+      if (bad.length === 0) return;
+      ctx.addIssue({
+        code: 'custom',
+        message: `Write each attribute as Name: value, for example Role: Founder. Check ${
+          bad.length === 1 ? `line ${bad[0]}` : `lines ${bad.join(', ')}`
+        }.`,
+      });
+    }),
   consentStatus: z.enum(CONSENT_STATUSES),
   consentNotes: z.string().trim().max(2000, 'Notes must be 2000 characters or fewer').optional(),
 });

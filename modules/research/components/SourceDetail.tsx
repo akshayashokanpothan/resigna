@@ -16,6 +16,7 @@ import { ROUTES } from '@/shared/constants/routes';
 import { formatDate } from '@/shared/utils/format';
 import { toast } from '@/shared/utils/toast';
 import {
+  aiHeldBackByConsent,
   CONSENT_META,
   countWords,
   formatBytes,
@@ -31,11 +32,14 @@ import {
   useSource,
   useStudy,
 } from '../hooks/use-research';
+import { AIConsentNotice } from './AIConsentNotice';
 import { ExtractionStatus } from './ExtractionStatus';
 import { researchService } from '../services/research.service';
+import type { ConsentStatus } from '../types/research.types';
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog';
 import { EditSourceDialog } from './EditSourceDialog';
 import { ResearcherNotes } from './ResearcherNotes';
+import { SurveyResponses } from '../survey/SurveyResponses';
 
 interface SourceDetailProps {
   projectId: string;
@@ -58,6 +62,35 @@ function InlineDetail({ label, children }: { label: string; children: React.Reac
       <dt className="text-fg-secondary">{label}</dt>
       <dd className="text-fg">{children}</dd>
     </div>
+  );
+}
+
+function AIConsentGate({
+  projectId,
+  studyId,
+  participant,
+  studyIncludesLimited,
+  readOnly,
+}: {
+  projectId: string;
+  studyId: string;
+  participant: { id: string; label: string; consentStatus: ConsentStatus };
+  studyIncludesLimited: boolean | undefined;
+  readOnly: boolean;
+}) {
+  // Wait for the study so the notice never flashes for a study that already allows it.
+  if (studyIncludesLimited === undefined) return null;
+  const reason = aiHeldBackByConsent(participant.consentStatus, studyIncludesLimited);
+  if (!reason) return null;
+  return (
+    <AIConsentNotice
+      projectId={projectId}
+      studyId={studyId}
+      participantId={participant.id}
+      participantLabel={participant.label}
+      reason={reason}
+      readOnly={readOnly}
+    />
   );
 }
 
@@ -105,6 +138,18 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
   const status = SOURCE_STATUS_META[src.status];
   const participant = participants.data?.find((p) => p.id === src.participantId);
   const words = countWords(src.contentText);
+  const consentReason =
+    participant && study.data
+      ? aiHeldBackByConsent(participant.consentStatus, study.data.aiIncludeLimitedConsent)
+      : null;
+  const consentHold =
+    participant && consentReason
+      ? {
+          label: participant.label,
+          reason: consentReason,
+          changeHref: ROUTES.participant(projectId, participant.id),
+        }
+      : undefined;
 
   const download = async () => {
     if (!src.storagePath) return;
@@ -199,7 +244,12 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
               )}
             </InlineDetail>
             <InlineDetail label="Added">
-              {formatDate(src.createdAt)} · {src.inputMethod === 'paste' ? 'Pasted' : 'Uploaded'}
+              {formatDate(src.createdAt)} ·{' '}
+              {src.inputMethod === 'paste'
+                ? 'Pasted'
+                : src.inputMethod === 'import'
+                  ? 'Imported'
+                  : 'Uploaded'}
             </InlineDetail>
             {src.originalFilename && (
               <InlineDetail label="File">
@@ -222,7 +272,24 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
         </Notification>
       )}
 
-      {src.contentText && src.status === 'ready' && (
+      {participant &&
+        src.contentText &&
+        src.status === 'ready' &&
+        src.sourceType !== 'survey_response' && (
+          <AIConsentGate
+            projectId={projectId}
+            studyId={src.studyId}
+            participant={participant}
+            studyIncludesLimited={study.data?.aiIncludeLimitedConsent}
+            readOnly={readOnly}
+          />
+        )}
+
+      {src.sourceType === 'survey_response' && src.inputMethod === 'import' && (
+        <SurveyResponses projectId={projectId} sourceId={src.id} />
+      )}
+
+      {src.contentText && src.status === 'ready' && src.sourceType !== 'survey_response' && (
         <ResearcherNotes source={src} readOnly={readOnly} />
       )}
 
@@ -232,6 +299,7 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
             source={{ ...src, contentText: src.contentText }}
             participants={participants.data ?? []}
             readOnly={readOnly}
+            consentHold={consentHold}
             headerMeta={
               <span className="type-caption text-fg-secondary">
                 {words.toLocaleString('en-US')} words
@@ -285,7 +353,12 @@ export function SourceDetail({ projectId, sourceId }: SourceDetailProps) {
                 )}
               </Detail>
               <Detail label="Added">
-                {formatDate(src.createdAt)} · {src.inputMethod === 'paste' ? 'Pasted' : 'Uploaded'}
+                {formatDate(src.createdAt)} ·{' '}
+                {src.inputMethod === 'paste'
+                  ? 'Pasted'
+                  : src.inputMethod === 'import'
+                    ? 'Imported'
+                    : 'Uploaded'}
               </Detail>
               {src.originalFilename && (
                 <Detail label="File">

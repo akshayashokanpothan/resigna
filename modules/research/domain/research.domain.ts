@@ -106,6 +106,22 @@ export function parseAttributes(text: string | undefined | null): Record<string,
   return out;
 }
 
+/**
+ * Lines in the attributes box that cannot be read as "Name: value" (1-based line numbers).
+ * They used to be dropped without a word, so what a researcher typed never came back.
+ */
+export function unreadableAttributeLines(text: string | undefined | null): number[] {
+  if (!text) return [];
+  const bad: number[] = [];
+  text.split(/\r?\n/).forEach((line, i) => {
+    if (!line.trim()) return;
+    const index = line.indexOf(':');
+    if (index <= 0 || !line.slice(0, index).trim() || !line.slice(index + 1).trim())
+      bad.push(i + 1);
+  });
+  return bad;
+}
+
 export function formatAttributes(attributes: Record<string, string>): string {
   return Object.entries(attributes)
     .map(([key, value]) => `${key}: ${value}`)
@@ -270,4 +286,16 @@ export function formatDay(isoDay: string): string {
     day: 'numeric',
     year: 'numeric',
   }).format(new Date(y, m - 1, d));
+}
+
+/**
+ * Why AI leaves out what a participant said in a source: their consent is limited or not recorded
+ * yet, and the study hasn't let AI use that. Withdrawn consent is shown separately.
+ */
+export function aiHeldBackByConsent(
+  consent: ConsentStatus | null | undefined,
+  studyIncludesLimited: boolean | null | undefined,
+): 'limited' | 'pending' | null {
+  if (studyIncludesLimited) return null;
+  return consent === 'limited' || consent === 'pending' ? consent : null;
 }

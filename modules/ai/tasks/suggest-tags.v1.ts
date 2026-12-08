@@ -1,5 +1,6 @@
 import { z } from 'zod/v4';
 import type { AITask } from '../types';
+import { isMeaningful, MEANINGFUL_MESSAGE } from './meaningful';
 import { ref, resolveRef } from './refs';
 
 /**
@@ -41,7 +42,7 @@ const output = z.object({
         evidence: z.string().describe('Ref of the evidence, e.g. "E3".'),
         tag: z.string().min(1).max(60).describe('An existing tag name, or a short new one.'),
         category: z.enum(TAG_CATEGORIES),
-        why: z.string().min(1).max(200),
+        why: z.string().min(1).max(200).refine(isMeaningful, MEANINGFUL_MESSAGE),
       }),
     )
     .max(120),
@@ -61,6 +62,7 @@ export const suggestTagsV1: AITask<SuggestTagsInput, SuggestTagsOutput> = {
   description: 'Suggest tags for evidence, reusing the project’s tags where they fit.',
   input,
   output,
+  isEmpty: (o) => o.tags.length === 0,
   system: [
     'You help a UX researcher tag qualitative evidence so it can be found and grouped.',
     'For each piece of evidence (E1, E2…) suggest at most three tags that describe it.',

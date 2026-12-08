@@ -113,7 +113,9 @@ export class OpenAICompatibleProvider implements AIProvider {
             { role: 'assistant', content: JSON.stringify(repair.previous).slice(0, 6000) },
             {
               role: 'user',
-              content: `That reply did not match the schema: ${repair.error}\nReply again with one corrected JSON object only.`,
+              content: repair.empty
+                ? 'That reply listed nothing, but the input does hold material to work from. Look again and reply with one JSON object that lists what you find.'
+                : `That reply did not match the schema: ${repair.error}\nReply again with one corrected JSON object only.`,
             },
           ]
         : []),

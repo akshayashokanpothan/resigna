@@ -37,6 +37,8 @@ export const queryKeys = {
       ['research', projectId, 'sources', studyId ?? 'all'] as const,
     source: (projectId: string, sourceId: string) =>
       ['research', projectId, 'source', sourceId] as const,
+    survey: (projectId: string, sourceId: string) =>
+      ['research', projectId, 'survey', sourceId] as const,
     sourceNotes: (projectId: string, sourceId: string) =>
       ['research', projectId, 'source-notes', sourceId] as const,
     search: (workspaceId: string, term: string) => ['research-search', workspaceId, term] as const,
@@ -73,6 +75,18 @@ export const queryKeys = {
     workspaceArtifacts: (workspaceId: string) => ['research', 'artifacts', workspaceId] as const,
     artifactShares: (projectId: string, artifactId: string) =>
       ['research', projectId, 'artifact-shares', artifactId] as const,
+    findingsPages: (projectId: string) => ['research', projectId, 'findings-pages'] as const,
+    findingsPage: (projectId: string, pageId: string) =>
+      ['research', projectId, 'findings-page', pageId] as const,
+    findingsView: (projectId: string, pageId: string, draft: boolean) =>
+      ['research', projectId, 'findings-page', pageId, 'view', draft ? 'draft' : 'live'] as const,
+    findingsShares: (projectId: string, pageId: string) =>
+      ['research', projectId, 'findings-page', pageId, 'shares'] as const,
+    findingsStats: (projectId: string, pageId: string) =>
+      ['research', projectId, 'findings-page', pageId, 'stats'] as const,
+    findingsReactions: (projectId: string, pageId: string) =>
+      ['research', projectId, 'findings-page', pageId, 'reactions'] as const,
+    brief: (projectId: string) => ['research', projectId, 'brief'] as const,
     signals: (projectId: string) => ['research', projectId, 'signals'] as const,
     related: (kind: string, id: string) => ['research', 'related', kind, id] as const,
     overview: (workspaceId: string) => ['research', 'overview', workspaceId] as const,

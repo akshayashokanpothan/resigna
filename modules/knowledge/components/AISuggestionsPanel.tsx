@@ -1,8 +1,11 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { Check, EyeOff, MessageSquarePlus, Pencil, Quote, Tag as TagIcon, X } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
+import { useBrief } from '@/modules/brief';
+import { describeBriefTag, type AiBrief } from '@/modules/brief/domain/brief-context';
 import {
   AITag,
   SUGGESTION_LIST,
@@ -16,7 +19,8 @@ import { Button } from '@/shared/components/Button';
 import { IconButton } from '@/shared/components/IconButton';
 import { Skeleton } from '@/shared/components/Skeleton';
 import { cn } from '@/shared/utils/cn';
-import { useReviewSuggestions, useSourceSuggestions } from '../hooks/use-knowledge';
+import { useAIRun } from '@/modules/ai/hooks/use-ai-run';
+import { sourceRunKey, useReviewSuggestions, useSourceSuggestions } from '../hooks/use-knowledge';
 import { EvidenceReview } from './EvidenceReview';
 import { OBSERVATION_KIND_LABELS } from '../domain/knowledge.domain';
 import type { Observation, PiiCategory } from '../types/knowledge.types';
@@ -43,6 +47,8 @@ const FILTERS: { id: SuggestionFilter; label: string }[] = [
 ];
 
 interface AISuggestionsPanelProps {
+  /** When `n` changes, switch the list to this kind (a run was just started for it). */
+  filterRequest?: { kind: 'evidence' | 'observations' | 'tags' | null; n: number };
   projectId: string;
   sourceId: string;
   participantLabels: Map<string, string>;
@@ -50,6 +56,8 @@ interface AISuggestionsPanelProps {
   onFocusEvidence: (id: string) => void;
   onEditObservation: (observation: Observation) => void;
   readOnly?: boolean;
+  /** Set when the participant's consent keeps AI from reading the source. */
+  consentHold?: ConsentHold;
 }
 
 function Why({ children }: { children: React.ReactNode }) {
@@ -58,6 +66,18 @@ function Why({ children }: { children: React.ReactNode }) {
       <span className="font-medium text-fg">Why: </span>
       {children}
     </p>
+  );
+}
+
+/** How a suggestion relates to the project brief: which question, which assumption, or outside. */
+function BriefChip({ tag, brief }: { tag: Observation['briefTag']; brief: AiBrief | null }) {
+  const label = tag ? describeBriefTag(tag, brief) : null;
+  if (!tag || !label) return null;
+  const tone = tag.stance === 'contradicts' ? 'warning' : tag.outside ? 'neutral' : 'info';
+  return (
+    <div>
+      <Badge tone={tone}>{label}</Badge>
+    </div>
   );
 }
 
@@ -89,21 +109,45 @@ function SectionHeader({
  * the exact words it rests on and why the AI suggested it. Nothing becomes
  * research until it is accepted; dismissed suggestions are not suggested again.
  */
+/** Why AI can't read this source: whose consent holds it back, and where to change it. */
+export interface ConsentHold {
+  label: string;
+  reason: 'limited' | 'pending';
+  changeHref: string;
+}
+
 export function AISuggestionsPanel({
   projectId,
   sourceId,
   participantLabels,
   focusedId,
+  filterRequest,
   onFocusEvidence,
   onEditObservation,
   readOnly = false,
+  consentHold,
 }: AISuggestionsPanelProps) {
   const { user } = useCurrentUser();
   const suggestions = useSourceSuggestions(projectId, sourceId);
+  const brief = useBrief(projectId).data;
+  const aiBrief: AiBrief | null = brief
+    ? {
+        questions: brief.researchQuestions,
+        decision: brief.decision || null,
+        goal: brief.goal || null,
+        hypotheses: brief.hypotheses,
+      }
+    : null;
   const review = useReviewSuggestions(projectId, user?.id);
 
   const [picked, setPicked] = useState<SuggestionFilter>('all');
+  const [seenRequest, setSeenRequest] = useState(filterRequest?.n ?? 0);
+  if (filterRequest && filterRequest.n !== seenRequest) {
+    setSeenRequest(filterRequest.n);
+    if (filterRequest.kind) setPicked(filterRequest.kind);
+  }
   const view = useSuggestionView();
+  const run = useAIRun(sourceRunKey(sourceId));
 
   if (suggestions.isLoading) {
     return (
@@ -159,10 +203,25 @@ export function AISuggestionsPanel({
       )}
 
       {total === 0 ? (
-        <p className="type-body-sm text-fg-secondary">
-          No suggestions waiting. Use Find evidence above the text; observations and tags are
-          suggested from evidence you accept.
-        </p>
+        consentHold && run?.status !== 'running' ? (
+          <p className="type-body-sm text-fg-secondary" data-testid="consent-hold-empty">
+            {consentHold.reason === 'limited'
+              ? `AI can’t read what ${consentHold.label} said because they gave limited consent, so there is nothing to suggest here. `
+              : `AI can’t read what ${consentHold.label} said until their consent is recorded, so there is nothing to suggest here. `}
+            <Link href={consentHold.changeHref} className="text-accent-text hover:underline">
+              Change consent
+            </Link>
+            , or select text in the source to save evidence yourself.
+          </p>
+        ) : (
+          <p className="type-body-sm text-fg-secondary">
+            {run?.status === 'running'
+              ? 'Working on it. Suggestions appear here when it finishes.'
+              : run?.status === 'done'
+                ? 'That run found nothing new. Run it again, or select text in the source to save evidence yourself.'
+                : 'No suggestions waiting. Use Find evidence above the text; observations and tags are suggested from evidence you accept.'}
+          </p>
+        )
       ) : (
         <p className="type-caption text-fg-secondary">
           Each suggestion shows the exact words and why. Nothing is saved until you accept it.
@@ -324,6 +383,7 @@ export function AISuggestionsPanel({
                       }
                     >
                       <p className="type-body-sm text-fg">{o.content}</p>
+                      <BriefChip tag={o.briefTag} brief={aiBrief} />
                       {o.aiRationale && <Why>{o.aiRationale}</Why>}
                       <ul
                         className="flex flex-col gap-1 border-l-2 border-accent-border pl-2"

@@ -1,7 +1,12 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getAIProvider } from '../providers';
-import { loadAISettings, loadEligibleEvidence } from '../repositories/ai.repository';
+import {
+  loadAISettings,
+  loadBriefForAi,
+  loadEligibleEvidence,
+  withBriefContext,
+} from '../repositories/ai.repository';
 import {
   detectPatternsV1,
   patternContradictIds,
@@ -116,11 +121,13 @@ export async function runPatternDetection(
           ),
         );
       }
+      const briefContext = withBriefContext(
+        studies.length === 1 ? ((studies[0]!['goal'] as string | null) ?? null) : null,
+        studies.flatMap((s) => (s['research_questions'] as string[] | null) ?? []),
+        await loadBriefForAi(supabase, args.projectId),
+      );
       const input: DetectPatternsInput = {
-        studyGoal: studies.length === 1 ? ((studies[0]!['goal'] as string | null) ?? null) : null,
-        researchQuestions: studies.flatMap(
-          (s) => (s['research_questions'] as string[] | null) ?? [],
-        ),
+        ...briefContext,
         existingTopics: [
           ...themes.map((t) => t['name'] as string),
           ...signals.map((s) => s['topic'] as string),

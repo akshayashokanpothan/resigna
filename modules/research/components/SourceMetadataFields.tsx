@@ -1,6 +1,8 @@
 'use client';
 
 import type { FieldErrors, UseFormRegister } from 'react-hook-form';
+import { UserPlus } from 'lucide-react';
+import { Button } from '@/shared/components/Button';
 import { Checkbox } from '@/shared/components/Choice';
 import { Field } from '@/shared/components/Field';
 import { Input, Select } from '@/shared/components/Input';
@@ -15,6 +17,8 @@ interface SourceMetadataFieldsProps {
   register: UseFormRegister<any>;
   errors: FieldErrors<SourceMetadataValues>;
   participants: Participant[];
+  /** Shows an "Add a participant" button, so one can be created without leaving the form. */
+  onAddParticipant?: () => void;
 }
 
 /** Title, type, date, participant and sensitivity: shared by the add and edit forms. */
@@ -22,6 +26,7 @@ export function SourceMetadataFields({
   register,
   errors,
   participants,
+  onAddParticipant,
 }: SourceMetadataFieldsProps) {
   return (
     <>
@@ -55,7 +60,9 @@ export function SourceMetadataFields({
         optional
         helperText={
           participants.length === 0
-            ? 'Add participants on the project’s Participants tab to link them here.'
+            ? onAddParticipant
+              ? 'No participants yet. Add one to link it to this source.'
+              : 'Add participants on the project’s Participants tab to link them here.'
             : undefined
         }
       >
@@ -69,6 +76,17 @@ export function SourceMetadataFields({
           ))}
         </Select>
       </Field>
+      {onAddParticipant && (
+        <Button
+          variant="ghost"
+          size="sm"
+          leadingIcon={UserPlus}
+          onClick={onAddParticipant}
+          className="-mt-2 self-start"
+        >
+          Add a participant
+        </Button>
+      )}
 
       <Checkbox
         label="Contains sensitive information"

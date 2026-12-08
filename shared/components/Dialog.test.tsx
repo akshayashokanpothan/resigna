@@ -64,4 +64,26 @@ describe('Dialog', () => {
     expect(input).toHaveValue('Del');
     expect(input).toHaveFocus();
   });
+
+  it('closes only the dialog on top when one is opened from another', async () => {
+    const closeOuter = vi.fn();
+    const closeInner = vi.fn();
+    const user = userEvent.setup();
+    function Both() {
+      const [inner, setInner] = useState(false);
+      return (
+        <Dialog open onClose={closeOuter} title="Add source">
+          <button onClick={() => setInner(true)}>Add a participant</button>
+          <Dialog open={inner} onClose={closeInner} title="Add participant">
+            <input aria-label="Label" />
+          </Dialog>
+        </Dialog>
+      );
+    }
+    render(<Both />);
+    await user.click(screen.getByRole('button', { name: 'Add a participant' }));
+    await user.keyboard('{Escape}');
+    expect(closeInner).toHaveBeenCalledTimes(1);
+    expect(closeOuter).not.toHaveBeenCalled();
+  });
 });
