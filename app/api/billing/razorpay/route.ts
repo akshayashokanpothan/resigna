@@ -11,7 +11,13 @@ import { applyWebhook } from '@/modules/billing/server/billing.server';
 export async function POST(request: Request) {
   const provider = billingProvider();
   const raw = await request.text();
-  if (!provider.verifyWebhook(raw, request.headers.get('x-razorpay-signature'))) {
+  const signature = request.headers.get('x-razorpay-signature');
+  const verified = provider.verifyWebhook(raw, signature);
+  // Diagnostic only: never log the secret, the signature or the body.
+  console.info(
+    `[billing-webhook] received bytes=${raw.length} signature=${signature ? 'present' : 'missing'} secret=${process.env.RAZORPAY_WEBHOOK_SECRET ? 'set' : 'unset'} verified=${verified}`,
+  );
+  if (!verified) {
     return NextResponse.json({ error: 'Bad signature.' }, { status: 401 });
   }
   if (!hasAdminSupabase()) {
