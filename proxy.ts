@@ -121,7 +121,8 @@ export const config = {
      * - api/v1/ (public API for plugins and scripts; every call carries a Resigna token,
      *   checked in modules/integrations, never a session cookie)
      * - api/cron/ (Vercel Cron; each route checks CRON_SECRET)
+     * - api/billing/ (payment provider webhooks; each route checks the provider's signature)
      */
-    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|brand/|icon\\.png|apple-icon\\.png|manifest\\.webmanifest|opengraph-image|twitter-image|api/auth/|api/inngest|api/v1/|api/cron/).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|brand/|icon\\.png|apple-icon\\.png|manifest\\.webmanifest|opengraph-image|twitter-image|api/auth/|api/inngest|api/v1/|api/cron/|api/billing/).*)',
   ],
 };
