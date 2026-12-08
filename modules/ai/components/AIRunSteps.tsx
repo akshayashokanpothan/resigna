@@ -98,21 +98,46 @@ function RunCard({
         className,
       )}
     >
-      <header className="flex h-10 items-center gap-2 pr-1.5 pl-3">
-        {/* The loading logo (signal trace) loops while the run works; the still mark once it stops. */}
-        {running ? (
-          <SignalTrace size="inherit" decorative className="size-5 shrink-0 text-accent-text" />
-        ) : (
-          <SignalLoader size="inline" decorative animated={false} />
-        )}
-        <h3 className="shrink-0 type-label text-fg">
-          {run.title}
-          <span className="sr-only">
-            {running ? ', working' : run.status === 'done' ? ', done' : ', stopped'}
-          </span>
-        </h3>
+      <header className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-0.5 py-1 pr-1.5 pl-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          {/* The loading logo (signal trace) loops while the run works; the still mark once it stops. */}
+          {running ? (
+            <SignalTrace size="inherit" decorative className="size-5 shrink-0 text-accent-text" />
+          ) : (
+            <SignalLoader size="inline" decorative animated={false} />
+          )}
+          <h3 className="min-w-0 truncate type-label text-fg">
+            {run.title}
+            <span className="sr-only">
+              {running ? ', working' : run.status === 'done' ? ', done' : ', stopped'}
+            </span>
+          </h3>
+          <p
+            className="hidden min-w-0 flex-1 items-baseline gap-1.5 truncate type-body-sm @lg:flex"
+            aria-hidden="true"
+          >
+            <span className="text-fg-muted">·</span>
+            {failed && run.error ? (
+              <span className="truncate text-danger-text">{run.error}</span>
+            ) : current ? (
+              <>
+                <span
+                  className={cn(
+                    'shrink-0',
+                    current.state === 'failed' ? 'text-danger-text' : 'text-fg-secondary',
+                  )}
+                >
+                  {running ? current.label : run.status === 'done' ? 'Done' : 'Stopped'}
+                </span>
+                {current.detail && <span className="truncate text-fg-muted">{current.detail}</span>}
+              </>
+            ) : (
+              <span className="text-fg-muted">Starting…</span>
+            )}
+          </p>
+        </div>
         <p
-          className="flex min-w-0 flex-1 items-baseline gap-1.5 truncate type-body-sm"
+          className="order-last flex min-w-0 basis-full items-baseline gap-1.5 truncate pb-1 type-body-sm @lg:hidden"
           aria-hidden="true"
         >
           <span className="text-fg-muted">·</span>
@@ -134,36 +159,38 @@ function RunCard({
             <span className="text-fg-muted">Starting…</span>
           )}
         </p>
-        {running && run.startedAt && (
-          <WaitTime key={run.id} startedAt={run.startedAt} estimateMs={run.estimateMs} />
-        )}
-        <StepDots steps={run.steps} running={running} />
-        {run.steps.length > 0 && (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={listId}
-            onClick={() => setOpen((o) => !o)}
-            className="flex h-7 shrink-0 items-center gap-1 rounded-control px-2 type-caption text-fg-secondary transition-colors duration-fast ease-standard hover:bg-layer-hover hover:text-fg focus-ring"
-          >
-            Steps
-            <ChevronDown
-              size={14}
-              aria-hidden="true"
-              className={cn('transition-transform', open && 'rotate-180')}
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {running && run.startedAt && (
+            <WaitTime key={run.id} startedAt={run.startedAt} estimateMs={run.estimateMs} />
+          )}
+          <StepDots steps={run.steps} running={running} />
+          {run.steps.length > 0 && (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={listId}
+              onClick={() => setOpen((o) => !o)}
+              className="flex h-7 shrink-0 items-center gap-1 rounded-control px-2 type-caption text-fg-secondary transition-colors duration-fast ease-standard hover:bg-layer-hover hover:text-fg focus-ring"
+            >
+              Steps
+              <ChevronDown
+                size={14}
+                aria-hidden="true"
+                className={cn('transition-transform', open && 'rotate-180')}
+              />
+            </button>
+          )}
+          {run.status === 'done' && <AutoClose key={run.id} paused={paused} onClose={close} />}
+          {!running && (
+            <IconButton
+              icon={X}
+              size="sm"
+              label="Close AI progress"
+              tooltipSide="left"
+              onClick={close}
             />
-          </button>
-        )}
-        {run.status === 'done' && <AutoClose key={run.id} paused={paused} onClose={close} />}
-        {!running && (
-          <IconButton
-            icon={X}
-            size="sm"
-            label="Close AI progress"
-            tooltipSide="left"
-            onClick={close}
-          />
-        )}
+          )}
+        </div>
       </header>
       <ol
         id={listId}
@@ -246,7 +273,14 @@ function AutoClose({ paused, onClose }: { paused: boolean; onClose: () => void }
   }, [left, onClose]);
   return (
     <span className="shrink-0 type-caption text-fg-muted tabular-nums" aria-hidden="true">
-      {paused ? 'Reading' : `Closes in ${left}s`}
+      {paused ? (
+        'Reading'
+      ) : (
+        <>
+          <span className="hidden @sm:inline">Closes in </span>
+          {left}s
+        </>
+      )}
     </span>
   );
 }

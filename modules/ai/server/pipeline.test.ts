@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FakeAIProvider } from '../providers/fake.provider';
-import { analyzeSourceV1, extractObservationsV1 } from '../tasks';
+import { analyzeSourceV1, extractObservationsV1, extractObservationsV2 } from '../tasks';
 import { DEFAULT_AI_SETTINGS } from '../types';
 import { AIRunError, runTaskPipeline, type AIRunRecorder } from './pipeline';
 
@@ -202,5 +202,64 @@ describe('runTaskPipeline with source segments', () => {
     expect(provider.calls[0]!.prompt).toContain('[S1] (RESEARCHER) How do you book?');
     expect(provider.calls[0]!.prompt).toContain('[S2] (P04) P04: I call.');
     expect(analyzeSourceV1.citedSegmentIds!(result.output, segInput)).toEqual([SEG2]);
+  });
+
+  describe('empty or placeholder replies from a weaker engine', () => {
+    const run = (replies: unknown[]) => {
+      let call = 0;
+      const repairs: unknown[] = [];
+      const provider = new FakeAIProvider(() => replies[Math.min(call++, replies.length - 1)]);
+      Object.assign(provider, { repairs: true });
+      const original = provider.runTask.bind(provider);
+      provider.runTask = (async (task: never, inp: never, repair?: { empty?: boolean }) => {
+        repairs.push(repair);
+        return original(task, inp);
+      }) as typeof provider.runTask;
+      const recorder: AIRunRecorder = { start: async () => 'r', finish: async () => undefined };
+      return {
+        repairs,
+        result: runTaskPipeline({
+          task: extractObservationsV2,
+          input: { ...input, existing: [] },
+          provider,
+          recorder,
+          guards: {
+            settings: async () => ({ workspaceId: 'w', ...DEFAULT_AI_SETTINGS, aiEnabled: true }),
+            spend: async () => 0,
+            eligibleEvidenceIds: async () => new Set([E1, E2]),
+          },
+        }),
+      };
+    };
+    const good = {
+      observations: [
+        {
+          kind: 'behaviour',
+          content: 'Patients call the hospital to check a booking.',
+          why: 'Both described re-checking.',
+          evidence: ['E1'],
+        },
+      ],
+    };
+
+    it('asks again once when the first reply lists nothing', async () => {
+      const { result, repairs } = run([{ observations: [] }, good]);
+      expect((await result).output.observations).toHaveLength(1);
+      expect(repairs[1]).toMatchObject({ empty: true });
+    });
+
+    it('accepts an empty list when the second look also finds nothing', async () => {
+      const { result } = run([{ observations: [] }, { observations: [] }]);
+      expect((await result).output.observations).toHaveLength(0);
+    });
+
+    it('rejects "..." placeholders and retries instead of saving them', async () => {
+      const junk = {
+        observations: [{ kind: 'other', content: '...', why: '...', evidence: ['E1'] }],
+      };
+      const { result, repairs } = run([junk, good]);
+      expect((await result).output.observations[0]!.content).toMatch(/Patients call/);
+      expect(repairs).toHaveLength(2);
+    });
   });
 });

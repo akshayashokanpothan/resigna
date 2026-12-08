@@ -18,7 +18,8 @@ import { Button } from '@/shared/components/Button';
 import { IconButton } from '@/shared/components/IconButton';
 import { Skeleton } from '@/shared/components/Skeleton';
 import { cn } from '@/shared/utils/cn';
-import { useReviewSuggestions, useSourceSuggestions } from '../hooks/use-knowledge';
+import { useAIRun } from '@/modules/ai/hooks/use-ai-run';
+import { sourceRunKey, useReviewSuggestions, useSourceSuggestions } from '../hooks/use-knowledge';
 import { EvidenceReview } from './EvidenceReview';
 import { OBSERVATION_KIND_LABELS } from '../domain/knowledge.domain';
 import type { Observation, PiiCategory } from '../types/knowledge.types';
@@ -135,6 +136,7 @@ export function AISuggestionsPanel({
     if (filterRequest.kind) setPicked(filterRequest.kind);
   }
   const view = useSuggestionView();
+  const run = useAIRun(sourceRunKey(sourceId));
 
   if (suggestions.isLoading) {
     return (
@@ -191,8 +193,11 @@ export function AISuggestionsPanel({
 
       {total === 0 ? (
         <p className="type-body-sm text-fg-secondary">
-          No suggestions waiting. Use Find evidence above the text; observations and tags are
-          suggested from evidence you accept.
+          {run?.status === 'running'
+            ? 'Working on it. Suggestions appear here when it finishes.'
+            : run?.status === 'done'
+              ? 'That run found nothing new. Run it again, or select text in the source to save evidence yourself.'
+              : 'No suggestions waiting. Use Find evidence above the text; observations and tags are suggested from evidence you accept.'}
         </p>
       ) : (
         <p className="type-caption text-fg-secondary">
