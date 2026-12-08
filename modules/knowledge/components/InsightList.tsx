@@ -17,6 +17,8 @@ import { useCurrentUser } from '@/modules/auth';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
 import {
   AITag,
+  ReviewStateBadge,
+  ReviewSummary,
   SuggestionBadge,
   SuggestionRow,
   SuggestionViewToggle,
@@ -178,24 +180,33 @@ export function InsightList({ projectId, participantLabels, readOnly }: InsightL
           }
         />
       ) : (
-        <ul role="list" aria-label="Insights" className="flex flex-col gap-3 p-4">
-          {list.map((insight) => (
-            <InsightCard
-              key={insight.id}
-              projectId={projectId}
-              insight={insight}
-              participantLabels={participantLabels}
-              usage={usage.get(insight.id)}
-              readOnly={readOnly}
-              busy={actions.review.isPending}
-              onAccept={() => actions.review.mutate({ id: insight.id, accept: true })}
-              onDismiss={() => actions.review.mutate({ id: insight.id, accept: false })}
-              onEdit={() => setEditing(insight)}
-              onDelete={() => setDeleting(insight)}
-              onDismissQuote={(q) => actions.dismissQuote.mutate(q.linkId)}
+        <>
+          <div className="px-4 pt-3">
+            <ReviewSummary
+              noun="insights"
+              accepted={list.filter((i) => i.validationStatus !== 'suggested').length}
+              suggested={list.filter((i) => i.validationStatus === 'suggested').length}
             />
-          ))}
-        </ul>
+          </div>
+          <ul role="list" aria-label="Insights" className="flex flex-col gap-3 p-4">
+            {list.map((insight) => (
+              <InsightCard
+                key={insight.id}
+                projectId={projectId}
+                insight={insight}
+                participantLabels={participantLabels}
+                usage={usage.get(insight.id)}
+                readOnly={readOnly}
+                busy={actions.review.isPending}
+                onAccept={() => actions.review.mutate({ id: insight.id, accept: true })}
+                onDismiss={() => actions.review.mutate({ id: insight.id, accept: false })}
+                onEdit={() => setEditing(insight)}
+                onDelete={() => setDeleting(insight)}
+                onDismissQuote={(q) => actions.dismissQuote.mutate(q.linkId)}
+              />
+            ))}
+          </ul>
+        </>
       )}
 
       <InsightDialog
@@ -367,6 +378,7 @@ function InsightCard({
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {isDraft && <SuggestionBadge />}
+            <ReviewStateBadge state={isDraft ? 'suggested' : 'accepted'} />
             {i.confidence && (
               <Badge tone={CONFIDENCE[i.confidence].tone}>{CONFIDENCE[i.confidence].label}</Badge>
             )}

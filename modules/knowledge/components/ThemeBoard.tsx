@@ -22,7 +22,12 @@ import {
 } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
-import { AITag, SuggestionBadge } from '@/modules/ai/components/SuggestionRow';
+import {
+  AITag,
+  ReviewStateBadge,
+  ReviewSummary,
+  SuggestionBadge,
+} from '@/modules/ai/components/SuggestionRow';
 import { useSuggestionView } from '@/stores/suggestion-view.store';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
@@ -360,6 +365,11 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
         />
         {boardPanel}
       </div>
+      {suggested.length + accepted.length > 0 && (
+        <div className="border-b border-border px-4 py-2">
+          <ReviewSummary noun="themes" accepted={accepted.length} suggested={suggested.length} />
+        </div>
+      )}
       {view === 'list' ? (
         <ThemeListView
           projectId={projectId}
@@ -412,6 +422,9 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
                   <div className="flex items-start gap-2">
                     <div className="min-w-0 flex-1">
                       <h3 className="type-label text-fg">{t.name}</h3>
+                      <div className="my-1">
+                        <ReviewStateBadge state={isSuggestion ? 'suggested' : 'accepted'} />
+                      </div>
                       <p className="type-caption text-fg-secondary">
                         {countLine(
                           isSuggestion ? members : members.filter((o) => !pendingIds.has(o.id)),
@@ -873,6 +886,7 @@ function ThemeListView({
     >
       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-border px-4 py-2.5">
         <h3 className="type-label text-fg">{title}</h3>
+        {current && <ReviewStateBadge state={suggestion ? 'suggested' : 'accepted'} />}
         {suggestion === 'From a board' ? (
           <Badge tone="accent">{suggestion}</Badge>
         ) : (

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { ChevronRight, LayoutGrid, List } from 'lucide-react';
+import { Check, ChevronRight, LayoutGrid, List } from 'lucide-react';
 import { Badge } from '@/shared/components/Badge';
 import { cn } from '@/shared/utils/cn';
 import { useSuggestionViewStore } from '@/stores/suggestion-view.store';
@@ -175,4 +175,44 @@ export function SuggestionViewToggle({ className }: { className?: string }) {
 export function SuggestionBadge() {
   const { label } = useSuggestionLabel();
   return <Badge tone="accent">{label}</Badge>;
+}
+
+/**
+ * Where an item stands in review: "Accepted" (kept, counts in the results) or
+ * "Needs review" (a suggestion nobody has accepted yet, so it doesn't count).
+ */
+export function ReviewStateBadge({ state }: { state: 'accepted' | 'suggested' }) {
+  return state === 'accepted' ? (
+    <Badge tone="success">
+      <Check size={12} aria-hidden="true" />
+      Accepted
+    </Badge>
+  ) : (
+    <Badge tone="warning">Needs review</Badge>
+  );
+}
+
+/** One line above a list: how many are accepted and how many still wait for a decision. */
+export function ReviewSummary({
+  noun,
+  accepted,
+  suggested,
+}: {
+  noun: string;
+  accepted: number;
+  suggested: number;
+}) {
+  return (
+    <p className="type-caption text-fg-secondary" data-testid="review-summary">
+      <span className="text-success-text">{accepted} accepted</span>
+      {suggested > 0 && (
+        <>
+          {' · '}
+          <span className="text-warning-text">
+            {suggested} {noun} waiting for your review
+          </span>
+        </>
+      )}
+    </p>
+  );
 }
