@@ -36,6 +36,8 @@ export interface SuggestionResult {
   created: { evidence: number; personalData: number; observations: number; tags: number };
   /** Suggestions the model made that couldn't be matched to the source, so were dropped. */
   dropped: number;
+  /** Parts of the source AI was not allowed to read (consent or sensitivity), with the source's total. */
+  held?: { parts: number; total: number };
   costUsd: number;
 }
 
@@ -202,7 +204,9 @@ async function suggestEvidence(ctx: RunContext) {
           'Nothing in this source can be sent to AI. Check consent, the sensitive setting, or find speakers and sections first.',
         );
       }
-      return { segments, total: Math.max(total, segments.length), existing, flags };
+      const all = Math.max(total, segments.length);
+      if (all > segments.length) result.held = { parts: all - segments.length, total: all };
+      return { segments, total: all, existing, flags };
     },
     ({ segments, total, flags }) => {
       const held = total - segments.length;
@@ -405,7 +409,11 @@ function reviewLine(result: SuggestionResult): string {
     result.created.observations ? plural(result.created.observations, 'observation') : null,
     result.created.tags ? plural(result.created.tags, 'tag') : null,
   ].filter(Boolean) as string[];
-  if (parts.length === 0) return 'Nothing new to suggest this time.';
+  if (parts.length === 0) {
+    return result.held
+      ? `Nothing new to suggest. AI read ${result.held.total - result.held.parts} of ${result.held.total} parts; ${result.held.parts} were held back because of consent or sensitivity.`
+      : 'Nothing new to suggest this time.';
+  }
   const n =
     result.created.evidence +
     result.created.personalData +

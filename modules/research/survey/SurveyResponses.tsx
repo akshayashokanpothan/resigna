@@ -14,6 +14,7 @@ import { useSurvey } from './use-survey';
 export function SurveyResponses({ projectId, sourceId }: { projectId: string; sourceId: string }) {
   const survey = useSurvey(projectId, sourceId);
   const [filter, setFilter] = useState<{ ordinal: number; value: string } | null>(null);
+  const [expanded, setExpanded] = useState(true);
 
   if (survey.isLoading) {
     return <Skeleton className="m-4 h-32 w-auto rounded-card" />;
@@ -31,78 +32,92 @@ export function SurveyResponses({ projectId, sourceId }: { projectId: string; so
       aria-label="Survey responses"
       className="flex flex-col gap-4 border-b border-border p-4"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="type-heading-sm text-fg">Responses</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls="survey-responses-body"
+          onClick={() => setExpanded((v) => !v)}
+          className="flex items-center gap-1.5 rounded-control type-heading-sm text-fg hover:text-accent-text focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus"
+        >
+          <span aria-hidden className="inline-block w-3 text-fg-secondary">
+            {expanded ? '▾' : '▸'}
+          </span>
+          Responses
+        </button>
         <p className="type-caption text-fg-secondary">
           {responses.length.toLocaleString('en-US')} respondents · {questions.length} questions
+          {!expanded && ' · statistics hidden'}
         </p>
       </div>
 
-      {closed.length > 0 && (
-        <div className="grid gap-4 md:grid-cols-2">
-          {closed.map((q) => {
-            const dist = distribution(responses, q.ordinal);
-            const max = Math.max(1, ...dist.map((d) => d.count));
-            return (
-              <div key={q.ordinal} className="rounded-card border border-border bg-surface p-3">
-                <h3 className="mb-2 type-body-sm font-medium text-fg">{q.question}</h3>
-                <ul role="list" className="flex flex-col gap-1">
-                  {dist.slice(0, 8).map((d) => {
-                    const active = filter?.ordinal === q.ordinal && filter.value === d.value;
-                    return (
-                      <li key={d.value}>
-                        <button
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() =>
-                            setFilter(active ? null : { ordinal: q.ordinal, value: d.value })
-                          }
-                          className="flex w-full items-center gap-2 rounded-control px-1 py-0.5 text-left hover:bg-layer-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus"
-                        >
-                          <span
-                            className="w-28 shrink-0 truncate type-caption text-fg"
-                            title={d.value}
+      <div id="survey-responses-body" hidden={!expanded} className="flex flex-col gap-4">
+        {closed.length > 0 && (
+          <div className="grid gap-4 md:grid-cols-2">
+            {closed.map((q) => {
+              const dist = distribution(responses, q.ordinal);
+              const max = Math.max(1, ...dist.map((d) => d.count));
+              return (
+                <div key={q.ordinal} className="rounded-card border border-border bg-surface p-3">
+                  <h3 className="mb-2 type-body-sm font-medium text-fg">{q.question}</h3>
+                  <ul role="list" className="flex flex-col gap-1">
+                    {dist.slice(0, 8).map((d) => {
+                      const active = filter?.ordinal === q.ordinal && filter.value === d.value;
+                      return (
+                        <li key={d.value}>
+                          <button
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() =>
+                              setFilter(active ? null : { ordinal: q.ordinal, value: d.value })
+                            }
+                            className="flex w-full items-center gap-2 rounded-control px-1 py-0.5 text-left hover:bg-layer-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus"
                           >
-                            {d.value}
-                          </span>
-                          <span className="h-2 flex-1 rounded-xs bg-layer-hover">
                             <span
-                              className={`block h-2 rounded-xs ${active ? 'bg-accent-hover' : 'bg-accent'}`}
-                              style={{ width: `${(d.count / max) * 100}%` }}
-                            />
-                          </span>
-                          <span className="w-8 shrink-0 text-right type-caption text-fg-secondary">
-                            {d.count}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {dist.length > 8 && (
-                  <p className="mt-1 type-caption text-fg-secondary">
-                    and {dist.length - 8} more answers
-                  </p>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+                              className="w-28 shrink-0 truncate type-caption text-fg"
+                              title={d.value}
+                            >
+                              {d.value}
+                            </span>
+                            <span className="h-2 flex-1 rounded-xs bg-layer-hover">
+                              <span
+                                className={`block h-2 rounded-xs ${active ? 'bg-accent-hover' : 'bg-accent'}`}
+                                style={{ width: `${(d.count / max) * 100}%` }}
+                              />
+                            </span>
+                            <span className="w-8 shrink-0 text-right type-caption text-fg-secondary">
+                              {d.count}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {dist.length > 8 && (
+                    <p className="mt-1 type-caption text-fg-secondary">
+                      and {dist.length - 8} more answers
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
 
-      {filter && matches && open.length > 0 && (
-        <FilteredAnswers
-          title={`${matches.length} ${matches.length === 1 ? 'respondent' : 'respondents'} who answered “${filter.value}” to “${questions.find((q) => q.ordinal === filter.ordinal)?.question ?? ''}”`}
-          open={open}
-          matches={matches}
-          onClear={() => setFilter(null)}
-        />
-      )}
-      {!filter && closed.length > 0 && open.length > 0 && (
-        <p className="type-caption text-fg-secondary">
-          Select an answer above to read what those respondents wrote.
-        </p>
-      )}
+        {filter && matches && open.length > 0 && (
+          <FilteredAnswers
+            title={`${matches.length} ${matches.length === 1 ? 'respondent' : 'respondents'} who answered “${filter.value}” to “${questions.find((q) => q.ordinal === filter.ordinal)?.question ?? ''}”`}
+            open={open}
+            matches={matches}
+            onClear={() => setFilter(null)}
+          />
+        )}
+        {!filter && closed.length > 0 && open.length > 0 && (
+          <p className="type-caption text-fg-secondary">
+            Select an answer above to read what those respondents wrote.
+          </p>
+        )}
+      </div>
     </section>
   );
 }

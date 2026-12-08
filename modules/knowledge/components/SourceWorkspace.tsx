@@ -35,6 +35,8 @@ import { useFillHeight } from '@/shared/hooks/use-fill-height';
 import { useStoredWidth } from '@/shared/hooks/use-stored-width';
 import { PanelResizer } from './PanelResizer';
 
+import type { ConsentHold } from './AISuggestionsPanel';
+
 interface SourceWorkspaceProps {
   source: {
     id: string;
@@ -46,6 +48,8 @@ interface SourceWorkspaceProps {
   };
   participants: { id: string; label: string }[];
   readOnly?: boolean;
+  /** Set when the participant's consent keeps AI from reading this source. */
+  consentHold?: ConsentHold;
   /** Extra source details, shown under the side panel's tabs. */
   details?: React.ReactNode;
   /** Shown above the text, e.g. the word count. */
@@ -60,6 +64,7 @@ export function SourceWorkspace({
   source,
   participants,
   readOnly = false,
+  consentHold,
   details,
   headerMeta,
   onReprocess,
@@ -358,6 +363,7 @@ export function SourceWorkspace({
                     onFocusEvidence={focusEvidence}
                     onEditObservation={setEditingSuggestion}
                     readOnly={readOnly}
+                    consentHold={consentHold}
                   />
                 </div>
               )}
