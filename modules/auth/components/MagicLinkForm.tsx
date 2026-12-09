@@ -25,7 +25,7 @@ const RESEND_COOLDOWN_SECONDS = 60;
 
 function getRedirectTarget(): string {
   const from = new URLSearchParams(window.location.search).get('redirectedFrom');
-  return safeRedirectPath(from, ROUTES.projects);
+  return safeRedirectPath(from, ROUTES.overview);
 }
 
 interface MagicLinkFormProps {

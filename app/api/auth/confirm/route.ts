@@ -13,7 +13,7 @@ import { readEmailLinkParams } from '@/modules/auth/utils/email-link';
  */
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
-  const { tokenHash, type, code, next } = readEmailLinkParams(searchParams, ROUTES.projects);
+  const { tokenHash, type, code, next } = readEmailLinkParams(searchParams, ROUTES.overview);
   const supabase = await createServerSupabaseClient();
 
   if (tokenHash && type) {

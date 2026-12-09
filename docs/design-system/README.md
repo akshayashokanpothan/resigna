@@ -199,11 +199,10 @@ The sidebar follows the vision's information architecture (§12).
 
 - **Top:** a workspace menu (account, Settings, Design system, Sign out), with search (⌘K) and
   New project beside it.
-- **Nav:** Overview and Research come first, then a "Workspace" section with Projects.
+- **Nav:** Home, R-Agent and Research come first, then a "Workspace" section with Projects and Artifacts. Participants and Insights live inside each
+  project, and knowledge search is the Research page, so there are no placeholder items.
 - **"Your projects":** recent projects, each expanding to Studies, Sources, Participants and
   Insights.
-- **"Coming soon":** a collapsed section with the items not built yet. Their tooltips say what
-  will live there.
 - **Bottom:** Settings, and the collapse button.
 
 The sidebar collapses to icons (with tooltips) and starts collapsed below 768 px.
@@ -216,3 +215,14 @@ The sidebar collapses to icons (with tooltips) and starts collapsed below 768 px
   feature needs them, following the patterns here.
 - Domain components from the handoff guide (evidence card, insight card, citation). They belong
   with the Knowledge Model UI in a later phase.
+
+## Light theme and Appearance setting
+
+Resigna has two themes, Dark (the original) and Light, and an Appearance choice in Settings → Preferences: **Light / Dark / System**. System follows the OS and updates live.
+
+- **How it works.** `next-themes` writes `data-theme="light|dark"` on `<html>` from an inline script before first paint, so there is no flash. Light overrides only the brand primitives (`--resigna-*`) in `app/globals.css`; every semantic token and component follows, so components need no theme branches. Values that are not plain colours (scrims, tints, shadows, status copy, the grid pattern) are primitives too.
+- **Persistence.** The choice is kept in localStorage (`resigna-theme`) for the first paint and saved on the account (Supabase user metadata `theme`), so it follows the person across devices. `ThemeSync` in the app shell applies the account's choice on a device that differs. No migration. Default is Dark.
+- **Scoped themes.** `data-theme` also works on any element (the Appearance previews use it).
+- **Art.** Illustrations have a `.light.svg` copy (same shapes, light colours); `<Illustration>` renders both and CSS shows the active one. The research grid has a light variant. The logo follows the tokens, so the full-colour mark inks dark on light.
+- **Contrast (WCAG 2.2 AA).** `shared/theme/contrast.test.ts` reads the primitives and checks both themes: body and secondary text ≥ 4.5:1 on canvas, surface and raised; accent and status copy ≥ 4.5:1 on every layer; control borders ≥ 3:1 (1.4.11); white on accent and danger buttons ≥ 4.5:1. Light values: canvas #F3F5F8, surface #FFFFFF, text #11151C / #465162, accent #5A49E6 (text #4F3FD6), border-strong #7A8394, status copy #166534 / #8A4B08 / #B91C1C / #1D4ED8.
+- **Not themed.** The print/PDF "paper" mode keeps its own light colours. The browser address-bar colour follows the OS, not the in-app choice.

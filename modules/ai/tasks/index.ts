@@ -1,3 +1,4 @@
+import { answerQuestionV1 } from './answer-question.v1';
 import { analyzeSourceV1 } from './analyze-source.v1';
 import { detectPatternsV1 } from './detect-patterns.v1';
 import { draftInsightsV1 } from './draft-insights.v1';
@@ -12,6 +13,7 @@ import { suggestThemesV1 } from './suggest-themes.v1';
 
 /** Every AI task by id@version. A new version is a new file; old versions stay for replays. */
 export const AI_TASKS = {
+  [`${answerQuestionV1.id}@${answerQuestionV1.version}`]: answerQuestionV1,
   [`${analyzeSourceV1.id}@${analyzeSourceV1.version}`]: analyzeSourceV1,
   [`${extractObservationsV1.id}@${extractObservationsV1.version}`]: extractObservationsV1,
   [`${extractObservationsV2.id}@${extractObservationsV2.version}`]: extractObservationsV2,
@@ -26,6 +28,7 @@ export const AI_TASKS = {
 };
 
 export {
+  answerQuestionV1,
   analyzeSourceV1,
   detectPatternsV1,
   draftArtifactV1,

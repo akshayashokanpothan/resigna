@@ -78,7 +78,7 @@ export class SupabaseAuthRepository implements AuthRepository {
         data: metadata,
         // Confirmation links land on /api/auth/confirm, which signs the user in
         // (otherwise the link would land on the Site URL root).
-        emailRedirectTo: buildEmailRedirectUrl(env.NEXT_PUBLIC_APP_URL, ROUTES.projects),
+        emailRedirectTo: buildEmailRedirectUrl(env.NEXT_PUBLIC_APP_URL, ROUTES.overview),
       },
     });
     if (error) throw toAuthError(error, ErrorCode.SIGNUP_FAILED);
@@ -101,7 +101,7 @@ export class SupabaseAuthRepository implements AuthRepository {
     return { user, session };
   }
 
-  async signInWithOAuth(provider: OAuthProvider, next: string = ROUTES.projects): Promise<void> {
+  async signInWithOAuth(provider: OAuthProvider, next: string = ROUTES.overview): Promise<void> {
     const { error } = await this.supabase.auth.signInWithOAuth({
       provider,
       options: {
@@ -112,7 +112,7 @@ export class SupabaseAuthRepository implements AuthRepository {
     if (error) throw toAuthError(error, ErrorCode.OAUTH_FAILED);
   }
 
-  async sendMagicLink(email: string, next: string = ROUTES.projects): Promise<void> {
+  async sendMagicLink(email: string, next: string = ROUTES.overview): Promise<void> {
     const { error } = await this.supabase.auth.signInWithOtp({
       email,
       options: {

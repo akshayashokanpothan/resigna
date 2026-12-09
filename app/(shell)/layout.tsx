@@ -5,12 +5,15 @@ import { usePathname } from 'next/navigation';
 import { Sidebar, Topbar, CommandPalette } from '@/modules/shell';
 import { CreateProjectDialog } from '@/modules/projects';
 import { useFirstWorkspace } from '@/modules/workspace';
+import { TrialOffer } from '@/modules/billing';
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary';
 import { AppSplash } from '@/shared/components/AppSplash';
 import { EarlyAccessBanner, ReportIssueDialog } from '@/modules/feedback';
 import { useFeedbackStore } from '@/stores/feedback.store';
+import { useOnboardingStore } from '@/stores/onboarding.store';
 import { useAppearanceStore } from '@/stores/appearance.store';
 import { useSuggestionViewStore } from '@/stores/suggestion-view.store';
+import { ThemeSync } from '@/shared/theme/ThemeSync';
 import { cn } from '@/shared/utils/cn';
 import { ROUTES } from '@/shared/constants/routes';
 
@@ -26,10 +29,12 @@ export default function ShellLayout({ children }: { children: React.ReactNode })
     void useAppearanceStore.persist.rehydrate();
     void useSuggestionViewStore.persist.rehydrate();
     void useFeedbackStore.persist.rehydrate();
+    void useOnboardingStore.persist.rehydrate();
   }, []);
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-canvas" data-layout={layout}>
+      <ThemeSync />
       <EarlyAccessBanner />
       <div className="flex min-h-0 flex-1">
         <Sidebar />
@@ -72,6 +77,7 @@ export default function ShellLayout({ children }: { children: React.ReactNode })
       <CreateProjectDialog workspaceId={workspace?.id} />
       <CommandPalette />
       <ReportIssueDialog />
+      <TrialOffer />
 
       {/* Full-page splash on a hard load or reload (not on in-app navigation) */}
       <AppSplash />

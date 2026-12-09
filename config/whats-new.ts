@@ -15,6 +15,18 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    id: '2026-12-09-light-theme-ask-trial',
+    date: '2026-12-09',
+    title: 'Light theme, Ask your research and a 7-day Pro trial',
+    summary: 'Pick how Resigna looks, ask questions across your research, and try Pro free.',
+    highlights: [
+      'New Light theme, with a Light / Dark / System setting in Settings > Appearance.',
+      'Ask your research gives cited answers, and says so when there is not enough evidence.',
+      'Try Pro free for 7 days: confirm your email with a code, no card needed.',
+      'A first-run checklist and a Next step chip on Home, plus a short welcome for new sign-ins.',
+    ],
+  },
+  {
     id: '2026-12-07-project-brief',
     date: '2026-12-07',
     title: 'Start projects like a researcher: the project brief',

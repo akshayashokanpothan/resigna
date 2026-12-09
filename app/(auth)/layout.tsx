@@ -6,7 +6,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       {/* Research grid from the brand kit (03_Backgrounds), faded towards the edges */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[url('/brand/patterns/research-grid-pattern.svg')] bg-[length:1200px_800px] bg-center opacity-70 [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_70%)]"
+        className="pointer-events-none absolute inset-0 bg-[image:var(--resigna-grid-pattern)] bg-[length:1200px_800px] bg-center opacity-70 [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_70%)]"
       />
       <div className="relative w-full max-w-sm">{children}</div>
       <AppSplash />

@@ -3,6 +3,11 @@ import { signIn } from './support/auth';
 import { createConfirmedUser, newTestUser } from './support/users';
 
 test.describe('authentication', () => {
+  // New owners are offered the Pro trial in a dialog that covers the page; mark it answered.
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('resigna.trial-offer.seen', '1'));
+  });
+
   test('a new user signs up and lands in their own workspace', async ({ page }) => {
     const user = newTestUser('signup');
 
@@ -13,8 +18,11 @@ test.describe('authentication', () => {
     await page.getByLabel('Confirm password').fill(user.password);
     await page.getByRole('button', { name: 'Create account' }).click();
 
-    await expect(page).toHaveURL(/\/projects$/);
-    await expect(page.getByText('No projects yet')).toBeVisible();
+    await expect(page).toHaveURL(/\/overview$/);
+    // A new user sees the welcome, then Home with the Getting started guide.
+    await expect(page.getByRole('dialog', { name: /Welcome to Resigna/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await expect(page.getByRole('region', { name: 'Getting started' })).toBeVisible();
     await expect(page.getByRole('button', { name: /workspace menu$/ })).toContainText(user.name);
   });
 

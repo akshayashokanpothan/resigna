@@ -13,6 +13,9 @@ import { EmptyState } from '@/shared/components/EmptyState';
 import { NetworkError } from '@/shared/components/ErrorPage';
 import { SkeletonCard } from '@/shared/components/Skeleton';
 import { ROUTES } from '@/shared/constants/routes';
+import { FirstRunChecklist, NextStepChip, WelcomeDialog, useFirstRun } from '@/modules/onboarding';
+import { useProjectDialogStore } from '@/stores/project-dialog.store';
+import { useOnboardingStore } from '@/stores/onboarding.store';
 import { useAskAgent } from '../hooks/use-agent';
 import { AskBox } from './AskBox';
 import { examplesFor } from './examples';
@@ -45,6 +48,17 @@ export function HomeScreen() {
   const { user } = useCurrentUser();
   const ask = useAskAgent(workspace?.id);
   const router = useRouter();
+  const firstRun = useFirstRun(workspace?.id);
+  const hidden = useOnboardingStore((st) => !!workspace && !!st.hiddenByWorkspace[workspace.id]);
+  const setHiddenFor = useOnboardingStore((st) => st.setHidden);
+  const setHidden = (value: boolean) => {
+    if (workspace) setHiddenFor(workspace.id, value);
+  };
+  const welcomeSeen = useOnboardingStore((st) => !workspace || !!st.welcomeSeen[workspace.id]);
+  const markWelcomeSeen = useOnboardingStore((st) => st.markWelcomeSeen);
+  const openCreate = useProjectDialogStore((st) => st.openCreate);
+  const showGuide = firstRun.ready && !firstRun.progress.complete;
+  const guide = showGuide && !hidden;
   // The local hour is only known in the browser; the server render says "Welcome back".
   const hour = useSyncExternalStore(
     noSubscribe,
@@ -74,8 +88,20 @@ export function HomeScreen() {
       void ask(q, null);
       router.push(ROUTES.agent());
     };
+    const closeWelcome = () => {
+      if (workspace) markWelcomeSeen(workspace.id);
+    };
     return (
       <div className="flex flex-1 flex-col items-center overflow-y-auto px-4 pt-[10vh] pb-12">
+        <WelcomeDialog
+          open={!welcomeSeen}
+          firstName={firstName}
+          onClose={closeWelcome}
+          onStart={() => {
+            closeWelcome();
+            openCreate();
+          }}
+        />
         <div className="flex w-full max-w-[760px] flex-col gap-8">
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-1">
@@ -85,20 +111,39 @@ export function HomeScreen() {
               </p>
             </div>
             <AskBox projects={[]} onAsk={askFirst} />
+            {guide && firstRun.next && <NextStepChip step={firstRun.next} />}
           </div>
-          <EmptyState
-            illustration="no-projects"
-            title="No research yet"
-            description="Create a project, add a study and a first interview. R-Agent answers from your research, and next steps show up here as it grows."
-            action={
-              <Link
-                href={ROUTES.projects}
-                className="inline-flex h-9 items-center rounded-control bg-accent px-4 type-label text-on-accent focus-ring"
-              >
-                Go to projects
-              </Link>
-            }
-          />
+          {guide ? (
+            <FirstRunChecklist
+              steps={firstRun.steps}
+              done={firstRun.progress.done}
+              total={firstRun.progress.total}
+              onHide={() => setHidden(true)}
+            />
+          ) : (
+            <EmptyState
+              illustration="no-projects"
+              title="No research yet"
+              description="Create a project, add a study and a first interview. R-Agent answers from your research, and next steps show up here as it grows."
+              action={
+                <Link
+                  href={ROUTES.projects}
+                  className="inline-flex h-9 items-center rounded-control bg-accent px-4 type-label text-on-accent focus-ring"
+                >
+                  Go to projects
+                </Link>
+              }
+            />
+          )}
+          {showGuide && hidden && (
+            <button
+              type="button"
+              onClick={() => setHidden(false)}
+              className="self-start text-xs text-fg-secondary hover:text-fg hover:underline focus-ring"
+            >
+              Show getting started
+            </button>
+          )}
         </div>
       </div>
     );
@@ -146,7 +191,17 @@ export function HomeScreen() {
                 </li>
               ))}
           </ul>
+          {guide && firstRun.next && <NextStepChip step={firstRun.next} />}
         </div>
+
+        {guide && (
+          <FirstRunChecklist
+            steps={firstRun.steps}
+            done={firstRun.progress.done}
+            total={firstRun.progress.total}
+            onHide={() => setHidden(true)}
+          />
+        )}
 
         <div className="grid gap-8 md:grid-cols-2">
           <section aria-label="Suggested next steps">
@@ -235,6 +290,15 @@ export function HomeScreen() {
             </div>
           ))}
         </dl>
+        {showGuide && hidden && (
+          <button
+            type="button"
+            onClick={() => setHidden(false)}
+            className="-mt-6 self-start text-xs text-fg-secondary hover:text-fg hover:underline focus-ring"
+          >
+            Show getting started
+          </button>
+        )}
       </div>
     </div>
   );

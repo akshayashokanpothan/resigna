@@ -59,7 +59,7 @@
         transparent 100%
       )
       center / 85% 85% no-repeat,
-    radial-gradient(rgb(245 247 250 / 0.09) 1px, transparent 1.4px) 0 0 / 22px 22px;
+    radial-gradient(var(--resigna-dot-grid) 1px, transparent 1.4px) 0 0 / 22px 22px;
   mask-image: radial-gradient(closest-side, #000 35%, transparent 100%);
   animation:
     ambient-in 1200ms var(--ease) both,

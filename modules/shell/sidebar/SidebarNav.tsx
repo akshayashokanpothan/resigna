@@ -1,6 +1,6 @@
 'use client';
 
-import { comingSoonNavItems, primaryNavItems, workspaceNavItems } from '@/config/navigation';
+import { primaryNavItems, workspaceNavItems } from '@/config/navigation';
 import { useSidebarStore } from '@/stores/sidebar.store';
 import { SidebarNavItem } from './SidebarNavItem';
 import { SidebarSection } from './SidebarSection';
@@ -22,7 +22,7 @@ export function SidebarNav() {
   if (isCollapsed) {
     return (
       <nav aria-label="Primary navigation">
-        <NavList items={[...primaryNavItems, ...workspaceNavItems, ...comingSoonNavItems]} />
+        <NavList items={[...primaryNavItems, ...workspaceNavItems]} />
       </nav>
     );
   }
@@ -31,9 +31,6 @@ export function SidebarNav() {
       <NavList items={primaryNavItems} />
       <SidebarSection title="Workspace">
         <NavList items={workspaceNavItems} />
-      </SidebarSection>
-      <SidebarSection title="Coming soon" defaultOpen={false}>
-        <NavList items={comingSoonNavItems} />
       </SidebarSection>
     </nav>
   );

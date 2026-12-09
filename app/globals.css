@@ -15,7 +15,8 @@
  */
 
 /* ── 1. Brand primitives ─────────────────────────────────────────────────────── */
-:root {
+:root,
+[data-theme='dark'] {
   --resigna-bg: #0b0d12;
   --resigna-surface: #11151c;
   --resigna-surface-elevated: #181d26;
@@ -42,6 +43,62 @@
   --resigna-danger-light: #f87171;
   --resigna-info-light: #60a5fa;
   --resigna-white: #ffffff;
+
+  /* Theme-dependent values that are not plain colours (tints, scrims, shadows). */
+  --resigna-overlay: rgb(5 6 9 / 0.72);
+  --resigna-accent-subtle: rgb(110 92 246 / 0.14);
+  --resigna-accent-border: rgb(124 108 255 / 0.45);
+  --resigna-success-text: #22c55e;
+  --resigna-warning-text: #f59e0b;
+  --resigna-info-text: #60a5fa;
+  --resigna-dot-grid: rgb(245 247 250 / 0.09);
+  --resigna-grid-pattern: url('/brand/patterns/research-grid-pattern.svg');
+  --resigna-shadow-raised: 0 1px 2px rgb(0 0 0 / 0.32);
+  --resigna-shadow-overlay: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.32);
+}
+
+/*
+ * Light theme (Settings → Appearance). Same semantic roles, same component recipes: only the
+ * primitives change, so every utility follows. Pairings checked for WCAG 2.2 AA, see
+ * docs/design-system/README.md ("Light theme"). Canvas is a cool grey and panels are white,
+ * the Carbon "Gray 10 / White" layering.
+ */
+:root[data-theme='light'],
+[data-theme='light'] {
+  --resigna-bg: #f3f5f8;
+  --resigna-surface: #ffffff;
+  --resigna-surface-elevated: #ffffff;
+  --resigna-border: #dde2ea;
+  --resigna-text-primary: #11151c;
+  --resigna-text-secondary: #465162;
+  --resigna-text-muted: #6b7280;
+  --resigna-accent: #5a49e6;
+  --resigna-accent-hover: #4b3bd6;
+  --resigna-success: #16a34a;
+  --resigna-warning: #d97706;
+  --resigna-danger: #dc2626;
+  --resigna-info: #2563eb;
+
+  --resigna-gray-hover: #eceff4;
+  --resigna-gray-selected: #e1e6ee;
+  --resigna-gray-strong: #7a8394;
+  --resigna-accent-pressed: #4b3bd6;
+  --resigna-accent-light: #4f3fd6;
+  --resigna-danger-strong: #dc2626;
+  --resigna-danger-stronger: #b91c1c;
+  --resigna-danger-light: #b91c1c;
+  --resigna-info-light: #1d4ed8;
+
+  --resigna-overlay: rgb(17 21 28 / 0.45);
+  --resigna-accent-subtle: rgb(90 73 230 / 0.1);
+  --resigna-accent-border: rgb(90 73 230 / 0.4);
+  --resigna-success-text: #166534;
+  --resigna-warning-text: #8a4b08;
+  --resigna-info-text: #1d4ed8;
+  --resigna-dot-grid: rgb(17 21 28 / 0.12);
+  --resigna-grid-pattern: url('/brand/patterns/research-grid-pattern-light.svg');
+  --resigna-shadow-raised: 0 1px 2px rgb(17 21 28 / 0.08);
+  --resigna-shadow-overlay: 0 12px 32px -8px rgb(17 21 28 / 0.22), 0 2px 6px rgb(17 21 28 / 0.1);
 }
 
 /* ── 2. Semantic tokens → Tailwind utilities ─────────────────────────────────── */
@@ -56,7 +113,7 @@
   --color-surface-raised: var(--resigna-surface-elevated);
   --color-layer-hover: var(--resigna-gray-hover);
   --color-layer-selected: var(--resigna-gray-selected);
-  --color-overlay: rgb(5 6 9 / 0.72);
+  --color-overlay: var(--resigna-overlay);
 
   /* Borders: subtle dividers vs. strong control outlines */
   --color-border: var(--resigna-border);
@@ -73,16 +130,16 @@
   --color-accent-hover: var(--resigna-accent-pressed);
   --color-accent-active: var(--resigna-accent-pressed);
   --color-accent-text: var(--resigna-accent-light);
-  --color-accent-subtle: rgb(110 92 246 / 0.14);
-  --color-accent-border: rgb(124 108 255 / 0.45);
+  --color-accent-subtle: var(--resigna-accent-subtle);
+  --color-accent-border: var(--resigna-accent-border);
   --color-focus: var(--resigna-accent-light);
 
   /* Status — solid for icons/dots, -text for copy, -subtle for tinted backgrounds */
   --color-success: var(--resigna-success);
-  --color-success-text: var(--resigna-success);
+  --color-success-text: var(--resigna-success-text);
   --color-success-subtle: rgb(34 197 94 / 0.12);
   --color-warning: var(--resigna-warning);
-  --color-warning-text: var(--resigna-warning);
+  --color-warning-text: var(--resigna-warning-text);
   --color-warning-subtle: rgb(245 158 11 / 0.12);
   --color-danger: var(--resigna-danger);
   --color-danger-text: var(--resigna-danger-light);
@@ -90,7 +147,7 @@
   --color-danger-solid: var(--resigna-danger-strong);
   --color-danger-solid-hover: var(--resigna-danger-stronger);
   --color-info: var(--resigna-info);
-  --color-info-text: var(--resigna-info-light);
+  --color-info-text: var(--resigna-info-text);
   --color-info-subtle: rgb(59 130 246 / 0.12);
 
   /* Typography */
@@ -108,8 +165,8 @@
   --radius-pill: 999px;
 
   /* Elevation — borders first; shadows only for things that float */
-  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.32);
-  --shadow-overlay: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.32);
+  --shadow-raised: var(--resigna-shadow-raised);
+  --shadow-overlay: var(--resigna-shadow-overlay);
 
   /* Motion — 150 / 200 / 300 ms, no bounce */
   --ease-standard: cubic-bezier(0.2, 0, 0.38, 0.9);
@@ -230,6 +287,11 @@
 
   html {
     color-scheme: dark;
+  }
+  html[data-theme='light'] {
+    color-scheme: light;
+  }
+  html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -280,6 +342,14 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+/* Illustrations ship in a dark and a light copy; show the one for the active theme. */
+[data-theme='light'] .illustration-dark {
+  display: none;
+}
+[data-theme='light'] .illustration-light {
+  display: block;
 }
 
 /* ── Paper (6d): light colours for printing and saving as PDF ──────────────────── */

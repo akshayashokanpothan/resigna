@@ -2,6 +2,11 @@ import { expect, test } from '@playwright/test';
 import { createConfirmedUser, generateMagicLink } from './support/users';
 
 test.describe('magic link sign-in', () => {
+  // New owners are offered the Pro trial in a dialog that covers the page; mark it answered.
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('resigna.trial-offer.seen', '1'));
+  });
+
   test('a user asks for a link and signs in with the code from the email', async ({ page }) => {
     const user = await createConfirmedUser('magic-code');
 
@@ -18,7 +23,7 @@ test.describe('magic link sign-in', () => {
     await page.getByLabel('Code').fill(code);
     await page.getByRole('button', { name: 'Sign in with code' }).click();
 
-    await expect(page).toHaveURL(/\/projects$/);
+    await expect(page).toHaveURL(/\/overview$/);
   });
 
   test('a wrong code shows an error and keeps the user on the code step', async ({ page }) => {
@@ -53,10 +58,10 @@ test.describe('magic link sign-in', () => {
   }) => {
     const user = await createConfirmedUser('magic-used');
     const { tokenHash } = await generateMagicLink(user.email);
-    const link = `/api/auth/confirm?next=%2Fprojects&token_hash=${tokenHash}&type=email`;
+    const link = `/api/auth/confirm?next=%2Foverview&token_hash=${tokenHash}&type=email`;
 
     await page.goto(link);
-    await expect(page).toHaveURL(/\/projects$/);
+    await expect(page).toHaveURL(/\/overview$/);
 
     const other = await browser.newPage();
     await other.goto(link);
