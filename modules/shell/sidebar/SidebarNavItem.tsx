@@ -21,35 +21,6 @@ export function SidebarNavItem({ item }: SidebarNavItemProps) {
   const { isCollapsed } = useSidebarStore();
   const isActive = item.href === '/' ? pathname === item.href : pathname.startsWith(item.href);
 
-  if (item.disabled) {
-    const reason = item.description ? `${item.description}. Coming soon.` : 'Coming soon.';
-    return (
-      <Tooltip
-        content={isCollapsed ? `${item.label} — coming soon` : reason}
-        side="right"
-        triggerClassName="flex w-full"
-      >
-        <span
-          aria-disabled="true"
-          className={cn(
-            rowClass,
-            'cursor-not-allowed text-fg-muted',
-            isCollapsed && 'justify-center px-0',
-          )}
-        >
-          <item.icon size={15} className="shrink-0" aria-hidden="true" />
-          {isCollapsed ? (
-            <span className="sr-only">{item.label} (coming soon)</span>
-          ) : (
-            <>
-              <span className="flex-1 truncate">{item.label}</span>
-            </>
-          )}
-        </span>
-      </Tooltip>
-    );
-  }
-
   return (
     <Tooltip
       content={item.label}

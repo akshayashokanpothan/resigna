@@ -4,10 +4,7 @@ import {
   House,
   BotMessageSquare,
   Layers,
-  Library,
   Settings,
-  Users,
-  Waypoints,
   type LucideIcon,
 } from 'lucide-react';
 import { ROUTES } from '@/shared/constants/routes';
@@ -17,16 +14,15 @@ export interface NavItem {
   label: string;
   href: string;
   icon: LucideIcon;
-  /** What lives here, shown in the tooltip of items that are not built yet. */
+  /** What lives here. */
   description?: string;
-  disabled?: boolean;
 }
 
 /**
  * Navigation — the product vision's information architecture (§12):
  * Home (was Overview), R-Agent, Projects, Research, Participants, Insights, Knowledge, Artifacts.
  * Grouped Linear-style: personal items on top, the workspace's items in a section, and
- * items not built yet in a collapsed "Coming soon" section (visible, but disabled).
+ * Participants, Insights and Knowledge live inside projects and Research, not as top-level pages.
  */
 const allNavItems: NavItem[] = [
   {
@@ -57,30 +53,6 @@ const allNavItems: NavItem[] = [
     description: 'Search interviews, transcripts, notes and source material',
   },
   {
-    id: 'participants',
-    label: 'Participants',
-    href: '/participants',
-    icon: Users,
-    description: 'Participant profiles, attributes and the evidence they contributed',
-    disabled: true,
-  },
-  {
-    id: 'insights',
-    label: 'Insights',
-    href: '/insights',
-    icon: Waypoints,
-    description: 'Insights, themes, opportunities and their supporting evidence',
-    disabled: true,
-  },
-  {
-    id: 'knowledge',
-    label: 'Knowledge',
-    href: '/knowledge',
-    icon: Library,
-    description: 'Search and explore connected knowledge across projects',
-    disabled: true,
-  },
-  {
     id: 'artifacts',
     label: 'Artifacts',
     href: ROUTES.artifacts,
@@ -93,7 +65,6 @@ const byId = (ids: string[]) => allNavItems.filter((item) => ids.includes(item.i
 
 export const primaryNavItems = byId(['overview', 'agent', 'research']);
 export const workspaceNavItems = byId(['projects', 'artifacts']);
-export const comingSoonNavItems = allNavItems.filter((item) => item.disabled);
 
 export const bottomNavItems: NavItem[] = [
   {
