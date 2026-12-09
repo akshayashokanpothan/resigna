@@ -10,6 +10,7 @@ import { ErrorBoundary } from '@/shared/components/ErrorBoundary';
 import { AppSplash } from '@/shared/components/AppSplash';
 import { EarlyAccessBanner, ReportIssueDialog } from '@/modules/feedback';
 import { useFeedbackStore } from '@/stores/feedback.store';
+import { useOnboardingStore } from '@/stores/onboarding.store';
 import { useAppearanceStore } from '@/stores/appearance.store';
 import { useSuggestionViewStore } from '@/stores/suggestion-view.store';
 import { ThemeSync } from '@/shared/theme/ThemeSync';
@@ -28,6 +29,7 @@ export default function ShellLayout({ children }: { children: React.ReactNode })
     void useAppearanceStore.persist.rehydrate();
     void useSuggestionViewStore.persist.rehydrate();
     void useFeedbackStore.persist.rehydrate();
+    void useOnboardingStore.persist.rehydrate();
   }, []);
 
   return (
