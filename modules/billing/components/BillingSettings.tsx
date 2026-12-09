@@ -1,11 +1,13 @@
 'use client';
 
+import { useState } from 'react';
 import { Button } from '@/shared/components/Button';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { Skeleton } from '@/shared/components/Skeleton';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { useBillingActions, useBillingSummary, useInvoices } from '../hooks/use-billing';
 import { BillingView } from './BillingView';
+import { TrialDialog } from './TrialDialog';
 
 /** Settings → Billing: the plan, usage, the plans to choose from, and invoices. */
 export function BillingSettings() {
@@ -15,6 +17,7 @@ export function BillingSettings() {
   const canSeeInvoices = isOwner || workspace?.role === 'admin';
   const invoices = useInvoices(workspace?.id, canSeeInvoices && summary.data?.status === 'active');
   const actions = useBillingActions(workspace?.id, workspace?.name ?? 'Resigna');
+  const [trialOpen, setTrialOpen] = useState(false);
 
   if (!workspace || summary.isLoading) {
     return (
@@ -39,23 +42,27 @@ export function BillingSettings() {
       />
     );
   }
-  const busy =
-    actions.startTrial.isPending ||
-    actions.subscribe.isPending ||
-    actions.change.isPending ||
-    actions.cancel.isPending;
+  const busy = actions.subscribe.isPending || actions.change.isPending || actions.cancel.isPending;
   return (
-    <BillingView
-      summary={summary.data}
-      isOwner={isOwner}
-      canSeeInvoices={canSeeInvoices}
-      invoices={invoices.data}
-      invoicesError={invoices.isError}
-      busy={busy}
-      onStartTrial={() => actions.startTrial.mutate()}
-      onSubscribe={(choice) => actions.subscribe.mutate(choice)}
-      onChange={(choice) => actions.change.mutate(choice)}
-      onCancel={() => actions.cancel.mutate()}
-    />
+    <>
+      <BillingView
+        summary={summary.data}
+        isOwner={isOwner}
+        canSeeInvoices={canSeeInvoices}
+        invoices={invoices.data}
+        invoicesError={invoices.isError}
+        busy={busy}
+        onStartTrial={() => setTrialOpen(true)}
+        onSubscribe={(choice) => actions.subscribe.mutate(choice)}
+        onChange={(choice) => actions.change.mutate(choice)}
+        onCancel={() => actions.cancel.mutate()}
+      />
+      <TrialDialog
+        open={trialOpen}
+        onClose={() => setTrialOpen(false)}
+        workspaceId={workspace.id}
+        workspaceName={workspace.name}
+      />
+    </>
   );
 }

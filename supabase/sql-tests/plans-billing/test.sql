@@ -55,6 +55,16 @@ do $$ begin
   raise exception 'non-member started a trial';
 exception when others then null; end $$;
 select pg_temp.as_user(:OWNER);
+-- No emailed-code proof yet: refused (0041).
+do $$ begin
+  perform start_workspace_trial(current_setting('my.ws')::uuid);
+  raise exception 'trial started without verification';
+exception when sqlstate 'P0001' then
+  if sqlerrm <> 'not_verified' then raise exception 'wrong error %', sqlerrm; end if;
+end $$;
+reset role;
+insert into trial_verifications (user_id) values (:OWNER);
+set role authenticated;
 select start_workspace_trial(:'ws') is not null as started \gset
 do $$ begin
   if workspace_effective_plan(current_setting('my.ws')::uuid) <> 'pro' then raise exception 'trial not pro'; end if;
@@ -62,10 +72,20 @@ do $$ begin
 end $$;
 -- Projects beyond 3 now allowed during the trial.
 insert into projects (workspace_id, name) values (:'ws','P5');
+reset role;
+insert into trial_verifications (user_id) values (:OWNER);
+set role authenticated;
 do $$ begin
   perform start_workspace_trial(current_setting('my.ws')::uuid);
   raise exception 'second trial';
 exception when sqlstate 'P0001' then null; end $$;
+do $$ begin
+  if trial_available() then raise exception 'trial still available after use'; end if;
+end $$;
+do $$ begin
+  insert into trial_verifications (user_id) values (auth.uid());
+  raise exception 'user wrote own verification';
+exception when insufficient_privilege then null; end $$;
 select 'ok: owner starts a 7-day Pro trial, once; limits lift';
 
 reset role;

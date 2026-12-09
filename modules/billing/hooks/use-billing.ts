@@ -39,6 +39,20 @@ export function useBillingSummary(workspaceId: string | undefined) {
   });
 }
 
+/** Can this person still start a free trial? (Once per person.) */
+export function useTrialAvailable(enabled: boolean) {
+  return useQuery({
+    queryKey: ['trial-available'],
+    enabled,
+    staleTime: 60_000,
+    queryFn: async (): Promise<boolean> => {
+      const { data, error } = await createBrowserSupabaseClient().rpc('trial_available');
+      if (error) throw new Error(error.message);
+      return data !== false;
+    },
+  });
+}
+
 export function useInvoices(workspaceId: string | undefined, enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.workspaces.invoices(workspaceId ?? ''),
@@ -68,14 +82,22 @@ async function post<T>(url: string, body?: unknown): Promise<T> {
 }
 
 const MESSAGES: Record<string, string> = {
-  trial_used: 'This workspace has already used its free trial.',
+  trial_used: 'This account has already used its free trial.',
+  wrong_code: 'That code is not right or has expired. Check it or send a new one.',
+  too_many_tries: 'Too many wrong codes. Send a new code to try again.',
+  rate_limited: 'A code was just sent. Wait a minute, then ask for a new one.',
+  send_failed: 'We could not send the code. Check the address on your account and try again.',
+  no_email: 'Your account has no email address to send a code to.',
+  not_configured: 'Trials are not available right now. Try again later.',
+  verify_failed: 'We could not check the code. Try again.',
+  not_verified: 'The code could not be confirmed. Send a new one and try again.',
   already_paid: 'This workspace already has a paid plan.',
   already_subscribed: 'This workspace already has a subscription. Use Change plan.',
   interval_change:
     'To switch between monthly and yearly, cancel at the end of the period and subscribe again.',
   no_subscription: 'There is no active subscription.',
 };
-const friendly = (m: string) => MESSAGES[m] ?? m;
+export const friendly = (m: string) => MESSAGES[m] ?? m;
 
 interface RazorpaySuccess {
   razorpay_payment_id: string;
@@ -121,13 +143,18 @@ export function useBillingActions(workspaceId: string | undefined, workspaceName
   const base = `/api/workspaces/${workspaceId}/billing`;
 
   return {
+    /** Step 1: email a one-time code to the owner. */
+    sendTrialCode: useMutation({
+      mutationFn: () => post<{ sentTo: string }>(`${base}/trial/code`),
+    }),
+    /** Step 2: the code is right, so the 7-day Pro trial starts. */
     startTrial: useMutation({
-      mutationFn: () => post(`${base}/trial`),
+      mutationFn: (code: string) => post(`${base}/trial`, { code }),
       onSuccess: () => {
         refresh();
+        void queryClient.invalidateQueries({ queryKey: ['trial-available'] });
         toast.success('Your 7-day Pro trial has started.');
       },
-      onError,
     }),
     subscribe: useMutation({
       mutationFn: async (choice: { plan: PaidPlanId; interval: BillingInterval }) => {

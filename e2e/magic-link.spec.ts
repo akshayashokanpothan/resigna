@@ -2,6 +2,11 @@ import { expect, test } from '@playwright/test';
 import { createConfirmedUser, generateMagicLink } from './support/users';
 
 test.describe('magic link sign-in', () => {
+  // New owners are offered the Pro trial in a dialog that covers the page; mark it answered.
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('resigna.trial-offer.seen', '1'));
+  });
+
   test('a user asks for a link and signs in with the code from the email', async ({ page }) => {
     const user = await createConfirmedUser('magic-code');
 

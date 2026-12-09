@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Sidebar, Topbar, CommandPalette } from '@/modules/shell';
 import { CreateProjectDialog } from '@/modules/projects';
 import { useFirstWorkspace } from '@/modules/workspace';
+import { TrialOffer } from '@/modules/billing';
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary';
 import { AppSplash } from '@/shared/components/AppSplash';
 import { EarlyAccessBanner, ReportIssueDialog } from '@/modules/feedback';
@@ -76,6 +77,7 @@ export default function ShellLayout({ children }: { children: React.ReactNode })
       <CreateProjectDialog workspaceId={workspace?.id} />
       <CommandPalette />
       <ReportIssueDialog />
+      <TrialOffer />
 
       {/* Full-page splash on a hard load or reload (not on in-app navigation) */}
       <AppSplash />
