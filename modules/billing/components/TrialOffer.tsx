@@ -5,7 +5,8 @@ import { useFirstWorkspace } from '@/modules/workspace';
 import { useBillingSummary, useTrialAvailable } from '../hooks/use-billing';
 import { TrialDialog } from './TrialDialog';
 
-const key = (workspaceId: string) => `resigna.trial-offer.${workspaceId}`;
+/** Exported so end-to-end tests can mark the offer as answered. */
+export const TRIAL_OFFER_SEEN_KEY = 'resigna.trial-offer.seen';
 
 /**
  * Once, when a new owner arrives on a Free workspace: offer the 7-day Pro trial.
@@ -21,7 +22,8 @@ export function TrialOffer() {
 
   const id = workspace?.id;
   const seen =
-    !id || (typeof window !== 'undefined' && window.localStorage.getItem(key(id)) === '1');
+    !id ||
+    (typeof window !== 'undefined' && window.localStorage.getItem(TRIAL_OFFER_SEEN_KEY) === '1');
 
   const open =
     isOwner &&
@@ -36,7 +38,7 @@ export function TrialOffer() {
     <TrialDialog
       open={open}
       onClose={() => {
-        window.localStorage.setItem(key(id), '1');
+        window.localStorage.setItem(TRIAL_OFFER_SEEN_KEY, '1');
         setAnswered((n) => n + 1);
       }}
       workspaceId={id}
