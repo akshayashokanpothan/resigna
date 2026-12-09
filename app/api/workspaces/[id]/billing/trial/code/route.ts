@@ -19,7 +19,7 @@ export async function POST(_request: NextRequest, ctx: { params: Promise<{ id: s
   if (available === false) return trialCodeFailure('trial_used', 409);
   const email = await sessionEmail();
   if (!email) return trialCodeFailure('no_email', 422);
-  const failed = await sendTrialCode(email);
+  const failed = await sendTrialCode(email, c.userId);
   if (failed) return failed;
   return NextResponse.json({ sentTo: email });
 }

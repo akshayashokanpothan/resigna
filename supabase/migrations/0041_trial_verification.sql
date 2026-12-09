@@ -1,14 +1,26 @@
 -- Pro trial needs a verified email code (Akshay, 9 Dec 2026).
 --
 -- The 7-day Pro trial (0030) stays no-card. It now also needs a one-time code sent to the
--- user's email. The app's server checks the code with Supabase Auth, then records a short
--- proof here with the service role; start_workspace_trial() uses that proof once.
+-- user's email. The app's server emails the code (Resend), keeps only a keyed hash of it,
+-- checks it, then records a short proof here with the service role; start_workspace_trial()
+-- uses that proof once.
 -- It is also limited to one trial per person (user), not only per workspace, so creating
 -- more workspaces does not give more trials.
 --
+-- 0. trial_codes: the emailed code (hashed), written only by the server
 -- 1. trial_verifications: one fresh proof per user, written only by the server
 -- 2. user_trials: who has already had a trial (backfilled from existing trials)
 -- 3. start_workspace_trial(): checks the proof, once per user
+
+create table if not exists trial_codes (
+  user_id    uuid primary key references auth.users (id) on delete cascade,
+  code_hash  text not null,
+  expires_at timestamptz not null,
+  attempts   integer not null default 0,
+  sent_at    timestamptz not null default now()
+);
+alter table trial_codes enable row level security;
+revoke all on trial_codes from public, anon, authenticated;
 
 create table if not exists trial_verifications (
   user_id     uuid primary key references auth.users (id) on delete cascade,

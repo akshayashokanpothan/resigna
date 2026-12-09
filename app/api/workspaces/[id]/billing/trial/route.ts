@@ -28,7 +28,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
   const { data: available } = await c.supabase.rpc('trial_available');
   if (available === false) return trialCodeFailure('trial_used', 409);
 
-  const failed = await checkTrialCode(email, c.userId, code);
+  const failed = await checkTrialCode(c.userId, code);
   if (failed) return failed;
 
   const { data, error } = await c.supabase.rpc('start_workspace_trial', { p_workspace_id: id });

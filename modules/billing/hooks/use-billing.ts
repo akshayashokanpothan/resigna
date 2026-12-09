@@ -84,8 +84,9 @@ async function post<T>(url: string, body?: unknown): Promise<T> {
 const MESSAGES: Record<string, string> = {
   trial_used: 'This account has already used its free trial.',
   wrong_code: 'That code is not right or has expired. Check it or send a new one.',
+  too_many_tries: 'Too many wrong codes. Send a new code to try again.',
   rate_limited: 'A code was just sent. Wait a minute, then ask for a new one.',
-  send_failed: 'We could not send the code. Try again in a moment.',
+  send_failed: 'We could not send the code. Check the address on your account and try again.',
   no_email: 'Your account has no email address to send a code to.',
   not_configured: 'Trials are not available right now. Try again later.',
   verify_failed: 'We could not check the code. Try again.',
