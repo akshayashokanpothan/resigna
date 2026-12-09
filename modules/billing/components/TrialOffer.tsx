@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { useFirstWorkspace } from '@/modules/workspace';
+import { useWelcomePending } from '@/modules/onboarding';
+import { useProjectDialogStore } from '@/stores/project-dialog.store';
 import { useBillingSummary, useTrialAvailable } from '../hooks/use-billing';
 import { TrialDialog } from './TrialDialog';
 
@@ -10,6 +12,7 @@ export const TRIAL_OFFER_SEEN_KEY = 'resigna.trial-offer.seen';
 
 /**
  * Once, when a new owner arrives on a Free workspace: offer the 7-day Pro trial.
+ * It waits for the first-visit welcome (and the create-project dialog) to close.
  * "Not now" is remembered per workspace; the trial stays available in Settings → Billing.
  */
 export function TrialOffer() {
@@ -21,6 +24,9 @@ export function TrialOffer() {
   const [, setAnswered] = useState(0);
 
   const id = workspace?.id;
+  // A new user sees the welcome first, and never two dialogs at once.
+  const welcomePending = useWelcomePending(id);
+  const creatingProject = useProjectDialogStore((st) => st.isCreateOpen);
   const seen =
     !id ||
     (typeof window !== 'undefined' && window.localStorage.getItem(TRIAL_OFFER_SEEN_KEY) === '1');
@@ -28,6 +34,8 @@ export function TrialOffer() {
   const open =
     isOwner &&
     !seen &&
+    !welcomePending &&
+    !creatingProject &&
     available.data === true &&
     summary.data?.effectivePlan === 'free' &&
     summary.data.status === 'none' &&
