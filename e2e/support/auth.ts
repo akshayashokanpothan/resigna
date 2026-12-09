@@ -18,4 +18,6 @@ export async function signIn(page: Page, user: TestUser): Promise<void> {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/overview$/);
   await dismissWelcome(page);
+  // Most specs work from the Projects list; sign-in itself lands on Home.
+  await page.goto('/projects');
 }
