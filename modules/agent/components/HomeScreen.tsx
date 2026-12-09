@@ -48,8 +48,11 @@ export function HomeScreen() {
   const ask = useAskAgent(workspace?.id);
   const router = useRouter();
   const firstRun = useFirstRun(workspace?.id);
-  const hidden = useOnboardingStore((st) => st.hidden);
-  const setHidden = useOnboardingStore((st) => st.setHidden);
+  const hidden = useOnboardingStore((st) => !!workspace && !!st.hiddenByWorkspace[workspace.id]);
+  const setHiddenFor = useOnboardingStore((st) => st.setHidden);
+  const setHidden = (value: boolean) => {
+    if (workspace) setHiddenFor(workspace.id, value);
+  };
   const showGuide = firstRun.ready && !firstRun.progress.complete;
   const guide = showGuide && !hidden;
   // The local hour is only known in the browser; the server render says "Welcome back".
@@ -115,6 +118,15 @@ export function HomeScreen() {
                 </Link>
               }
             />
+          )}
+          {showGuide && hidden && (
+            <button
+              type="button"
+              onClick={() => setHidden(false)}
+              className="self-start text-xs text-fg-secondary hover:text-fg hover:underline focus-ring"
+            >
+              Show getting started
+            </button>
           )}
         </div>
       </div>
