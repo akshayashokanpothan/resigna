@@ -74,7 +74,7 @@ function OAuthButton({ provider }: { provider: OAuthProvider }) {
     try {
       // Keep where the user was heading, e.g. a FigJam plugin /connect/<code> approval page.
       const redirectedFrom = new URLSearchParams(window.location.search).get('redirectedFrom');
-      const next = safeRedirectPath(redirectedFrom, ROUTES.projects);
+      const next = safeRedirectPath(redirectedFrom, ROUTES.overview);
       await getAuthService().signInWithOAuth(provider, next);
       // Success navigates away to the provider, so the button stays busy.
     } catch (error) {

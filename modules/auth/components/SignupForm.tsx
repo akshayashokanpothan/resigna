@@ -39,7 +39,7 @@ export function SignupForm() {
 
       if (result.session) {
         // Email confirmation is disabled
-        router.push(ROUTES.projects);
+        router.push(ROUTES.overview);
         router.refresh();
       } else {
         // Email confirmation is enabled

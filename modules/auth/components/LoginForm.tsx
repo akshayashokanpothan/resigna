@@ -40,7 +40,7 @@ export function LoginForm({ onUseMagicLink }: LoginFormProps = {}) {
     try {
       const authService = getAuthService();
       await authService.signInWithEmail(data.email, data.password);
-      router.push(safeRedirectPath(getSearchParam('redirectedFrom'), ROUTES.projects));
+      router.push(safeRedirectPath(getSearchParam('redirectedFrom'), ROUTES.overview));
       router.refresh();
     } catch (error) {
       toast.error(getAuthErrorMessage(error, 'Sign-in failed. Please try again.'), error);
