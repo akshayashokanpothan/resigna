@@ -13,7 +13,8 @@ import { EmptyState } from '@/shared/components/EmptyState';
 import { NetworkError } from '@/shared/components/ErrorPage';
 import { SkeletonCard } from '@/shared/components/Skeleton';
 import { ROUTES } from '@/shared/constants/routes';
-import { FirstRunChecklist, NextStepChip, useFirstRun } from '@/modules/onboarding';
+import { FirstRunChecklist, NextStepChip, WelcomeDialog, useFirstRun } from '@/modules/onboarding';
+import { useProjectDialogStore } from '@/stores/project-dialog.store';
 import { useOnboardingStore } from '@/stores/onboarding.store';
 import { useAskAgent } from '../hooks/use-agent';
 import { AskBox } from './AskBox';
@@ -53,6 +54,9 @@ export function HomeScreen() {
   const setHidden = (value: boolean) => {
     if (workspace) setHiddenFor(workspace.id, value);
   };
+  const welcomeSeen = useOnboardingStore((st) => !workspace || !!st.welcomeSeen[workspace.id]);
+  const markWelcomeSeen = useOnboardingStore((st) => st.markWelcomeSeen);
+  const openCreate = useProjectDialogStore((st) => st.openCreate);
   const showGuide = firstRun.ready && !firstRun.progress.complete;
   const guide = showGuide && !hidden;
   // The local hour is only known in the browser; the server render says "Welcome back".
@@ -84,8 +88,20 @@ export function HomeScreen() {
       void ask(q, null);
       router.push(ROUTES.agent());
     };
+    const closeWelcome = () => {
+      if (workspace) markWelcomeSeen(workspace.id);
+    };
     return (
       <div className="flex flex-1 flex-col items-center overflow-y-auto px-4 pt-[10vh] pb-12">
+        <WelcomeDialog
+          open={!welcomeSeen}
+          firstName={firstName}
+          onClose={closeWelcome}
+          onStart={() => {
+            closeWelcome();
+            openCreate();
+          }}
+        />
         <div className="flex w-full max-w-[760px] flex-col gap-8">
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-1">

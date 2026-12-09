@@ -9,6 +9,9 @@ import { persist } from 'zustand/middleware';
  */
 interface OnboardingState {
   hiddenByWorkspace: Record<string, true>;
+  /** Workspaces whose first-visit welcome dialog was shown and closed. */
+  welcomeSeen: Record<string, true>;
+  markWelcomeSeen: (workspaceId: string) => void;
   setHidden: (workspaceId: string, hidden: boolean) => void;
 }
 
@@ -16,6 +19,9 @@ export const useOnboardingStore = create<OnboardingState>()(
   persist(
     (set) => ({
       hiddenByWorkspace: {},
+      welcomeSeen: {},
+      markWelcomeSeen: (workspaceId) =>
+        set((state) => ({ welcomeSeen: { ...state.welcomeSeen, [workspaceId]: true } })),
       setHidden: (workspaceId, hidden) =>
         set((state) => {
           const next = { ...state.hiddenByWorkspace };
@@ -26,7 +32,10 @@ export const useOnboardingStore = create<OnboardingState>()(
     }),
     {
       name: 'resigna-first-run-checklist-v2',
-      partialize: (state) => ({ hiddenByWorkspace: state.hiddenByWorkspace }),
+      partialize: (state) => ({
+        hiddenByWorkspace: state.hiddenByWorkspace,
+        welcomeSeen: state.welcomeSeen,
+      }),
       skipHydration: true,
     },
   ),

@@ -13,7 +13,7 @@ import { oauthErrorKey } from '@/modules/auth/utils/oauth-providers';
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
-  const next = safeRedirectPath(searchParams.get('next'), ROUTES.projects);
+  const next = safeRedirectPath(searchParams.get('next'), ROUTES.overview);
   const providerError = searchParams.get('error');
 
   // The provider sent the user back without signing in, e.g. they pressed Cancel

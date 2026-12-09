@@ -101,7 +101,7 @@ export async function proxy(request: NextRequest) {
 
   // Redirect authenticated users away from auth-only routes
   if (user && isAuthOnlyRoute) {
-    return NextResponse.redirect(new URL('/projects', request.url));
+    return NextResponse.redirect(new URL('/overview', request.url));
   }
 
   return response;
