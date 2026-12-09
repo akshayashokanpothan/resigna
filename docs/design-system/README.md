@@ -199,11 +199,10 @@ The sidebar follows the vision's information architecture (§12).
 
 - **Top:** a workspace menu (account, Settings, Design system, Sign out), with search (⌘K) and
   New project beside it.
-- **Nav:** Overview and Research come first, then a "Workspace" section with Projects.
+- **Nav:** Home, R-Agent and Research come first, then a "Workspace" section with Projects and Artifacts. Participants and Insights live inside each
+  project, and knowledge search is the Research page, so there are no placeholder items.
 - **"Your projects":** recent projects, each expanding to Studies, Sources, Participants and
   Insights.
-- **"Coming soon":** a collapsed section with the items not built yet. Their tooltips say what
-  will live there.
 - **Bottom:** Settings, and the collapse button.
 
 The sidebar collapses to icons (with tooltips) and starts collapsed below 768 px.
