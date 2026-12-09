@@ -9,9 +9,17 @@ export async function dismissWelcome(page: Page): Promise<void> {
     await welcome.getByRole('button', { name: 'Skip' }).click();
     await expect(welcome).toBeHidden();
   }
+  // The Pro trial offer comes after the welcome; answer it when it shows.
+  const trial = page.getByRole('dialog', { name: /Try Pro free/ });
+  if (await trial.isVisible()) {
+    await trial.getByRole('button', { name: 'Not now' }).click();
+    await expect(trial).toBeHidden();
+  }
 }
 
 export async function signIn(page: Page, user: TestUser): Promise<void> {
+  // Mark the trial offer answered so it never covers a spec's page.
+  await page.addInitScript(() => window.localStorage.setItem('resigna.trial-offer.seen', '1'));
   // New owners are offered the Pro trial in a dialog (it would cover the page); mark it answered.
   await page.addInitScript(() => window.localStorage.setItem('resigna.trial-offer.seen', '1'));
   await page.goto('/login');
