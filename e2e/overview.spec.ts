@@ -27,7 +27,8 @@ test.describe('Home and R-Agent', () => {
     // Empty workspace: a way in.
     await page.goto('/overview');
     await expect(page.getByRole('heading', { name: 'Home', exact: true })).toBeVisible();
-    await expect(page.getByText('No research yet')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Getting started' })).toBeVisible();
+    await expect(page.getByText('Next step: Create a project')).toBeVisible();
 
     await page.goto('/settings?tab=ai');
     await page.getByLabel('Allow AI in this workspace').check();
