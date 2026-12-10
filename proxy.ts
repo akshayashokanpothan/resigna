@@ -115,6 +115,7 @@ export const config = {
      * - _next/static (static files)
      * - _next/image (image optimization)
      * - favicon.ico, sitemap.xml, robots.txt
+     * - marketing/ (screenshots on the public landing pages)
      * - brand assets and metadata files (logos, illustrations, icons, manifest, social images),
      *   so the sign-in page and link previews can load them without a session
      * - api/auth/ (OAuth callback and email link routes must be public)
@@ -124,6 +125,6 @@ export const config = {
      * - api/cron/ (Vercel Cron; each route checks CRON_SECRET)
      * - api/billing/ (payment provider webhooks; each route checks the provider's signature)
      */
-    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|brand/|icon\\.png|apple-icon\\.png|manifest\\.webmanifest|opengraph-image|twitter-image|api/auth/|api/inngest|api/v1/|api/cron/|api/billing/).*)',
+    '/((?!_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|brand/|marketing/|icon\\.png|apple-icon\\.png|manifest\\.webmanifest|opengraph-image|twitter-image|api/auth/|api/inngest|api/v1/|api/cron/|api/billing/).*)',
   ],
 };

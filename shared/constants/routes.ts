@@ -19,6 +19,9 @@ export const ROUTES = {
   privacy: '/privacy',
   terms: '/terms',
   figjamHelp: '/figjam',
+  features: '/features',
+  pricing: '/pricing',
+  about: '/about',
   projects: '/projects',
   /** Projects deleted in the last 30 days (migration 0028). */
   projectsTrash: '/projects?view=trash',
