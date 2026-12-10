@@ -6,8 +6,8 @@ Resigna turns qualitative UX research (interviews, surveys, notes) into evidence
 
 |             | URL                                     | Branch |
 | ----------- | --------------------------------------- | ------ |
-| Production  | https://resigna.akshayashokanpothan.com | `main` |
-| Dev preview | https://resigna.vercel.app              | `dev`  |
+| Production  | https://resigna.space                  | `main` |
+| Dev preview | https://beta.resigna.space              | `dev`  |
 
 ## Stack
 
@@ -75,8 +75,8 @@ The landing page and the app are served by the same Vercel project on separate h
 
 | Environment     | Branch | Landing page                           | App                                       |
 | --------------- | ------ | -------------------------------------- | ----------------------------------------- |
-| Production (GA) | `main` | `resigna.akshayashokanpothan.com`      | `app.resigna.akshayashokanpothan.com`     |
-| Preview (BA)    | `dev`  | `beta.resigna.akshayashokanpothan.com` | `appbeta.resigna.akshayashokanpothan.com` |
+| Production (GA) | `main` | `resigna.space`      | `app.resigna.space`     |
+| Preview (BA)    | `dev`  | `beta.resigna.space` | `appbeta.resigna.space` |
 
 Set `NEXT_PUBLIC_APP_URL` to the app URL and `NEXT_PUBLIC_LANDING_URL` to the landing URL for each environment. App paths opened on the landing host redirect to the app host. Leave `NEXT_PUBLIC_LANDING_URL` unset locally: everything runs on one host and the landing page is at `/landing`.
 

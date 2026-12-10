@@ -9,8 +9,8 @@ export interface Server {
 }
 
 export const SERVERS: Server[] = [
-  { id: 'ga', label: 'Resigna', url: 'https://app.resigna.akshayashokanpothan.com' },
-  { id: 'ba', label: 'Resigna Beta', url: 'https://appbeta.resigna.akshayashokanpothan.com' },
+  { id: 'ga', label: 'Resigna', url: 'https://app.resigna.space' },
+  { id: 'ba', label: 'Resigna Beta', url: 'https://appbeta.resigna.space' },
   { id: 'local', label: 'Local (development)', url: 'http://localhost:3000' },
 ];
 
