@@ -21,5 +21,9 @@ export interface AuthRepository {
   sendMagicLink(email: string, next?: string): Promise<void>;
   /** Sign in with the 6-digit code from a magic link or confirmation email. */
   verifyEmailCode(email: string, code: string): Promise<Session>;
+  /** Email a password reset link. Succeeds whether or not the address has an account. */
+  sendPasswordReset(email: string): Promise<void>;
+  /** Set a new password for the signed-in user (after opening the reset link). */
+  updatePassword(password: string): Promise<void>;
   signOut(): Promise<void>;
 }

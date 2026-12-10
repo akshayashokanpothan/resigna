@@ -4,7 +4,7 @@ import { ROUTES } from '@/shared/constants/routes';
 import { readEmailLinkParams } from '@/modules/auth/utils/email-link';
 
 /**
- * Email link handler: magic link sign-in and signup confirmation.
+ * Email link handler: magic link sign-in, signup confirmation and password reset.
  *
  * - `token_hash` + `type` (from our email templates): verified on the server, so the link
  *   works on any device or browser, not only the one that asked for it.
@@ -22,6 +22,11 @@ export async function GET(request: Request) {
   } else if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) return NextResponse.redirect(`${origin}${next}`);
+  }
+
+  // A used or expired reset link should lead back to asking for a new one, not to sign-in.
+  if (type === 'recovery' || next.startsWith(ROUTES.resetPassword)) {
+    return NextResponse.redirect(`${origin}${ROUTES.forgotPassword}?error=link_expired`);
   }
 
   return NextResponse.redirect(`${origin}${ROUTES.login}?error=link_expired`);

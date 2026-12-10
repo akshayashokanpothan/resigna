@@ -8,5 +8,7 @@ export { AuthCard } from './components/AuthCard';
 export { LoginForm } from './components/LoginForm';
 export { MagicLinkForm } from './components/MagicLinkForm';
 export { EmailSignIn } from './components/EmailSignIn';
+export { ForgotPasswordForm } from './components/ForgotPasswordForm';
+export { ResetPasswordForm } from './components/ResetPasswordForm';
 export { SignupForm } from './components/SignupForm';
 export { OAuthButtons } from './components/OAuthButtons';

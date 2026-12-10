@@ -30,3 +30,16 @@ describe('getAuthErrorMessage', () => {
     expect(getAuthErrorMessage(new Error('boom'), 'fallback')).toBe('fallback');
   });
 });
+
+describe('same_password', () => {
+  it('maps to a specific message', () => {
+    const error = toAuthError(
+      { message: 'New password should be different from the old password.', code: 'same_password' },
+      ErrorCode.UNKNOWN,
+    );
+    expect(error.code).toBe(ErrorCode.SAME_PASSWORD);
+    expect(getAuthErrorMessage(error, 'x')).toBe(
+      'Choose a different password from your current one.',
+    );
+  });
+});
