@@ -39,3 +39,11 @@ describe('readEmailLinkParams', () => {
     expect(p.code).toBe('x');
   });
 });
+
+describe('reset password link', () => {
+  it('builds a redirect that opens the reset page after verification', () => {
+    expect(buildEmailRedirectUrl('https://app.resigna.space', '/reset-password')).toBe(
+      'https://app.resigna.space/api/auth/confirm?next=%2Freset-password',
+    );
+  });
+});

@@ -4,7 +4,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { env } from '@/config/env';
 import { resolveHostRoute } from '@/shared/utils/host-routing';
 
-const PUBLIC_ROUTES = ['/login', '/signup'];
+/** /reset-password is not listed: it needs the session the reset link creates. */
+const PUBLIC_ROUTES = ['/login', '/signup', '/forgot-password'];
 /** Read-only share links (/s/<token>, /f/<token>) open without signing in; the token is the key. */
 const PUBLIC_PREFIXES = ['/s/', '/f/'];
 

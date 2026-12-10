@@ -3,6 +3,7 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useState } from 'react';
 import { loginSchema, type LoginInput } from '../schemas/auth.schema';
 import { getAuthService } from '../services/auth.service';
@@ -71,6 +72,14 @@ export function LoginForm({ onUseMagicLink }: LoginFormProps = {}) {
           placeholder="••••••••"
           {...register('password')}
         />
+        <div className="flex justify-end">
+          <Link
+            href={ROUTES.forgotPassword}
+            className="rounded-xs type-caption font-medium text-accent-text underline-offset-4 hover:underline focus-ring"
+          >
+            Forgot password?
+          </Link>
+        </div>
       </Field>
 
       <Button
