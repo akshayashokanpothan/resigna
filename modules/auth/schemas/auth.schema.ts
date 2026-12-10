@@ -9,6 +9,20 @@ export const magicLinkSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
 });
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().email('Please enter a valid email address'),
+});
+
+export const resetPasswordSchema = z
+  .object({
+    password: z.string().min(8, 'Password must be at least 8 characters'),
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
 export const emailCodeSchema = z.object({
   code: z
     .string()
@@ -31,4 +45,6 @@ export const signupSchema = z
 export type LoginInput = z.infer<typeof loginSchema>;
 export type SignupInput = z.infer<typeof signupSchema>;
 export type MagicLinkInput = z.infer<typeof magicLinkSchema>;
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type EmailCodeInput = z.infer<typeof emailCodeSchema>;

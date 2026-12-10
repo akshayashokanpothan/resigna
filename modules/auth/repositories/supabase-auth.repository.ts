@@ -139,6 +139,19 @@ export class SupabaseAuthRepository implements AuthRepository {
     };
   }
 
+  async sendPasswordReset(email: string): Promise<void> {
+    const { error } = await this.supabase.auth.resetPasswordForEmail(email, {
+      // The link lands on /api/auth/confirm, which verifies it and opens the reset page.
+      redirectTo: buildEmailRedirectUrl(env.NEXT_PUBLIC_APP_URL, ROUTES.resetPassword),
+    });
+    if (error) throw toAuthError(error, ErrorCode.UNKNOWN);
+  }
+
+  async updatePassword(password: string): Promise<void> {
+    const { error } = await this.supabase.auth.updateUser({ password });
+    if (error) throw toAuthError(error, ErrorCode.UNKNOWN);
+  }
+
   async signOut(): Promise<void> {
     const { error } = await this.supabase.auth.signOut();
     if (error) throw new AuthError(error.message);

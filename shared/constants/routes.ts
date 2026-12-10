@@ -10,6 +10,10 @@ export const ROUTES = {
   agent: (question?: string) => (question ? `/agent?q=${encodeURIComponent(question)}` : '/agent'),
   login: '/login',
   signup: '/signup',
+  /** Ask for a password reset email. */
+  forgotPassword: '/forgot-password',
+  /** Choose a new password after opening the reset email link. */
+  resetPassword: '/reset-password',
   landing: '/landing',
   /** Public pages served on the landing host (no sign-in). */
   privacy: '/privacy',
