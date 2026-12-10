@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { resolveHostRoute } from './host-routing';
 
 const prod = {
-  appUrl: 'https://app.resigna.akshayashokanpothan.com',
-  landingUrl: 'https://resigna.akshayashokanpothan.com',
+  appUrl: 'https://app.resigna.space',
+  landingUrl: 'https://resigna.space',
 };
 const preview = {
-  appUrl: 'https://appbeta.resigna.akshayashokanpothan.com',
-  landingUrl: 'https://beta.resigna.akshayashokanpothan.com',
+  appUrl: 'https://beta.app.resigna.space',
+  landingUrl: 'https://beta.resigna.space',
 };
 
 describe('resolveHostRoute', () => {
@@ -15,7 +15,7 @@ describe('resolveHostRoute', () => {
     expect(
       resolveHostRoute({
         ...prod,
-        host: 'resigna.akshayashokanpothan.com',
+        host: 'resigna.space',
         pathname: '/',
         search: '',
       }),
@@ -23,7 +23,7 @@ describe('resolveHostRoute', () => {
     expect(
       resolveHostRoute({
         ...preview,
-        host: 'beta.resigna.akshayashokanpothan.com',
+        host: 'beta.resigna.space',
         pathname: '/',
         search: '',
       }),
@@ -34,22 +34,22 @@ describe('resolveHostRoute', () => {
     expect(
       resolveHostRoute({
         ...prod,
-        host: 'resigna.akshayashokanpothan.com',
+        host: 'resigna.space',
         pathname: '/projects/123',
         search: '?tab=notes',
       }),
     ).toEqual({
       kind: 'redirect',
-      to: 'https://app.resigna.akshayashokanpothan.com/projects/123?tab=notes',
+      to: 'https://app.resigna.space/projects/123?tab=notes',
     });
     expect(
       resolveHostRoute({
         ...preview,
-        host: 'beta.resigna.akshayashokanpothan.com',
+        host: 'beta.resigna.space',
         pathname: '/login',
         search: '',
       }),
-    ).toEqual({ kind: 'redirect', to: 'https://appbeta.resigna.akshayashokanpothan.com/login' });
+    ).toEqual({ kind: 'redirect', to: 'https://beta.app.resigna.space/login' });
   });
 
   it('serves the app on the app host', () => {
@@ -57,7 +57,7 @@ describe('resolveHostRoute', () => {
       expect(
         resolveHostRoute({
           ...prod,
-          host: 'app.resigna.akshayashokanpothan.com',
+          host: 'app.resigna.space',
           pathname,
           search: '',
         }),
@@ -69,11 +69,11 @@ describe('resolveHostRoute', () => {
     expect(
       resolveHostRoute({
         ...preview,
-        host: 'appbeta.resigna.akshayashokanpothan.com',
+        host: 'beta.app.resigna.space',
         pathname: '/landing',
         search: '',
       }),
-    ).toEqual({ kind: 'redirect', to: 'https://beta.resigna.akshayashokanpothan.com/' });
+    ).toEqual({ kind: 'redirect', to: 'https://beta.resigna.space/' });
   });
 
   it('treats unknown hosts (per-branch previews) as the app, with /landing viewable', () => {
@@ -100,7 +100,7 @@ describe('resolveHostRoute', () => {
       expect(
         resolveHostRoute({
           ...prod,
-          host: 'resigna.akshayashokanpothan.com',
+          host: 'resigna.space',
           pathname,
           search: '',
         }),
@@ -112,11 +112,11 @@ describe('resolveHostRoute', () => {
     expect(
       resolveHostRoute({
         ...prod,
-        host: 'app.resigna.akshayashokanpothan.com',
+        host: 'app.resigna.space',
         pathname: '/privacy',
         search: '',
       }),
-    ).toEqual({ kind: 'redirect', to: 'https://resigna.akshayashokanpothan.com/privacy' });
+    ).toEqual({ kind: 'redirect', to: 'https://resigna.space/privacy' });
   });
 
   it('serves the public pages without a split and on per-branch previews', () => {
