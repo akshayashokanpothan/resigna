@@ -9,7 +9,7 @@
   "networkAccess": {
     "allowedDomains": [
       "https://app.resigna.space",
-      "https://appbeta.resigna.space",
+      "https://beta.app.resigna.space",
       "https://app.resigna.akshayashokanpothan.com",
       "https://appbeta.resigna.akshayashokanpothan.com"
     ],

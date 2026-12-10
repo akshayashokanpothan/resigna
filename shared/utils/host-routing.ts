@@ -3,7 +3,7 @@
  * live on separate hosts:
  *
  *   Production  landing resigna.space   app app.resigna.space
- *   Preview     landing beta.resigna.space  app appbeta.resigna.space
+ *   Preview     landing beta.resigna.space  app beta.app.resigna.space
  *
  * When NEXT_PUBLIC_LANDING_URL is not set (local dev, CI) there is no split:
  * every host is the app, and the landing page is still reachable at /landing.

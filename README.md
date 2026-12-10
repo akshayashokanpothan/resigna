@@ -76,7 +76,7 @@ The landing page and the app are served by the same Vercel project on separate h
 | Environment     | Branch | Landing page                           | App                                       |
 | --------------- | ------ | -------------------------------------- | ----------------------------------------- |
 | Production (GA) | `main` | `resigna.space`      | `app.resigna.space`     |
-| Preview (BA)    | `dev`  | `beta.resigna.space` | `appbeta.resigna.space` |
+| Preview (BA)    | `dev`  | `beta.resigna.space` | `beta.app.resigna.space` |
 
 Set `NEXT_PUBLIC_APP_URL` to the app URL and `NEXT_PUBLIC_LANDING_URL` to the landing URL for each environment. App paths opened on the landing host redirect to the app host. Leave `NEXT_PUBLIC_LANDING_URL` unset locally: everything runs on one host and the landing page is at `/landing`.
 

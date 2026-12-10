@@ -6,7 +6,7 @@ const prod = {
   landingUrl: 'https://resigna.space',
 };
 const preview = {
-  appUrl: 'https://appbeta.resigna.space',
+  appUrl: 'https://beta.app.resigna.space',
   landingUrl: 'https://beta.resigna.space',
 };
 
@@ -49,7 +49,7 @@ describe('resolveHostRoute', () => {
         pathname: '/login',
         search: '',
       }),
-    ).toEqual({ kind: 'redirect', to: 'https://appbeta.resigna.space/login' });
+    ).toEqual({ kind: 'redirect', to: 'https://beta.app.resigna.space/login' });
   });
 
   it('serves the app on the app host', () => {
@@ -69,7 +69,7 @@ describe('resolveHostRoute', () => {
     expect(
       resolveHostRoute({
         ...preview,
-        host: 'appbeta.resigna.space',
+        host: 'beta.app.resigna.space',
         pathname: '/landing',
         search: '',
       }),
