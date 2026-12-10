@@ -18,7 +18,6 @@ import { useProjectDialogStore } from '@/stores/project-dialog.store';
 import { useOnboardingStore } from '@/stores/onboarding.store';
 import { useAskAgent } from '../hooks/use-agent';
 import { AskBox } from './AskBox';
-import { examplesFor } from './examples';
 
 const KIND: Record<WorkspaceSignal['kind'], { label: string; tone: 'accent' | 'warning' }> = {
   pattern: { label: 'Pattern', tone: 'accent' },
@@ -38,9 +37,10 @@ function greeting(hour: number) {
 }
 
 /**
- * Home ("Ask first", Akshay's pick, 2 Dec 2026): a greeting, what is waiting,
- * the R-Agent ask box, then where to pick up and the newest signals. Totals
- * sit in one quiet line instead of stat tiles.
+ * Home ("Needs you", Akshay's pick, 10 Dec 2026): a greeting and a slim R-Agent
+ * ask bar, then one full-width list of everything waiting (next steps, then
+ * the newest signals) with the whole sentence and the project name on every
+ * row. Totals sit in one quiet line.
  */
 export function HomeScreen() {
   const { workspace, isLoading: loadingWorkspace } = useFirstWorkspace();
@@ -163,36 +163,25 @@ export function HomeScreen() {
     router.push(ROUTES.agent());
   };
 
-  const sectionTitle = 'mb-2 flex items-center gap-2 type-caption font-medium text-fg-secondary';
+  const sectionTitle =
+    'flex h-10 items-center gap-2 border-b border-border px-4 text-[13px] font-medium text-fg';
   const row =
-    'flex items-center gap-3 rounded-control px-2.5 text-[13px] text-fg transition-colors hover:bg-layer-hover focus-ring';
+    'flex flex-col gap-0.5 border-b border-border px-4 py-2.5 text-[13px] text-fg transition-colors last:border-b-0 hover:bg-layer-hover focus-ring-inset sm:flex-row sm:items-center sm:gap-3';
+  const where = 'text-xs text-fg-secondary sm:ml-auto sm:text-right';
 
   return (
-    <div className="flex flex-1 flex-col items-center overflow-y-auto px-4 pt-[10vh] pb-12">
-      <div className="flex w-full max-w-[760px] flex-col gap-10">
-        <div className="flex flex-col gap-5">
+    <div className="flex flex-1 flex-col items-center overflow-y-auto px-4 pt-8 pb-12 sm:px-8 sm:pt-10">
+      <div className="flex w-full max-w-[1040px] flex-col gap-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex flex-col gap-1">
             <h2 className="type-heading-lg text-fg">{title}</h2>
             <p className="text-sm text-fg-secondary">{status}</p>
           </div>
-          <AskBox projects={projects} onAsk={askAndOpen} />
-          <ul aria-label="Try asking" className="-mt-1 flex flex-wrap gap-1.5">
-            {examplesFor(projects, signals)
-              .slice(0, 3)
-              .map((e) => (
-                <li key={e.text}>
-                  <button
-                    type="button"
-                    onClick={() => askAndOpen(e.text)}
-                    className="inline-flex h-7 items-center rounded-full border border-border px-3 text-xs text-fg-secondary transition-colors hover:bg-layer-hover hover:text-fg focus-ring"
-                  >
-                    {e.text}
-                  </button>
-                </li>
-              ))}
-          </ul>
-          {guide && firstRun.next && <NextStepChip step={firstRun.next} />}
+          <div className="w-full lg:max-w-[520px]">
+            <AskBox projects={projects} onAsk={askAndOpen} size="md" />
+          </div>
         </div>
+        {guide && firstRun.next && <NextStepChip step={firstRun.next} />}
 
         {guide && (
           <FirstRunChecklist
@@ -203,20 +192,32 @@ export function HomeScreen() {
           />
         )}
 
-        <div className="grid gap-8 md:grid-cols-2">
+        <div className="overflow-hidden rounded-card border border-border bg-surface">
           <section aria-label="Suggested next steps">
-            <h3 className={sectionTitle}>Pick up where you left off</h3>
+            <h3 className={sectionTitle}>
+              Needs you
+              <span className="font-mono text-xs font-normal text-fg-secondary">
+                {steps.length + signals.length}
+              </span>
+            </h3>
             {steps.length === 0 ? (
-              <p className="px-2.5 text-[13px] text-fg-secondary">
+              <p className="px-4 py-3 text-[13px] text-fg-secondary">
                 Nothing waiting. Add another interview when you have one.
               </p>
             ) : (
-              <ul role="list" className="-mx-0.5 flex flex-col">
+              <ul role="list">
                 {steps.map((s) => (
                   <li key={s.id}>
-                    <Link href={s.href} className={`${row} h-9 justify-between`}>
-                      <span className="truncate">{s.text}</span>
-                      <ArrowRight size={14} className="shrink-0 text-fg-muted" aria-hidden="true" />
+                    <Link href={s.href} className={row}>
+                      <Badge tone="neutral" className="w-fit sm:w-[104px] sm:justify-center">
+                        Next step
+                      </Badge>
+                      <span className="min-w-0">{s.text}</span>
+                      <ArrowRight
+                        size={14}
+                        className="hidden shrink-0 text-fg-muted sm:block"
+                        aria-hidden="true"
+                      />
                     </Link>
                   </li>
                 ))}
@@ -224,30 +225,40 @@ export function HomeScreen() {
             )}
           </section>
 
-          <section aria-label="Research signals">
+          <section aria-label="Research signals" className="border-t border-border">
             <h3 className={sectionTitle}>
               <Sparkles size={13} className="text-accent-text" aria-hidden="true" />
               New signals
-              <span className="font-mono font-normal">{signals.length}</span>
+              <span className="font-mono text-xs font-normal text-fg-secondary">
+                {signals.length}
+              </span>
             </h3>
             {signals.length === 0 ? (
-              <p className="px-2.5 text-[13px] text-fg-secondary">
+              <p className="px-4 py-3 text-[13px] text-fg-secondary">
                 No open cards. Use Find patterns and Find gaps on a project’s Themes tab.
               </p>
             ) : (
-              <ul role="list" className="-mx-0.5 flex flex-col">
-                {signals.slice(0, 6).map((s) => (
+              <ul role="list">
+                {signals.map((s) => (
                   <li key={s.id} aria-label={`${KIND[s.kind].label}: ${s.topic}`}>
                     <Link
                       href={ROUTES.project(s.projectId, 'themes')}
-                      className={`${row} h-9`}
+                      className={row}
                       title={s.rationale}
                     >
-                      <Badge tone={KIND[s.kind].tone}>{KIND[s.kind].label}</Badge>
-                      <span className="min-w-0 flex-1 truncate">{s.topic}</span>
-                      <span className="max-w-[35%] shrink-0 truncate text-xs text-fg-secondary">
-                        {s.projectName}
-                      </span>
+                      <Badge
+                        tone={KIND[s.kind].tone}
+                        className="w-fit sm:w-[104px] sm:justify-center"
+                      >
+                        {KIND[s.kind].label}
+                      </Badge>
+                      <span className="min-w-0">{s.topic}</span>
+                      <span className={where}>{s.projectName}</span>
+                      <ArrowRight
+                        size={14}
+                        className="hidden shrink-0 text-fg-muted sm:block"
+                        aria-hidden="true"
+                      />
                     </Link>
                   </li>
                 ))}
@@ -294,7 +305,7 @@ export function HomeScreen() {
           <button
             type="button"
             onClick={() => setHidden(false)}
-            className="-mt-6 self-start text-xs text-fg-secondary hover:text-fg hover:underline focus-ring"
+            className="-mt-2 self-start text-xs text-fg-secondary hover:text-fg hover:underline focus-ring"
           >
             Show getting started
           </button>
