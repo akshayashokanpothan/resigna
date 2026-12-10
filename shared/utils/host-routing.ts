@@ -16,9 +16,16 @@ export const LANDING_PATH = ROUTES.landing;
 /**
  * Public pages that belong to the landing site and open without signing in: the privacy
  * policy, the terms of service (Google and Microsoft sign-in link both) and the FigJam
- * plugin help page (Figma's plugin review asks for it).
+ * plugin help page (Figma's plugin review asks for it), plus the marketing pages.
  */
-export const PUBLIC_PAGES: readonly string[] = [ROUTES.privacy, ROUTES.terms, ROUTES.figjamHelp];
+export const PUBLIC_PAGES: readonly string[] = [
+  ROUTES.privacy,
+  ROUTES.terms,
+  ROUTES.figjamHelp,
+  ROUTES.features,
+  ROUTES.pricing,
+  ROUTES.about,
+];
 
 export type HostRoute =
   /** Serve the app as usual (auth checks apply). */
