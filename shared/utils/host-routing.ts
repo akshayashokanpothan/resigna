@@ -25,6 +25,13 @@ export const PUBLIC_PAGES: readonly string[] = [
   ROUTES.features,
   ROUTES.pricing,
   ROUTES.about,
+  ROUTES.integrationsInfo,
+  ROUTES.agentInfo,
+  ROUTES.changelog,
+  ROUTES.docs,
+  ROUTES.forTeams,
+  ROUTES.forStudents,
+  ROUTES.support,
 ];
 
 export type HostRoute =
