@@ -4,10 +4,51 @@ import { ROUTES } from '@/shared/constants/routes';
 import { buttonVariants } from '@/shared/components/Button';
 import { Logo } from '@/shared/components/Logo';
 import { cn } from '@/shared/utils/cn';
+import { ChevronDown } from 'lucide-react';
 import { MobileNav } from './MobileNav';
 
-const NAV = [
-  { label: 'Features', path: ROUTES.features },
+interface NavLink {
+  label: string;
+  path: string;
+  hint?: string;
+}
+export interface NavGroup {
+  label: string;
+  links: NavLink[];
+}
+
+/** Top-level items: a dropdown group, or a plain link when it has one entry and no hint. */
+export const NAV_GROUPS: readonly NavGroup[] = [
+  {
+    label: 'Product',
+    links: [
+      { label: 'Features', path: ROUTES.features, hint: 'From interview to insight' },
+      {
+        label: 'Integrations',
+        path: ROUTES.integrationsInfo,
+        hint: 'FigJam, Miro, Meet, Zoom, Teams',
+      },
+      { label: 'Resigna Agent', path: ROUTES.agentInfo, hint: 'Ask your research, with citations' },
+    ],
+  },
+  {
+    label: 'Resigna for',
+    links: [
+      { label: 'Teams', path: ROUTES.forTeams, hint: 'Roles, sharing and shared knowledge' },
+      { label: 'Students', path: ROUTES.forStudents, hint: 'Free for coursework and portfolios' },
+    ],
+  },
+  {
+    label: 'Resources',
+    links: [
+      { label: 'Docs', path: ROUTES.docs, hint: 'Guides for every step' },
+      { label: 'Changelog', path: ROUTES.changelog, hint: 'What shipped and when' },
+      { label: 'Support', path: ROUTES.support, hint: 'Get help' },
+    ],
+  },
+];
+
+const TOP_LINKS = [
   { label: 'Pricing', path: ROUTES.pricing },
   { label: 'About', path: ROUTES.about },
 ] as const;
@@ -17,13 +58,30 @@ const FOOTER = [
     title: 'Product',
     links: [
       { label: 'Features', path: ROUTES.features },
+      { label: 'Integrations', path: ROUTES.integrationsInfo },
+      { label: 'Resigna Agent', path: ROUTES.agentInfo },
       { label: 'Pricing', path: ROUTES.pricing },
     ],
   },
-  { title: 'Company', links: [{ label: 'About', path: ROUTES.about }] },
   {
-    title: 'Legal',
+    title: 'Resigna for',
     links: [
+      { label: 'Teams', path: ROUTES.forTeams },
+      { label: 'Students', path: ROUTES.forStudents },
+    ],
+  },
+  {
+    title: 'Resources',
+    links: [
+      { label: 'Docs', path: ROUTES.docs },
+      { label: 'Changelog', path: ROUTES.changelog },
+      { label: 'Support', path: ROUTES.support },
+    ],
+  },
+  {
+    title: 'Company',
+    links: [
+      { label: 'About', path: ROUTES.about },
       { label: 'Privacy', path: ROUTES.privacy },
       { label: 'Terms', path: ROUTES.terms },
     ],
@@ -45,12 +103,46 @@ export function MarketingShell({ children }: { children: ReactNode }) {
           <a href={landing('/')} aria-label={`${APP_NAME} home`}>
             <Logo height={22} />
           </a>
-          <nav aria-label="Main" className="hidden flex-1 gap-6 text-sm text-fg-secondary md:flex">
-            {NAV.map((item) => (
+          <nav
+            aria-label="Main"
+            className="hidden flex-1 items-center gap-1 text-sm text-fg-secondary md:flex"
+          >
+            {NAV_GROUPS.map((group) => (
+              <div key={group.label} className="group relative">
+                <button
+                  type="button"
+                  className="focus-ring flex items-center gap-1 rounded-control px-3 py-1.5 transition-colors hover:text-fg group-focus-within:text-fg group-hover:text-fg"
+                >
+                  {group.label}
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-3.5 transition-transform group-hover:rotate-180 group-focus-within:rotate-180"
+                  />
+                </button>
+                <div className="invisible absolute left-0 top-full z-40 pt-2 opacity-0 transition-opacity duration-fast group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+                  <ul className="w-72 rounded-card border border-border bg-surface p-2 shadow-[0_24px_48px_rgb(0_0_0/0.45)]">
+                    {group.links.map((l) => (
+                      <li key={l.path}>
+                        <a
+                          href={landing(l.path)}
+                          className="focus-ring block rounded-control px-3 py-2.5 transition-colors hover:bg-layer-hover"
+                        >
+                          <span className="block text-sm font-medium text-fg">{l.label}</span>
+                          {l.hint ? (
+                            <span className="mt-0.5 block text-xs text-fg-secondary">{l.hint}</span>
+                          ) : null}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            ))}
+            {TOP_LINKS.map((item) => (
               <a
                 key={item.path}
                 href={landing(item.path)}
-                className="transition-colors hover:text-fg"
+                className="rounded-control px-3 py-1.5 transition-colors hover:text-fg"
               >
                 {item.label}
               </a>
@@ -66,13 +158,24 @@ export function MarketingShell({ children }: { children: ReactNode }) {
             <a href={app(ROUTES.signup)} className={buttonVariants({ size: 'sm' })}>
               Sign up
             </a>
-            <MobileNav items={NAV.map((n) => ({ label: n.label, href: landing(n.path) }))} />
+            <MobileNav
+              groups={[
+                ...NAV_GROUPS.map((g) => ({
+                  title: g.label,
+                  items: g.links.map((l) => ({ label: l.label, href: landing(l.path) })),
+                })),
+                {
+                  title: 'Company',
+                  items: TOP_LINKS.map((l) => ({ label: l.label, href: landing(l.path) })),
+                },
+              ]}
+            />
           </div>
         </div>
       </header>
       {children}
       <footer className="border-t border-border/60">
-        <div className="mx-auto grid w-full max-w-6xl gap-10 px-6 py-12 text-sm text-fg-secondary md:grid-cols-[1.5fr_repeat(3,1fr)]">
+        <div className="mx-auto grid w-full max-w-6xl gap-10 px-6 py-12 text-sm text-fg-secondary md:grid-cols-[1.5fr_repeat(4,1fr)]">
           <div className="space-y-3">
             <Logo height={20} />
             <p className="max-w-xs leading-6">
