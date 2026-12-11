@@ -4,6 +4,7 @@ import { ROUTES } from '@/shared/constants/routes';
 import { buttonVariants } from '@/shared/components/Button';
 import { Logo } from '@/shared/components/Logo';
 import { cn } from '@/shared/utils/cn';
+import { MobileNav } from './MobileNav';
 
 const NAV = [
   { label: 'Features', path: ROUTES.features },
@@ -65,6 +66,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
             <a href={app(ROUTES.signup)} className={buttonVariants({ size: 'sm' })}>
               Sign up
             </a>
+            <MobileNav items={NAV.map((n) => ({ label: n.label, href: landing(n.path) }))} />
           </div>
         </div>
       </header>
