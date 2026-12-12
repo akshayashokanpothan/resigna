@@ -15,6 +15,8 @@ import type {
 } from '../../tasks/suggest-opportunities.v1';
 import type { DraftPersonaInput, DraftPersonaOutput } from '../../tasks/draft-persona.v1';
 import type { DraftArtifactInput, DraftArtifactOutput } from '../../tasks/draft-artifact.v1';
+import type { DraftStudyGuideInput, DraftStudyGuideOutput } from '../../tasks/draft-study-guide.v1';
+import { buildBasicGuide } from '@/modules/planner/domain/guide';
 import { ref } from '../../tasks/refs';
 import { findPositive, findSignals, keywords, type SignalHit, type SignalKind } from './signals';
 
@@ -45,6 +47,7 @@ export class RulesProvider implements AIProvider {
       output = suggestOpportunities(input as SuggestOpportunitiesInput);
     else if (key === 'draft-persona@1') output = draftPersona(input as DraftPersonaInput);
     else if (key === 'draft-artifact@1') output = draftArtifact(input as DraftArtifactInput);
+    else if (key === 'draft-study-guide@1') output = draftStudyGuide(input as DraftStudyGuideInput);
     else throw new Error(`Resigna Basic can't do ${key} yet.`);
     return { output, usage: { inputTokens: 0, outputTokens: 0, costUsd: 0 }, model: 'basic-1' };
   }
@@ -1373,5 +1376,29 @@ export function draftArtifact(i: DraftArtifactInput): DraftArtifactOutput {
       ...opportunities.map((o) => oppLine(o, 'recommendations')),
       ...quoteLines(5),
     ].slice(0, 80),
+  };
+}
+
+// Study guide ---------------------------------------------------------------------
+
+/** The guide Basic writes: a fixed, sound structure filled from the study and brief. */
+export function draftStudyGuide(i: DraftStudyGuideInput): DraftStudyGuideOutput {
+  const { guide } = buildBasicGuide(i);
+  const rqs = i.researchQuestions.map((r) => r.replace(/\s+/g, ' ').trim());
+  return {
+    sections: guide.sections.map((s) => ({
+      title: s.title,
+      minutes: s.minutes,
+      questions: s.questions.map((q) => {
+        const at = q.forQuestion ? rqs.indexOf(q.forQuestion) : -1;
+        return {
+          text: q.text,
+          kind: q.kind,
+          probes: q.probes,
+          options: q.options,
+          researchQuestion: at >= 0 ? at + 1 : null,
+        };
+      }),
+    })),
   };
 }

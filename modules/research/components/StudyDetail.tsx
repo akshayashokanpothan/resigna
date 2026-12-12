@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CalendarRange, FilePlus2, FlaskConical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useProject } from '@/modules/projects';
+import { StudyPlanner } from '@/modules/planner';
 import { Badge } from '@/shared/components/Badge';
 import { Button, buttonVariants } from '@/shared/components/Button';
 import { EmptyState } from '@/shared/components/EmptyState';
@@ -152,6 +153,8 @@ export function StudyDetail({ projectId, studyId }: StudyDetailProps) {
                 </p>
               )}
             </section>
+
+            <StudyPlanner projectId={projectId} study={s} readOnly={readOnly} />
 
             <section aria-labelledby="study-sources" className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-3">
