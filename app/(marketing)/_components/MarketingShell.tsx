@@ -198,7 +198,15 @@ export function MarketingShell({ children }: { children: ReactNode }) {
           ))}
         </div>
         <p className="mx-auto w-full max-w-6xl px-6 pb-8 type-caption text-fg-secondary">
-          © {new Date().getFullYear()} {APP_NAME}
+          © {new Date().getFullYear()} {APP_NAME} from{' '}
+          <a
+            href="https://akshayashokanpothan.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-fg underline-offset-4 hover:underline focus-ring rounded-control"
+          >
+            Akshay Ashokan Pothan
+          </a>
         </p>
       </footer>
     </div>
