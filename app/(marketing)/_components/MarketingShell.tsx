@@ -1,3 +1,4 @@
+import { RevealObserver } from './RevealObserver';
 import type { ReactNode } from 'react';
 import { APP_NAME, APP_URL, LANDING_URL } from '@/shared/constants/app.constants';
 import { ROUTES } from '@/shared/constants/routes';
@@ -173,6 +174,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+      <RevealObserver />
       {children}
       <footer className="border-t border-border/60">
         <div className="mx-auto grid w-full max-w-6xl gap-10 px-6 py-12 text-sm text-fg-secondary md:grid-cols-[1.5fr_repeat(4,1fr)]">
