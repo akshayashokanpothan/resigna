@@ -1,7 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { CalendarCheck, ClipboardCopy, Sparkles, Users } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { CalendarCheck, ClipboardCopy, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
@@ -26,7 +26,6 @@ import {
   guideToMarkdown,
   surveyMinutes,
   uncoveredQuestions,
-  type GuideInput,
 } from '../domain/guide';
 import { buildTimeline, shortDate } from '../domain/timeline';
 import { guideRunKey, useDraftGuide, usePlan, useSavePlan } from '../hooks/use-plan';
@@ -64,25 +63,65 @@ export function StudyPlanner({
   const plan = usePlan(projectId, study.id);
   const brief = useBrief(projectId);
   if (plan.isLoading || brief.isLoading) return <Skeleton className="h-40 w-full rounded-card" />;
-  // Remount on a fresh plan so the form starts from what is saved.
+  const briefData = brief.data;
+  const ctx = {
+    hypotheses: study.useProjectBrief ? (briefData?.hypotheses ?? []).map((h) => h.text) : [],
+    offLimits: briefData?.offLimits ?? [],
+    background: study.useProjectBrief ? briefData?.background || null : null,
+    briefQuestions: study.useProjectBrief ? (briefData?.researchQuestions ?? []) : [],
+  };
   return (
     <PlannerForm
-      key={plan.data?.updatedAt ?? 'new'}
+      key={study.id}
       projectId={projectId}
       study={study}
       readOnly={readOnly}
-      initial={plan.data ? planToDraft(plan.data) : defaultPlan(study.methods)}
+      initial={
+        plan.data
+          ? planToDraft(plan.data)
+          : starterPlan(study, briefData?.participantGroups ?? [], ctx)
+      }
       saved={!!plan.data}
-      briefGroups={brief.data?.participantGroups ?? []}
-      briefTiming={brief.data?.timing ?? ''}
-      guideContext={{
-        hypotheses: study.useProjectBrief ? (brief.data?.hypotheses ?? []).map((h) => h.text) : [],
-        offLimits: brief.data?.offLimits ?? [],
-        background: study.useProjectBrief ? brief.data?.background || null : null,
-        briefQuestions: study.useProjectBrief ? (brief.data?.researchQuestions ?? []) : [],
-      }}
+      briefTiming={briefData?.timing ?? ''}
+      guideContext={ctx}
     />
   );
+}
+
+interface GuideContext {
+  hypotheses: string[];
+  offLimits: string[];
+  background: string | null;
+  briefQuestions: string[];
+}
+
+/** A new plan: groups from the brief, and a starter guide from Resigna Basic so nobody starts blank. */
+function starterPlan(study: Study, groups: string[], ctx: GuideContext): PlanDraft {
+  const base = defaultPlan(study.methods);
+  const draft: PlanDraft = { ...base, participantGroups: groups.slice(0, 10) };
+  return { ...draft, ...starterGuide(study, draft, ctx) };
+}
+
+function starterGuide(study: Study, plan: PlanDraft, ctx: GuideContext) {
+  const { guide } = buildBasicGuide({
+    method: plan.method,
+    studyTitle: study.title,
+    goal: study.goal,
+    researchQuestions: study.researchQuestions.length
+      ? study.researchQuestions
+      : ctx.briefQuestions,
+    hypotheses: ctx.hypotheses,
+    participantGroups: plan.participantGroups,
+    offLimits: ctx.offLimits,
+    background: ctx.background,
+    sessionMinutes: plan.sessionMinutes,
+  });
+  return {
+    guide,
+    guideOrigin: 'basic' as const,
+    guideEngine: 'Resigna Basic',
+    guideUpdatedAt: null,
+  };
 }
 
 function PlannerForm({
@@ -91,7 +130,6 @@ function PlannerForm({
   readOnly,
   initial,
   saved,
-  briefGroups,
   briefTiming,
   guideContext,
 }: {
@@ -100,14 +138,8 @@ function PlannerForm({
   readOnly: boolean;
   initial: PlanDraft;
   saved: boolean;
-  briefGroups: string[];
   briefTiming: string;
-  guideContext: {
-    hypotheses: string[];
-    offLimits: string[];
-    background: string | null;
-    briefQuestions: string[];
-  };
+  guideContext: GuideContext;
 }) {
   const { user } = useCurrentUser();
   const save = useSavePlan(projectId, study.id);
@@ -115,13 +147,43 @@ function PlannerForm({
   const draftGuide = useDraftGuide(study.id);
   const status = useAIStatus();
   const [draft, setDraft] = useState<PlanDraft>(initial);
+  // What is in the database. A brand-new plan has nothing saved until the first change.
+  const [baseline, setBaseline] = useState<PlanDraft | null>(saved ? initial : null);
   const [groupsText, setGroupsText] = useState(initial.participantGroups.join('\n'));
   const [start, setStart] = useState(study.startsOn ?? todayIso());
   const [pending, setPending] = useState<StudyGuideResult | null>(null);
+  const [adjusting, setAdjusting] = useState(false);
 
-  const patch = (p: Partial<PlanDraft>) => setDraft((d) => ({ ...d, ...p }));
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const survey = draft.method === 'survey';
+  const patch = (p: Partial<PlanDraft>) =>
+    setDraft((d) => {
+      const next = { ...d, ...p };
+      // A guide Resigna Basic wrote follows method, groups and length until a person edits it.
+      if (
+        d.guideOrigin === 'basic' &&
+        ('method' in p || 'participantGroups' in p || 'sessionMinutes' in p)
+      ) {
+        return { ...next, ...starterGuide(study, next, guideContext) };
+      }
+      return next;
+    });
+
+  // Autosave: a moment after the last change.
+  const snapshot = JSON.stringify(draft);
+  const dirty =
+    baseline === null
+      ? snapshot !== JSON.stringify(initial)
+      : snapshot !== JSON.stringify(baseline);
+  const { mutate: savePlan } = save;
+  useEffect(() => {
+    if (readOnly || !dirty) return;
+    const timer = setTimeout(() => {
+      const sent = draft;
+      savePlan(sent, { onSuccess: () => setBaseline(sent) });
+    }, 1200);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snapshot, readOnly]);
 
   const advice = useMemo(
     () => adviseSample(draft.method, draft.participantGroups.length, draft.marginPct),
@@ -149,18 +211,6 @@ function PlannerForm({
     ? study.researchQuestions
     : guideContext.briefQuestions;
 
-  const guideInput = (): GuideInput => ({
-    method: draft.method,
-    studyTitle: study.title,
-    goal: study.goal,
-    researchQuestions: questions,
-    hypotheses: guideContext.hypotheses,
-    participantGroups: draft.participantGroups,
-    offLimits: guideContext.offLimits,
-    background: guideContext.background,
-    sessionMinutes: draft.sessionMinutes,
-  });
-
   const setGroups = (text: string) => {
     setGroupsText(text);
     patch({
@@ -169,18 +219,6 @@ function PlannerForm({
         .map((g) => g.trim())
         .filter(Boolean)
         .slice(0, 10),
-    });
-  };
-
-  const useTemplate = () => {
-    const { guide, removed } = buildBasicGuide(guideInput());
-    setPending({
-      runId: '',
-      costUsd: 0,
-      engine: 'Resigna Basic',
-      origin: 'basic',
-      removed,
-      guide,
     });
   };
 
@@ -200,21 +238,24 @@ function PlannerForm({
 
   const apply = () => {
     if (!pending) return;
-    patch({
+    setDraft((d) => ({
+      ...d,
       guide: pending.guide,
       guideOrigin: pending.origin,
       guideEngine: pending.engine,
       guideUpdatedAt: new Date().toISOString(),
-    });
+    }));
     setPending(null);
   };
 
-  const setGuide = (guide: Guide) =>
-    patch({
+  const setGuide = (guide: Guide) => {
+    setDraft((d) => ({
+      ...d,
       guide,
       guideOrigin: 'human',
       guideUpdatedAt: new Date().toISOString(),
-    });
+    }));
+  };
 
   const copy = async () => {
     try {
@@ -256,6 +297,15 @@ function PlannerForm({
   const { removed: offLimitsHits } = applyOffLimits(draft.guide, guideContext.offLimits);
   const writing = draftGuide.isPending;
   const engineName = status.data ? engine.name : 'Resigna';
+  const unit = survey ? 'answers' : sample === 1 ? 'person' : 'people';
+  const summary = `${sample} ${unit} · ${draft.sessionMinutes} min ${survey ? 'to answer' : 'each'} · ${survey ? 'open' : 'fieldwork'} ${shortDate(timeline.fieldworkFrom)} to ${shortDate(timeline.fieldworkTo)} · done by ${shortDate(timeline.analysisTo)}`;
+  const saveState = save.isPending
+    ? 'Saving…'
+    : dirty
+      ? 'Unsaved changes'
+      : baseline
+        ? 'All changes saved'
+        : '';
 
   return (
     <section aria-labelledby="study-plan" className="flex flex-col gap-4">
@@ -264,35 +314,26 @@ function PlannerForm({
           Study plan
         </h2>
         {!readOnly && (
-          <div className="flex items-center gap-2">
-            {dirty && <span className="text-xs text-fg-secondary">Unsaved changes</span>}
-            <Button
-              size="sm"
-              disabled={!dirty && saved}
-              isLoading={save.isPending}
-              loadingText="Saving…"
-              onClick={() => save.mutate(draft)}
-            >
-              Save plan
-            </Button>
-          </div>
+          <span className="text-xs text-fg-secondary" role="status" data-testid="plan-save-state">
+            {saveState}
+          </span>
         )}
       </div>
 
+      {/* Step 1: only the two things that shape everything else. */}
       <fieldset
         disabled={readOnly}
-        className="grid gap-3 rounded-card border border-border bg-surface p-4 sm:grid-cols-2"
+        className="grid gap-3 rounded-card border border-border bg-surface p-4 sm:grid-cols-[14rem_1fr]"
       >
-        <legend className="sr-only">How to run it</legend>
-        <Field label="Method" id="plan-method">
+        <legend className="sr-only">What are you running</legend>
+        <Field label="What are you running?" id="plan-method">
           <Select
             value={draft.method}
             onChange={(e) => {
               const method = e.target.value as PlanMethod;
-              const guideless = draft.guide.sections.length === 0;
               patch({
                 method,
-                ...(guideless
+                ...(draft.guideOrigin === 'basic' || !hasGuide
                   ? {
                       sessionMinutes:
                         method === 'survey' ? 10 : method === 'usability_test' ? 30 : 45,
@@ -309,187 +350,165 @@ function PlannerForm({
           </Select>
         </Field>
         <Field
-          label={survey ? 'Time to complete (minutes)' : 'Session length (minutes)'}
-          id="plan-minutes"
+          label="Who will you talk to?"
+          id="plan-groups"
+          optional
+          helperText="One group per line. Each group gets its own sample. Filled in from your project brief when it has them."
         >
-          <Input
-            type="number"
-            min={5}
-            max={240}
-            value={draft.sessionMinutes}
-            onChange={(e) =>
-              patch({ sessionMinutes: Math.min(240, Math.max(5, Number(e.target.value) || 5)) })
-            }
-          />
-        </Field>
-        <div className="sm:col-span-2">
-          <Field
-            label="Who you will reach"
-            id="plan-groups"
-            optional
-            helperText="One group per line, for example “Shoppers who abandoned checkout”. Each group gets its own sample."
-          >
-            <Textarea
-              rows={3}
-              value={groupsText}
-              placeholder="Shoppers who abandoned checkout"
-              onChange={(e) => setGroups(e.target.value)}
-            />
-          </Field>
-          {!readOnly && briefGroups.length > 0 && draft.participantGroups.length === 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              leadingIcon={Users}
-              className="mt-1"
-              onClick={() => setGroups(briefGroups.join('\n'))}
-            >
-              Use the {briefGroups.length} {briefGroups.length === 1 ? 'group' : 'groups'} from the
-              project brief
-            </Button>
-          )}
-        </div>
-        {survey ? (
-          <Field label="Margin of error you can accept" id="plan-margin">
-            <Select
-              value={draft.marginPct}
-              onChange={(e) => patch({ marginPct: Number(e.target.value) })}
-            >
-              {[5, 7, 10, 15].map((m) => (
-                <option key={m} value={m}>
-                  ±{m}%
-                </option>
-              ))}
-            </Select>
-          </Field>
-        ) : (
-          <Field label="Sessions per week" id="plan-pace">
-            <Input
-              type="number"
-              min={1}
-              max={50}
-              value={draft.sessionsPerWeek}
-              onChange={(e) =>
-                patch({ sessionsPerWeek: Math.min(50, Math.max(1, Number(e.target.value) || 1)) })
-              }
-            />
-          </Field>
-        )}
-        <Field label="Recruiting time (days)" id="plan-recruit">
-          <Input
-            type="number"
-            min={0}
-            max={90}
-            value={draft.recruitDays}
-            onChange={(e) =>
-              patch({ recruitDays: Math.min(90, Math.max(0, Number(e.target.value) || 0)) })
-            }
-          />
-        </Field>
-        <Field label="Time to analyse (working days)" id="plan-analysis">
-          <Input
-            type="number"
-            min={0}
-            max={90}
-            value={draft.analysisDays}
-            onChange={(e) =>
-              patch({ analysisDays: Math.min(90, Math.max(0, Number(e.target.value) || 0)) })
-            }
+          <Textarea
+            rows={2}
+            value={groupsText}
+            placeholder="Shoppers who abandoned checkout"
+            onChange={(e) => setGroups(e.target.value)}
           />
         </Field>
       </fieldset>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div
-          className="flex flex-col gap-2 rounded-card border border-border bg-surface p-4"
-          aria-label="Sample size"
-        >
-          <p className="type-label text-fg-secondary">How many people</p>
-          <p className="flex items-baseline gap-2">
-            <span className="text-3xl font-semibold text-fg" data-testid="sample-recommended">
-              {advice.recommended}
-            </span>
-            <span className="text-sm text-fg-secondary">
-              {survey ? 'answers' : advice.groups > 1 ? 'people in total' : 'people'}
-              {advice.invites ? `, invite about ${advice.invites}` : ''}
-            </span>
+      {/* Step 2: one line of plan; the numbers behind it are one click away. */}
+      <div className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-fg" data-testid="plan-summary">
+            <span className="text-fg-secondary">The plan: </span>
+            {summary}
           </p>
-          <p className="type-body-sm text-fg-secondary">{advice.why}</p>
-          <Field
-            label="Your own target"
-            id="plan-sample"
-            optional
-            helperText={`Leave empty to use ${advice.recommended}. Sensible range: ${advice.min} to ${advice.max}.`}
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={adjusting}
+            aria-controls="plan-adjust"
+            leadingIcon={SlidersHorizontal}
+            onClick={() => setAdjusting((v) => !v)}
           >
-            <Input
-              type="number"
-              min={1}
-              max={5000}
-              disabled={readOnly}
-              value={draft.sampleSize ?? ''}
-              placeholder={String(advice.recommended)}
-              onChange={(e) =>
-                patch({
-                  sampleSize: e.target.value
-                    ? Math.min(5000, Math.max(1, Number(e.target.value)))
-                    : null,
-                })
-              }
-            />
-          </Field>
+            {adjusting ? 'Hide details' : 'Adjust'}
+          </Button>
         </div>
-
-        <div
-          className="flex flex-col gap-2 rounded-card border border-border bg-surface p-4"
-          aria-label="Timeline"
-        >
-          <p className="type-label text-fg-secondary">Timeline</p>
-          <Field label="Start" id="plan-start">
-            <DateInput
-              value={start}
-              disabled={readOnly}
-              onChange={(e) => e.target.value && setStart(e.target.value)}
-            />
-          </Field>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-            <dt className="text-fg-secondary">Recruit</dt>
-            <dd className="text-fg">
-              {shortDate(timeline.recruitFrom)} to {shortDate(timeline.fieldworkFrom)}
-            </dd>
-            <dt className="text-fg-secondary">{survey ? 'Survey open' : 'Fieldwork'}</dt>
-            <dd className="text-fg" data-testid="timeline-fieldwork">
-              {shortDate(timeline.fieldworkFrom)} to {shortDate(timeline.fieldworkTo)}
-              <span className="text-fg-secondary"> ({timeline.fieldworkDays} working days)</span>
-            </dd>
-            <dt className="text-fg-secondary">Analysis done</dt>
-            <dd className="text-fg">{shortDate(timeline.analysisTo)}</dd>
-          </dl>
-          {timeline.long && (
-            <p className="type-caption text-fg-secondary">
-              That is more than ten weeks of fieldwork. Consider two rounds, so early findings can
-              shape the second.
-            </p>
-          )}
-          {briefTiming && (
-            <p className="type-caption text-fg-secondary">Brief timing: {briefTiming}</p>
-          )}
-          {!readOnly && (
-            <div>
-              <Button
-                variant="secondary"
-                size="sm"
-                leadingIcon={CalendarCheck}
-                isLoading={saveStudy.isPending}
-                loadingText="Updating…"
-                onClick={useDates}
+        {adjusting && (
+          <div id="plan-adjust" className="flex flex-col gap-4 border-t border-border pt-4">
+            <fieldset disabled={readOnly} className="grid gap-3 sm:grid-cols-2">
+              <legend className="sr-only">Adjust the plan</legend>
+              <Field
+                label={survey ? 'Time to complete (minutes)' : 'Session length (minutes)'}
+                id="plan-minutes"
               >
-                Use these dates for the study
-              </Button>
+                <Input
+                  type="number"
+                  min={5}
+                  max={240}
+                  value={draft.sessionMinutes}
+                  onChange={(e) =>
+                    patch({
+                      sessionMinutes: Math.min(240, Math.max(5, Number(e.target.value) || 5)),
+                    })
+                  }
+                />
+              </Field>
+              {survey ? (
+                <Field label="Margin of error you can accept" id="plan-margin">
+                  <Select
+                    value={draft.marginPct}
+                    onChange={(e) => patch({ marginPct: Number(e.target.value) })}
+                  >
+                    {[5, 7, 10, 15].map((m) => (
+                      <option key={m} value={m}>
+                        ±{m}%
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ) : (
+                <Field label="Sessions per week" id="plan-pace">
+                  <Input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={draft.sessionsPerWeek}
+                    onChange={(e) =>
+                      patch({
+                        sessionsPerWeek: Math.min(50, Math.max(1, Number(e.target.value) || 1)),
+                      })
+                    }
+                  />
+                </Field>
+              )}
+              <Field label="Recruiting time (days)" id="plan-recruit">
+                <Input
+                  type="number"
+                  min={0}
+                  max={90}
+                  value={draft.recruitDays}
+                  onChange={(e) =>
+                    patch({ recruitDays: Math.min(90, Math.max(0, Number(e.target.value) || 0)) })
+                  }
+                />
+              </Field>
+              <Field label="Time to analyse (working days)" id="plan-analysis">
+                <Input
+                  type="number"
+                  min={0}
+                  max={90}
+                  value={draft.analysisDays}
+                  onChange={(e) =>
+                    patch({ analysisDays: Math.min(90, Math.max(0, Number(e.target.value) || 0)) })
+                  }
+                />
+              </Field>
+              <Field
+                label="Your own target"
+                id="plan-sample"
+                optional
+                helperText={`Leave empty to use ${advice.recommended}. Sensible range: ${advice.min} to ${advice.max}.`}
+              >
+                <Input
+                  type="number"
+                  min={1}
+                  max={5000}
+                  value={draft.sampleSize ?? ''}
+                  placeholder={String(advice.recommended)}
+                  onChange={(e) =>
+                    patch({
+                      sampleSize: e.target.value
+                        ? Math.min(5000, Math.max(1, Number(e.target.value)))
+                        : null,
+                    })
+                  }
+                />
+              </Field>
+              <Field label="Start" id="plan-start">
+                <DateInput
+                  value={start}
+                  onChange={(e) => e.target.value && setStart(e.target.value)}
+                />
+              </Field>
+            </fieldset>
+            <div className="flex flex-col gap-1 text-sm">
+              <p className="text-fg">
+                <span className="font-medium" data-testid="sample-recommended">
+                  {advice.recommended}
+                </span>{' '}
+                recommended{advice.invites ? `, invite about ${advice.invites}` : ''}.{' '}
+                <span className="text-fg-secondary">{advice.why}</span>
+              </p>
+              <p className="text-fg-secondary" data-testid="timeline-fieldwork">
+                Recruit {shortDate(timeline.recruitFrom)} to {shortDate(timeline.fieldworkFrom)},{' '}
+                {survey ? 'survey open' : 'fieldwork'} {shortDate(timeline.fieldworkFrom)} to{' '}
+                {shortDate(timeline.fieldworkTo)} ({timeline.fieldworkDays} working days), analysis
+                done {shortDate(timeline.analysisTo)}.
+              </p>
+              {timeline.long && (
+                <p className="type-caption text-fg-secondary">
+                  That is more than ten weeks of fieldwork. Consider two rounds, so early findings
+                  can shape the second.
+                </p>
+              )}
+              {briefTiming && (
+                <p className="type-caption text-fg-secondary">Brief timing: {briefTiming}</p>
+              )}
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
+      {/* Step 3: the guide as an outline. Open a section to edit it. */}
       <div className="flex flex-col gap-3 rounded-card border border-border bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -498,41 +517,30 @@ function PlannerForm({
               <Badge>
                 {draft.guideOrigin === 'human'
                   ? 'Edited by you'
-                  : `Written by ${draft.guideEngine ?? 'Resigna'}`}
+                  : draft.guideOrigin === 'basic'
+                    ? 'Starter from Resigna Basic'
+                    : `Written by ${draft.guideEngine ?? 'Resigna'}`}
               </Badge>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {hasGuide && (
-              <Button variant="ghost" size="sm" leadingIcon={ClipboardCopy} onClick={copy}>
-                Copy as Markdown
-              </Button>
-            )}
-            {!readOnly && (
-              <Button
-                size="sm"
-                variant={hasGuide ? 'secondary' : 'primary'}
-                leadingIcon={Sparkles}
-                disabled={writing || !!pending || (aiOn && atCap)}
-                isLoading={writing}
-                loadingText="Writing…"
-                onClick={aiOn ? write : useTemplate}
-              >
-                {aiOn
-                  ? hasGuide
-                    ? `Write again with ${engineName}`
-                    : `Write with ${engineName}`
-                  : hasGuide
-                    ? 'Start again from a template'
-                    : 'Start from a template'}
-              </Button>
-            )}
-          </div>
+          {!readOnly && aiOn && (
+            <Button
+              size="sm"
+              variant="secondary"
+              leadingIcon={Sparkles}
+              disabled={writing || !!pending || atCap}
+              isLoading={writing}
+              loadingText="Writing…"
+              onClick={write}
+            >
+              {hasGuide ? `Write again with ${engineName}` : `Write with ${engineName}`}
+            </Button>
+          )}
         </div>
         <p className="type-body-sm text-fg-secondary">
           {aiOn
             ? 'Built from this study’s questions and your project brief. It never reads participant evidence. Review and edit everything before you use it.'
-            : 'AI is off for this workspace, so this starts from a template built from this study’s questions and your project brief. Edit everything before you use it.'}
+            : 'A starter built from this study’s questions and your project brief. It follows your method and groups until you edit it. AI is off for this workspace.'}
         </p>
         <AIRunSteps runKey={guideRunKey(study.id)} className="w-full" />
 
@@ -557,10 +565,10 @@ function PlannerForm({
           </Notification>
         )}
 
-        {hasGuide ? (
+        {hasGuide && (
           <>
             <p className="type-caption text-fg-secondary" data-testid="guide-summary">
-              {guideQuestionCount(draft.guide)} questions,{' '}
+              {guideQuestionCount(draft.guide)} questions in {draft.guide.sections.length} sections,{' '}
               {survey
                 ? `about ${guideMin} min to answer`
                 : `${guideMin} of ${draft.sessionMinutes} min planned`}
@@ -582,21 +590,35 @@ function PlannerForm({
                 </p>
               </Notification>
             )}
-            {readOnly ? (
-              <GuideReadOnly guide={draft.guide} />
-            ) : (
-              <GuideEditor guide={draft.guide} method={draft.method} onChange={setGuide} />
-            )}
           </>
-        ) : (
-          <p className="type-body-sm text-fg-secondary">
-            No guide yet. {readOnly ? '' : 'Write one above, or add sections yourself.'}
-          </p>
         )}
-        {!hasGuide && !readOnly && (
+        {readOnly ? (
+          <GuideReadOnly guide={draft.guide} />
+        ) : (
           <GuideEditor guide={draft.guide} method={draft.method} onChange={setGuide} />
         )}
       </div>
+
+      {/* Finish: only once there is something to finish. */}
+      {hasGuide && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" size="sm" leadingIcon={ClipboardCopy} onClick={copy}>
+            Copy as Markdown
+          </Button>
+          {!readOnly && (
+            <Button
+              variant="secondary"
+              size="sm"
+              leadingIcon={CalendarCheck}
+              isLoading={saveStudy.isPending}
+              loadingText="Updating…"
+              onClick={useDates}
+            >
+              Use these dates for the study
+            </Button>
+          )}
+        </div>
+      )}
     </section>
   );
 }

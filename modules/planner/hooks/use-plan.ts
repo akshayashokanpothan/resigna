@@ -29,7 +29,6 @@ export function useSavePlan(projectId: string, studyId: string) {
     },
     onSuccess: (plan) => {
       queryClient.setQueryData(queryKeys.research.plan(projectId, studyId), plan);
-      toast.success('Plan saved');
     },
     onError: (error) => toast.error('Could not save the plan. Please try again.', error),
   });

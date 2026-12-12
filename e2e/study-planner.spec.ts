@@ -12,7 +12,7 @@ test.describe('Study planner', () => {
     await signIn(page, await createConfirmedUser('planner'));
   });
 
-  test('plan a study, start a guide from a template, save and reload', async ({ page }) => {
+  test('plan a study, starter guide, autosave and reload', async ({ page }) => {
     await page.goto('/projects');
     await page.getByRole('button', { name: 'New project' }).first().click();
     await page.getByLabel('Name').fill('Planner project');
@@ -24,28 +24,40 @@ test.describe('Study planner', () => {
     await study.getByRole('button', { name: 'Create study' }).click();
 
     await expect(page.getByRole('heading', { name: 'Study plan' })).toBeVisible();
-    // Six interviews for one group, scaling with groups.
-    await expect(page.getByTestId('sample-recommended')).toHaveText('6');
-    await page.getByLabel(/Who you will reach/).fill('Buyers\nBrowsers');
-    await expect(page.getByTestId('sample-recommended')).toHaveText('12');
+    // The plan is one line until you ask for the details: six interviews for one group.
+    const summary = page.getByTestId('plan-summary');
+    await expect(summary).toContainText('6 people');
+    await page.getByLabel(/Who will you talk to/).fill('Buyers\nBrowsers');
+    await expect(summary).toContainText('12 people');
 
     // A survey needs a count that gives a margin of error instead.
-    await page.getByLabel('Method').selectOption('survey');
-    await expect(page.getByTestId('sample-recommended')).toHaveText('194');
-    await page.getByLabel('Method').selectOption('interview');
+    await page.getByLabel('What are you running?').selectOption('survey');
+    await expect(summary).toContainText('194 answers');
+    await page.getByLabel('What are you running?').selectOption('interview');
+    await expect(summary).toContainText('12 people');
 
-    await page.getByRole('button', { name: 'Start from a template' }).click();
-    await expect(page.getByText('Draft ready, not saved yet')).toBeVisible();
-    await page.getByRole('button', { name: 'Apply draft' }).click();
+    // The details sit behind Adjust.
+    await expect(page.getByTestId('sample-recommended')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Adjust' }).click();
+    await expect(page.getByTestId('sample-recommended')).toHaveText('12');
+    await page.getByRole('button', { name: 'Hide details' }).click();
+
+    // A starter guide is already there, as a collapsed outline.
     await expect(page.getByTestId('guide-summary')).toContainText('questions');
+    await expect(page.getByLabel('Section 1 title')).toHaveCount(0);
+    await page.getByRole('button', { name: /Expand section 1/ }).click();
     await page.getByLabel('Section 1 title').fill('Welcome and consent (edited)');
 
-    await page.getByRole('button', { name: 'Save plan' }).click();
-    await expect(page.getByText('Plan saved')).toBeVisible();
+    // Changes save by themselves.
+    await expect(page.getByTestId('plan-save-state')).toHaveText('All changes saved', {
+      timeout: 15_000,
+    });
 
     await page.reload();
-    await expect(page.getByLabel('Section 1 title')).toHaveValue('Welcome and consent (edited)');
-    await expect(page.getByLabel(/Who you will reach/)).toHaveValue('Buyers\nBrowsers');
-    await expect(page.getByTestId('sample-recommended')).toHaveText('12');
+    await expect(page.getByLabel(/Who will you talk to/)).toHaveValue('Buyers\nBrowsers');
+    await expect(page.getByTestId('plan-summary')).toContainText('12 people');
+    await expect(
+      page.getByRole('button', { name: /Expand section 1: Welcome and consent \(edited\)/ }),
+    ).toBeVisible();
   });
 });
