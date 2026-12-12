@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { APP_URL, LANDING_URL } from '@/shared/constants/app.constants';
 import { ROUTES } from '@/shared/constants/routes';
 import { buttonVariants } from '@/shared/components/Button';
+import { Spotlight } from './Spotlight';
 import { Glow } from './MarketingShell';
 
 const signUp = () => new URL(ROUTES.signup, APP_URL).href;
@@ -114,9 +115,12 @@ export function CardGrid({
   cols?: 2 | 3;
 }) {
   return (
-    <div className={cols === 3 ? 'grid gap-5 md:grid-cols-3' : 'grid gap-5 md:grid-cols-2'}>
+    <div
+      data-stagger
+      className={cols === 3 ? 'grid gap-5 md:grid-cols-3' : 'grid gap-5 md:grid-cols-2'}
+    >
       {items.map((i) => (
-        <article key={i.title} className="rounded-card border border-border bg-surface p-6">
+        <Spotlight key={i.title} className="rounded-card border border-border bg-surface p-6">
           <h3 className="flex items-center gap-2 text-base font-medium">
             {i.title}
             {i.tag ? (
@@ -126,7 +130,7 @@ export function CardGrid({
             ) : null}
           </h3>
           <p className="mt-2 text-sm leading-6 text-fg-secondary">{i.text}</p>
-        </article>
+        </Spotlight>
       ))}
     </div>
   );

@@ -1,0 +1,105 @@
+/* Interaction styles for the public marketing pages only. */
+
+/* Scroll reveal: elements are tagged by RevealObserver, only when motion is allowed. */
+.mk-hide {
+  opacity: 0;
+  transform: translateY(14px);
+}
+.mk-reveal {
+  transition:
+    opacity 600ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 600ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: var(--mk-delay, 0ms);
+}
+
+/* Hero entrance */
+@keyframes mk-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.mk-rise {
+  animation: mk-rise 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: var(--mk-delay, 0ms);
+}
+
+/* Slowly drifting headline gradient */
+@keyframes mk-drift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+.mk-headline {
+  background-size: 160% 160%;
+  animation: mk-drift 14s ease-in-out infinite;
+}
+
+/* Spotlight cards: a soft light follows the pointer */
+.mk-spot {
+  position: relative;
+  transition:
+    transform 200ms ease,
+    border-color 200ms ease;
+}
+.mk-spot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 250ms ease;
+  background: radial-gradient(
+    320px circle at var(--mx, 50%) var(--my, 50%),
+    rgb(110 92 246 / 0.16),
+    transparent 70%
+  );
+}
+@media (hover: hover) {
+  .mk-spot:hover {
+    transform: translateY(-2px);
+    border-color: var(--color-accent-border);
+  }
+  .mk-spot:hover::before {
+    opacity: 1;
+  }
+}
+
+/* Product shot tilt */
+.mk-tilt {
+  transition: transform 180ms ease-out;
+  transform: perspective(1200px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  will-change: transform;
+}
+
+/* Traceability demo lines */
+.mk-trace-on {
+  border-color: var(--color-accent-border);
+  background: var(--color-accent-subtle);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-hide {
+    opacity: 1;
+    transform: none;
+  }
+  .mk-rise,
+  .mk-headline {
+    animation: none;
+  }
+  .mk-spot:hover {
+    transform: none;
+  }
+  .mk-tilt {
+    transform: none;
+  }
+}
