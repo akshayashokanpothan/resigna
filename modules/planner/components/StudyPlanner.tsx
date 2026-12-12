@@ -152,6 +152,8 @@ function PlannerForm({
   const [groupsText, setGroupsText] = useState(initial.participantGroups.join('\n'));
   const [start, setStart] = useState(study.startsOn ?? todayIso());
   const [pending, setPending] = useState<StudyGuideResult | null>(null);
+  // The guide an applied draft replaced, so Apply can be undone.
+  const [replaced, setReplaced] = useState<Guide | null>(null);
   const [adjusting, setAdjusting] = useState(false);
 
   const survey = draft.method === 'survey';
@@ -238,6 +240,7 @@ function PlannerForm({
 
   const apply = () => {
     if (!pending) return;
+    setReplaced(draft.guide.sections.length > 0 ? draft.guide : null);
     setDraft((d) => ({
       ...d,
       guide: pending.guide,
@@ -248,7 +251,19 @@ function PlannerForm({
     setPending(null);
   };
 
+  const undoApply = () => {
+    if (!replaced) return;
+    setDraft((d) => ({
+      ...d,
+      guide: replaced,
+      guideOrigin: 'human',
+      guideUpdatedAt: new Date().toISOString(),
+    }));
+    setReplaced(null);
+  };
+
   const setGuide = (guide: Guide) => {
+    setReplaced(null);
     setDraft((d) => ({
       ...d,
       guide,
@@ -544,6 +559,22 @@ function PlannerForm({
         </p>
         <AIRunSteps runKey={guideRunKey(study.id)} className="w-full" />
 
+        {replaced && !pending && (
+          <Notification
+            tone="info"
+            title="Draft applied"
+            action={
+              <Button size="sm" variant="ghost" onClick={undoApply}>
+                Undo
+              </Button>
+            }
+          >
+            <p>
+              Your previous guide ({guideQuestionCount(replaced)} questions) is kept until you edit.
+            </p>
+          </Notification>
+        )}
+
         {pending && (
           <Notification tone="info" title="Draft ready, not saved yet">
             <p>
@@ -554,6 +585,14 @@ function PlannerForm({
                 : ''}
               {hasGuide ? ' Applying replaces the guide you have now.' : ''}
             </p>
+            {hasGuide &&
+              guideQuestionCount(pending.guide) < guideQuestionCount(draft.guide) / 2 && (
+                <p className="mt-1 font-medium">
+                  Heads up: this draft has far fewer questions than your guide now (
+                  {guideQuestionCount(pending.guide)} instead of {guideQuestionCount(draft.guide)}).
+                  You can undo after applying.
+                </p>
+              )}
             <div className="mt-2 flex gap-2">
               <Button size="sm" onClick={apply}>
                 Apply draft

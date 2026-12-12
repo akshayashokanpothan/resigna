@@ -314,3 +314,46 @@ describe('guide run through the AI pipeline on Resigna Basic', () => {
     expect((runs[0] as { evidenceIds: string[] }).evidenceIds).toEqual([]);
   });
 });
+
+describe('thin drafts', () => {
+  it('treats a one-section reply as empty, so the engine looks again', () => {
+    const thin = {
+      sections: [
+        {
+          title: 'Welcome and Consent',
+          minutes: 5,
+          questions: [
+            {
+              text: 'Hello',
+              kind: 'open' as const,
+              probes: [],
+              options: [],
+              researchQuestion: null,
+            },
+            {
+              text: 'Consent?',
+              kind: 'open' as const,
+              probes: [],
+              options: [],
+              researchQuestion: null,
+            },
+          ],
+        },
+      ],
+    };
+    expect(draftStudyGuideV1.output.safeParse(thin).success).toBe(true);
+    expect(draftStudyGuideV1.isEmpty!(thin)).toBe(true);
+  });
+
+  it('accepts what Resigna Basic writes', () => {
+    for (const method of ['interview', 'survey', 'usability_test'] as const) {
+      expect(draftStudyGuideV1.isEmpty!(draftStudyGuide(input({ method })))).toBe(false);
+    }
+  });
+
+  it('tells the engine how much to write', () => {
+    const prompt = draftStudyGuideV1.buildPrompt(input({ sessionMinutes: 60 }));
+    expect(prompt).toContain('Cover every research question');
+    expect(prompt).toContain('at least 3 sections and 20 questions');
+  });
+});
