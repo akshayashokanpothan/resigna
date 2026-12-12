@@ -54,19 +54,19 @@ export function IntegrationGrid({
         const Logo = LOGOS[tile.id];
         const status = STATUS[tile.status];
         return (
-          <li key={tile.id} className="flex flex-col gap-3">
+          <li key={tile.id} className="flex min-w-0 flex-col gap-3">
             <div
               className={cn(
-                'flex aspect-square flex-col items-center justify-center gap-2.5 overflow-hidden rounded-card border bg-surface p-3 text-center',
+                'flex min-h-56 flex-1 flex-col items-center justify-center gap-2.5 rounded-card border bg-surface p-4 text-center',
                 tile.status === 'attention' ? 'border-warning' : 'border-border',
               )}
             >
               <span className="flex size-14 items-center justify-center rounded-card bg-surface-raised ring-1 ring-border">
                 <Logo className="h-8 w-8" />
               </span>
-              <span className="flex min-w-0 flex-col items-center gap-1">
+              <span className="flex w-full min-w-0 flex-col items-center gap-1">
                 <span className="text-[15px] font-semibold text-fg">{tile.name}</span>
-                <span className="max-w-full truncate type-caption text-fg-secondary">
+                <span className="max-w-full break-words [overflow-wrap:anywhere] type-caption text-fg-secondary">
                   {tile.detail ?? tile.description}
                 </span>
               </span>
@@ -104,14 +104,14 @@ export function IntegrationGrid({
         );
       })}
 
-      <li className="flex flex-col gap-3">
-        <div className="flex aspect-square flex-col items-center justify-center gap-2.5 overflow-hidden rounded-card border border-dashed border-border-strong p-4 text-center">
+      <li className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-h-56 flex-1 flex-col items-center justify-center gap-2.5 rounded-card border border-dashed border-border-strong p-4 text-center">
           <span className="flex size-14 items-center justify-center">
             <SignalLoader size="standard" decorative />
           </span>
           <span className="flex flex-col items-center gap-1">
             <span className="text-[15px] font-semibold text-fg">More integrations on the way…</span>
-            <span className="line-clamp-2 type-caption text-fg-secondary">
+            <span className="type-caption text-fg-secondary">
               {COMING_SOON.join(', ')} and more.
             </span>
           </span>
