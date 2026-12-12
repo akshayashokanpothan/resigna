@@ -22,6 +22,13 @@ export const ROUTES = {
   features: '/features',
   pricing: '/pricing',
   about: '/about',
+  integrationsInfo: '/integrations',
+  agentInfo: '/resigna-agent',
+  changelog: '/changelog',
+  docs: '/docs',
+  forTeams: '/for-teams',
+  forStudents: '/for-students',
+  support: '/support',
   projects: '/projects',
   /** Projects deleted in the last 30 days (migration 0028). */
   projectsTrash: '/projects?view=trash',

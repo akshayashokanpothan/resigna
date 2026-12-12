@@ -4,11 +4,11 @@ import { Menu, X } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 
 interface MobileNavProps {
-  items: ReadonlyArray<{ label: string; href: string }>;
+  groups: ReadonlyArray<{ title: string; items: ReadonlyArray<{ label: string; href: string }> }>;
 }
 
 /** Hamburger menu for the marketing header on screens below md. */
-export function MobileNav({ items }: MobileNavProps) {
+export function MobileNav({ groups }: MobileNavProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
 
@@ -43,19 +43,28 @@ export function MobileNav({ items }: MobileNavProps) {
           aria-label="Menu"
           className="absolute inset-x-0 top-full border-b border-border bg-canvas px-6 py-3 shadow-[0_24px_48px_rgb(0_0_0/0.4)]"
         >
-          <ul className="divide-y divide-border/60">
-            {items.map((item) => (
-              <li key={item.href}>
-                <a
-                  href={item.href}
-                  onClick={() => setOpen(false)}
-                  className="block py-3.5 text-base text-fg-secondary transition-colors hover:text-fg"
-                >
-                  {item.label}
-                </a>
-              </li>
+          <div className="max-h-[calc(100dvh-4rem)] overflow-y-auto pb-2">
+            {groups.map((group) => (
+              <div key={group.title} className="border-b border-border/60 py-3 last:border-b-0">
+                <p className="font-mono text-[11px] uppercase tracking-wide text-fg-muted">
+                  {group.title}
+                </p>
+                <ul>
+                  {group.items.map((item) => (
+                    <li key={item.href}>
+                      <a
+                        href={item.href}
+                        onClick={() => setOpen(false)}
+                        className="block py-2.5 text-base text-fg-secondary transition-colors hover:text-fg"
+                      >
+                        {item.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
         </nav>
       ) : null}
     </div>
