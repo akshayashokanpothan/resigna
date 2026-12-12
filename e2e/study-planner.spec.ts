@@ -22,7 +22,6 @@ test.describe('Study planner', () => {
     const study = page.getByRole('dialog', { name: 'New study' });
     await study.getByLabel('Title').fill('Checkout interviews');
     await study.getByRole('button', { name: 'Create study' }).click();
-    await page.getByRole('link', { name: /Checkout interviews/ }).click();
 
     await expect(page.getByRole('heading', { name: 'Study plan' })).toBeVisible();
     // Six interviews for one group, scaling with groups.
