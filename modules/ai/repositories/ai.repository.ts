@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { withoutOffLimits, type AiBrief } from '@/modules/brief/domain/brief-context';
+import { deepRunsLimit } from '../deep';
 import {
   DEFAULT_AI_SETTINGS,
   type EligibleEvidence,
@@ -171,7 +172,43 @@ export function mapAISettings(
     enabledAt: (row['enabled_at'] as string | null) ?? null,
     earlyAccessAi: Boolean(row['early_access_ai']),
     plan,
+    deepMode: row['deep_mode'] === 'auto' ? 'auto' : 'ask',
+    deepRunsLimit: null,
+    deepRunsUsed: 0,
   };
+}
+
+/**
+ * Deep (Chorus) runs the plan includes this month and how many are used. Counted from the run
+ * log: succeeded runs on a Claude model this month. Unavailable (null limit) when the plan has
+ * none or the reads fail, which simply means everything runs on the everyday engine.
+ */
+export async function loadDeepAllowance(
+  supabase: SupabaseClient,
+  workspaceId: string,
+): Promise<{ limit: number | null; used: number }> {
+  try {
+    const { data, error } = await supabase.rpc('workspace_billing_summary', {
+      p_workspace_id: workspaceId,
+    });
+    const r = ((data ?? []) as Row[])[0];
+    if (error || !r) return { limit: null, used: 0 };
+    const limit = deepRunsLimit(String(r['effective_plan']), Number(r['billable_seats']) || 1);
+    if (limit === null) return { limit: null, used: 0 };
+    const start = new Date();
+    start.setUTCDate(1);
+    start.setUTCHours(0, 0, 0, 0);
+    const { count } = await supabase
+      .from('ai_runs')
+      .select('id', { count: 'exact', head: true })
+      .eq('workspace_id', workspaceId)
+      .eq('status', 'succeeded')
+      .like('model', 'claude-%')
+      .gte('created_at', start.toISOString());
+    return { limit, used: count ?? 0 };
+  } catch {
+    return { limit: null, used: 0 };
+  }
 }
 
 /** The workspace's plan; free when no row exists. Members can read it but never change it. */
@@ -191,23 +228,28 @@ export async function loadAISettings(
   supabase: SupabaseClient,
   workspaceId: string,
 ): Promise<WorkspaceAISettings> {
-  const [{ data, error }, plan] = await Promise.all([
+  const [{ data, error }, plan, deep] = await Promise.all([
     supabase
       .from('workspace_ai_settings')
       .select('*')
       .eq('workspace_id', workspaceId)
       .maybeSingle(),
     loadPlan(supabase, workspaceId),
+    loadDeepAllowance(supabase, workspaceId),
   ]);
   if (error) throw new Error(`could not load AI settings: ${error.message}`);
-  return mapAISettings(workspaceId, data as Row | null, plan);
+  return {
+    ...mapAISettings(workspaceId, data as Row | null, plan),
+    deepRunsLimit: deep.limit,
+    deepRunsUsed: deep.used,
+  };
 }
 
 export async function saveAISettings(
   supabase: SupabaseClient,
   settings: Pick<
     WorkspaceAISettings,
-    'workspaceId' | 'aiEnabled' | 'monthlyCapUsd' | 'earlyAccessAi'
+    'workspaceId' | 'aiEnabled' | 'monthlyCapUsd' | 'earlyAccessAi' | 'deepMode'
   >,
   userId: string,
 ): Promise<WorkspaceAISettings> {
@@ -219,6 +261,7 @@ export async function saveAISettings(
       monthly_cap_usd: settings.monthlyCapUsd,
       enabled_at: settings.aiEnabled ? new Date().toISOString() : null,
       early_access_ai: settings.earlyAccessAi,
+      deep_mode: settings.deepMode,
       early_access_consented_at: settings.earlyAccessAi ? new Date().toISOString() : null,
       early_access_consented_by: settings.earlyAccessAi ? userId : null,
       updated_by: userId,
