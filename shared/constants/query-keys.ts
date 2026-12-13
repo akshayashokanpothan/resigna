@@ -55,6 +55,10 @@ export const queryKeys = {
       ['research', projectId, 'segments', sourceId] as const,
     speakers: (projectId: string, sourceId: string) =>
       ['research', projectId, 'speakers', sourceId] as const,
+    checkpoints: (projectId: string, sourceId: string) =>
+      ['research', projectId, 'checkpoints', sourceId] as const,
+    checkpointDiff: (projectId: string, checkpointId: string) =>
+      ['research', projectId, 'checkpoint-diff', checkpointId] as const,
     sourceEvidence: (projectId: string, sourceId: string) =>
       ['research', projectId, 'evidence', 'source', sourceId] as const,
     participantEvidence: (projectId: string, participantId: string) =>
@@ -89,6 +93,7 @@ export const queryKeys = {
     findingsReactions: (projectId: string, pageId: string) =>
       ['research', projectId, 'findings-page', pageId, 'reactions'] as const,
     brief: (projectId: string) => ['research', projectId, 'brief'] as const,
+    plan: (projectId: string, studyId: string) => ['research', projectId, 'plan', studyId] as const,
     signals: (projectId: string) => ['research', projectId, 'signals'] as const,
     related: (kind: string, id: string) => ['research', 'related', kind, id] as const,
     overview: (workspaceId: string) => ['research', 'overview', workspaceId] as const,

@@ -14,6 +14,8 @@ import {
 } from '@/shared/constants/app.constants';
 import { ROUTES } from '@/shared/constants/routes';
 import { buttonVariants } from '@/shared/components/Button';
+import { HeroShot } from '../_components/HeroShot';
+import { TraceDemo } from '../_components/TraceDemo';
 import { PricingTable } from '../_components/PricingTable';
 import { CtaPair, Glow, MarketingShell, SectionHeading } from '../_components/MarketingShell';
 
@@ -38,35 +40,45 @@ export default function LandingPage() {
         <section className="relative overflow-hidden">
           <Glow className="top-0 h-[640px] w-[1200px]" />
           <div className="relative mx-auto max-w-6xl px-6 pt-20 sm:pt-28">
-            <span className="inline-flex items-center gap-2 rounded-pill border border-border bg-surface px-3 py-1 text-xs text-fg-secondary">
+            <span className="mk-rise inline-flex items-center gap-2 rounded-pill border border-border bg-surface px-3 py-1 text-xs text-fg-secondary">
               <span aria-hidden="true" className="size-1.5 rounded-pill bg-accent" />
               Beta access open · 7-day Pro trial, no card
             </span>
-            <h1 className="mt-6 max-w-5xl bg-gradient-to-b from-on-accent from-30% to-fg-secondary bg-clip-text text-5xl font-semibold leading-[1.02] tracking-[-0.045em] text-transparent sm:text-[68px]">
+            <h1
+              style={{ ['--mk-delay' as string]: '80ms' }}
+              className="mk-rise mk-headline mt-6 max-w-5xl bg-gradient-to-b from-on-accent from-30% to-fg-secondary bg-clip-text text-5xl font-semibold leading-[1.02] tracking-[-0.045em] text-transparent sm:text-[68px]"
+            >
               Where your research becomes evidence-backed design.
             </h1>
-            <p className="mt-5 max-w-xl text-lg leading-8 text-fg-secondary sm:text-xl">
+            <p
+              style={{ ['--mk-delay' as string]: '160ms' }}
+              className="mk-rise mt-5 max-w-xl text-lg leading-8 text-fg-secondary sm:text-xl"
+            >
               Resigna connects interviews, quotes, themes and insights, so every decision can be
               traced to what people actually said.
             </p>
-            <CtaPair />
+            <div className="mk-rise" style={{ ['--mk-delay' as string]: '240ms' }}>
+              <CtaPair />
+            </div>
           </div>
           <div className="relative mx-auto mt-16 max-w-6xl px-6">
-            <div className="relative h-[300px] overflow-hidden rounded-[14px] border border-border shadow-[0_40px_120px_rgb(110_92_246/0.18)] sm:h-[560px]">
-              <Image
-                src="/marketing/themes.webp"
-                alt="Resigna Themes board: observations grouped into a theme, each with its supporting quotes"
-                width={1800}
-                height={1125}
-                priority
-                sizes="(min-width: 1152px) 1128px, 100vw"
-                className="w-full"
-              />
-              <div
-                aria-hidden="true"
-                className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-canvas"
-              />
-            </div>
+            <HeroShot>
+              <div className="relative h-[300px] overflow-hidden rounded-[14px] border border-border shadow-[0_40px_120px_rgb(110_92_246/0.18)] sm:h-[560px]">
+                <Image
+                  src="/marketing/themes.webp"
+                  alt="Resigna Themes board: observations grouped into a theme, each with its supporting quotes"
+                  width={1800}
+                  height={1125}
+                  priority
+                  sizes="(min-width: 1152px) 1128px, 100vw"
+                  className="w-full"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-canvas"
+                />
+              </div>
+            </HeroShot>
           </div>
         </section>
 
@@ -148,38 +160,8 @@ export default function LandingPage() {
             title="Every claim shows its source."
             muted="Open any insight and read the real quote."
           />
-          <div className="mt-12 grid items-center gap-8 rounded-card border border-border bg-surface p-6 md:grid-cols-[1fr_auto_1.2fr] md:p-8">
-            <div className="rounded-card border border-border bg-surface-raised p-5">
-              <p className="font-mono text-xs text-fg-secondary">INSIGHT</p>
-              <p className="mt-3 text-lg font-medium leading-snug">
-                New admins abandon setup when they cannot see what happens next.
-              </p>
-              <p className="mt-3 font-mono text-xs text-fg-secondary">
-                4 quotes · 3 of 5 participants
-              </p>
-            </div>
-            <span aria-hidden="true" className="hidden text-2xl text-accent-text md:block">
-              →
-            </span>
-            <div className="space-y-3">
-              {[
-                [
-                  '“I clicked through three screens and still did not know if my team had been invited.”',
-                  'P2 · Interview 02 · 14:32',
-                ],
-                ['“I just wanted a checklist telling me I was done.”', 'P4 · Interview 04 · 08:10'],
-              ].map(([q, who]) => (
-                <figure
-                  key={who}
-                  className="rounded-control border border-border border-l-2 border-l-accent bg-surface-raised p-4"
-                >
-                  <blockquote className="text-sm leading-6">{q}</blockquote>
-                  <figcaption className="mt-2 font-mono text-xs text-fg-secondary">
-                    {who}
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
+          <div className="mt-12">
+            <TraceDemo />
           </div>
           <p className="mt-3 type-caption text-fg-secondary">Illustration with example research.</p>
         </section>

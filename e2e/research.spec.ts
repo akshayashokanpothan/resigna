@@ -37,7 +37,10 @@ test.describe('research workspace', () => {
     await createProject(page, 'Checkout research');
     await expect(page.getByText('Start with a study')).toBeVisible();
     await createStudy(page, 'Payment trust interviews');
-    await expect(page.getByText('What builds trust?')).toBeVisible();
+    // The study lists its questions; the planner's starter guide also names them in its outline.
+    await expect(
+      page.getByRole('listitem').filter({ hasText: 'What builds trust?' }),
+    ).toBeVisible();
 
     // Paste a transcript.
     await page.getByRole('button', { name: 'Add source' }).click();

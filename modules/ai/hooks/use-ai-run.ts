@@ -72,6 +72,45 @@ export function useAIRun(key: string): AIRun | undefined {
   return useAIRunStore((s) => s.runs[key]);
 }
 
+/** What the page needs to ask when a heavy task could run on the deeper engine (Chorus). */
+export interface DeepChoiceRequest {
+  id: string;
+  deepRunsLeft: number;
+  deepRunsLimit: number;
+  resolve: (choice: 'chorus' | 'standard' | null, remember: boolean) => void;
+}
+
+interface DeepChoiceStore {
+  pending: DeepChoiceRequest | null;
+  setPending: (pending: DeepChoiceRequest | null) => void;
+}
+
+export const useDeepChoiceStore = create<DeepChoiceStore>((set) => ({
+  pending: null,
+  setPending: (pending) => set({ pending }),
+}));
+
+/** Opens the "this needs more thinking" dialog and waits for the person's answer (null = cancelled). */
+function askDeepChoice(data: { deepRunsLeft: number; deepRunsLimit: number }) {
+  return new Promise<'chorus' | 'standard' | null>((resolve) => {
+    useDeepChoiceStore.getState().setPending({
+      ...data,
+      id: crypto.randomUUID(),
+      resolve: (choice, remember) => {
+        useDeepChoiceStore.getState().setPending(null);
+        if (remember && choice === 'chorus') void rememberAutoSwitch();
+        resolve(choice);
+      },
+    });
+  });
+}
+
+/** Set by DeepChoiceHost: saves "switch automatically" when the person ticked "don't ask again". */
+let rememberAutoSwitch: () => Promise<void> = async () => undefined;
+export function setRememberAutoSwitch(fn: () => Promise<void>) {
+  rememberAutoSwitch = fn;
+}
+
 export class AIRunFailed extends Error {
   constructor(
     message: string,
@@ -121,6 +160,8 @@ export async function runAIStream<T>(args: {
   title: string;
   url: string;
   body?: unknown;
+  /** The engine the person chose for a heavy task; set when the run is repeated after the question. */
+  engine?: 'chorus' | 'standard';
 }): Promise<T> {
   const store = useAIRunStore.getState();
   const estimateMs = averageDuration(args.title);
@@ -150,7 +191,10 @@ export async function runAIStream<T>(args: {
 
   const res = await fetch(args.url, {
     method: 'POST',
-    headers: args.body ? { 'content-type': 'application/json' } : undefined,
+    headers: {
+      ...(args.body ? { 'content-type': 'application/json' } : {}),
+      ...(args.engine ? { 'x-resigna-engine': args.engine } : {}),
+    },
     body: args.body ? JSON.stringify(args.body) : undefined,
   }).catch(() => null);
   if (!res) return fail('Could not reach Resigna. Check your connection and try again.', null);
@@ -182,7 +226,12 @@ export async function runAIStream<T>(args: {
       const event = JSON.parse(line) as
         | ({ type: 'step' } & Omit<AIRunStep, 'state'> & { state: 'running' | 'done' })
         | { type: 'result'; result: T }
-        | { type: 'error'; error: string; code: string | null };
+        | {
+            type: 'error';
+            error: string;
+            code: string | null;
+            data?: { deepRunsLeft: number; deepRunsLimit: number };
+          };
       if (event.type === 'step') {
         const since = Date.now() - lastShown;
         if (since < STEP_PACE_MS) await wait(STEP_PACE_MS - since);
@@ -199,6 +248,12 @@ export async function runAIStream<T>(args: {
           steps: at === -1 ? [...run.steps, step] : run.steps.map((s, i) => (i === at ? step : s)),
         });
       } else if (event.type === 'error') {
+        if (event.code === 'deep_choice_needed' && event.data) {
+          void reader.cancel().catch(() => undefined);
+          const choice = await askDeepChoice(event.data);
+          if (!choice) return fail('Cancelled. Nothing was run.', 'cancelled');
+          return runAIStream<T>({ ...args, engine: choice });
+        }
         return fail(event.error, event.code);
       } else {
         result = event.result;

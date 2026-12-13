@@ -6,7 +6,7 @@ import { AppError } from '@/shared/errors/AppError';
 import { ErrorCode } from '@/shared/errors/error-codes';
 import { toast } from '@/shared/utils/toast';
 import { runAIStream } from '@/modules/ai/hooks/use-ai-run';
-import { knowledgeService } from '../services/knowledge.service';
+import { historyService, knowledgeService } from '../services/knowledge.service';
 import type {
   CreateEvidenceInput,
   ObservationInput,
@@ -90,10 +90,16 @@ export function useCreateEvidence(projectId: string) {
   });
 }
 
-export function useDeleteEvidence(projectId: string) {
+export function useDeleteEvidence(projectId: string, sourceId: string) {
   const invalidate = useInvalidate(projectId);
   return useMutation({
-    mutationFn: (id: string) => knowledgeService().deleteEvidence(id),
+    mutationFn: async (id: string) => {
+      // A way back in case it was a mistake. Never blocks the delete.
+      await historyService()
+        .save(sourceId, 'auto', 'before_delete')
+        .catch(() => null);
+      return knowledgeService().deleteEvidence(id);
+    },
     onSuccess: () => {
       void invalidate();
       toast.success('Evidence removed');
@@ -251,13 +257,20 @@ export const sourceRunKey = (sourceId: string) => `source:${sourceId}`;
 export function useRunSuggestions(projectId: string, sourceId: string) {
   const invalidate = useInvalidate(projectId);
   return useMutation({
-    mutationFn: (kind: SuggestionKind) =>
-      runAIStream<SuggestionRunResult>({
+    mutationFn: async (kind: SuggestionKind) => {
+      // Saved first so a poor AI pass can be rolled back. Never blocks the run.
+      if (kind === 'evidence') {
+        await historyService()
+          .save(sourceId, 'auto', 'before_ai')
+          .catch(() => null);
+      }
+      return runAIStream<SuggestionRunResult>({
         key: sourceRunKey(sourceId),
         title: RUN_TITLES[kind],
         url: `/api/ai/sources/${sourceId}/suggestions`,
         body: { kind },
-      }),
+      });
+    },
     // The steps panel shows the outcome, including any failure.
     onSuccess: () => void invalidate(),
   });

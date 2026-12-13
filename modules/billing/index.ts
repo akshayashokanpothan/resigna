@@ -1,6 +1,7 @@
 // modules/billing/index.ts — Public API
 export { BillingSettings } from './components/BillingSettings';
 export { BillingView } from './components/BillingView';
+export { UsageSettings } from './components/UsageSettings';
 export { TrialOffer } from './components/TrialOffer';
 export {
   FEATURE_ROWS,
