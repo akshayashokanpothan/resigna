@@ -2,6 +2,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 import { ROUTES } from '@/shared/constants/routes';
 import { safeRedirectPath } from '@/shared/utils/redirect';
+import { scheduleWelcome } from '@/modules/email/server/events.server';
 import { oauthErrorKey } from '@/modules/auth/utils/oauth-providers';
 
 /**
@@ -27,6 +28,7 @@ export async function GET(request: Request) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
 
     if (!error) {
+      scheduleWelcome(supabase);
       return NextResponse.redirect(`${origin}${next}`);
     }
   }

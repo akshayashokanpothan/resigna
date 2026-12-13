@@ -1,4 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { after } from 'next/server';
+import { createAdminSupabaseClient, hasAdminSupabase } from '@/lib/supabase/admin';
+import { sendTrialStarted } from '@/modules/email/server/events.server';
 import { billingContext } from '@/modules/billing/server/owner.server';
 import {
   checkTrialCode,
@@ -43,6 +46,20 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
             ? 403
             : 500;
     return NextResponse.json({ error: m }, { status });
+  }
+  if (typeof data === 'string' && hasAdminSupabase()) {
+    after(async () => {
+      try {
+        await sendTrialStarted(createAdminSupabaseClient(), {
+          userId: c.userId,
+          email,
+          workspaceId: id,
+          trialEndsAt: data,
+        });
+      } catch {
+        // The trial has started; a missed email must not break it.
+      }
+    });
   }
   return NextResponse.json({ trialEndsAt: data });
 }

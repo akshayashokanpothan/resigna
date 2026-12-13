@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { ROUTES } from '@/shared/constants/routes';
+import { scheduleWelcome } from '@/modules/email/server/events.server';
 import { readEmailLinkParams } from '@/modules/auth/utils/email-link';
 
 /**
@@ -18,10 +19,16 @@ export async function GET(request: Request) {
 
   if (tokenHash && type) {
     const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
-    if (!error) return NextResponse.redirect(`${origin}${next}`);
+    if (!error) {
+      scheduleWelcome(supabase);
+      return NextResponse.redirect(`${origin}${next}`);
+    }
   } else if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(`${origin}${next}`);
+    if (!error) {
+      scheduleWelcome(supabase);
+      return NextResponse.redirect(`${origin}${next}`);
+    }
   }
 
   // A used or expired reset link should lead back to asking for a new one, not to sign-in.
