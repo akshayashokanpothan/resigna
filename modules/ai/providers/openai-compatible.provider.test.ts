@@ -76,5 +76,10 @@ describe('betaEngineOf', () => {
       betaEngineOf({ AI_PROVIDER: 'sarvam', SARVAM_API_KEY: 'k', VERCEL_ENV: 'production' }),
     ).toBeNull();
     expect(betaEngineOf({ AI_PROVIDER: 'ollama', SARVAM_API_KEY: 'k' })).toBeNull();
+    expect(betaEngineOf({ AI_PROVIDER: 'claude' })).toBeNull();
+    expect(betaEngineOf({ AI_PROVIDER: 'claude', ANTHROPIC_API_KEY: 'k' })).toBe('claude');
+    expect(
+      betaEngineOf({ AI_PROVIDER: 'claude', ANTHROPIC_API_KEY: 'k', VERCEL_ENV: 'production' }),
+    ).toBeNull();
   });
 });
