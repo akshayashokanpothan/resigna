@@ -64,6 +64,10 @@ const output = z.object({
     .max(12),
 });
 
+/** A usable guide has a few sections and enough questions to fill a session. */
+export const MIN_GUIDE_SECTIONS = 3;
+export const MIN_GUIDE_QUESTIONS = 6;
+
 export type DraftStudyGuideInput = z.infer<typeof input>;
 export type DraftStudyGuideOutput = z.infer<typeof output>;
 
@@ -103,9 +107,14 @@ export const draftStudyGuideV1: AITask<DraftStudyGuideInput, DraftStudyGuideOutp
       i.background ? `Background: ${i.background}` : null,
       i.offLimits.length ? `Off limits, never ask about: ${i.offLimits.join('; ')}` : null,
       `Length: ${i.sessionMinutes} minutes${i.method === 'survey' ? ' to complete' : ''}.`,
+      `Cover every research question with its own section. Write at least ${MIN_GUIDE_SECTIONS} sections and ${Math.max(MIN_GUIDE_QUESTIONS, Math.min(30, Math.round(i.sessionMinutes / 3)))} questions in total.`,
     ]
       .filter(Boolean)
       .join('\n'),
+  // A reply with one or two thin sections is "empty" for this task: the engine looks again.
+  isEmpty: (o) =>
+    o.sections.length < MIN_GUIDE_SECTIONS ||
+    o.sections.reduce((n, s) => n + s.questions.length, 0) < MIN_GUIDE_QUESTIONS,
   evidenceIds: () => [],
   citedEvidenceIds: () => [],
 };

@@ -4,7 +4,11 @@ import { applyOffLimits, newId, normalizeGuide } from '@/modules/planner/domain/
 import type { Guide, PlanMethod, StudyGuideResult } from '@/modules/planner/types/planner.types';
 import { getAIProvider } from '../providers';
 import { loadAISettings } from '../repositories/ai.repository';
-import { draftStudyGuideV1, type DraftStudyGuideInput } from '../tasks/draft-study-guide.v1';
+import {
+  draftStudyGuideV1,
+  MIN_GUIDE_SECTIONS,
+  type DraftStudyGuideInput,
+} from '../tasks/draft-study-guide.v1';
 import { AIRunError } from './pipeline';
 import { runAITask } from './run-task.server';
 import { stepper, type OnStep } from './suggestions.server';
@@ -132,8 +136,11 @@ export async function runStudyGuide(
       };
       const checked = applyOffLimits(normalizeGuide(raw), input.offLimits);
       removed = checked.removed;
+      // A reply that is still thin after the engine's second look is not worth applying.
       if (checked.guide.sections.length === 0)
-        throw new AIRunError('invalid_output', 'The draft had nothing usable left in it.');
+        throw new AIRunError('invalid_output', 'The draft had too little left in it.');
+      if (run.output.sections.length < MIN_GUIDE_SECTIONS && provider.id !== 'resigna-basic')
+        throw new AIRunError('invalid_output', 'The draft was too short to use.');
       return checked.guide;
     },
     (g) =>
