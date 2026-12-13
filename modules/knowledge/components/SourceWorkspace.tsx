@@ -34,6 +34,8 @@ import { SpeakerPanel } from './SpeakerPanel';
 import { useFillHeight } from '@/shared/hooks/use-fill-height';
 import { useStoredWidth } from '@/shared/hooks/use-stored-width';
 import { PanelResizer } from './PanelResizer';
+import { HistoryPanel } from '../history/HistoryPanel';
+import { useDailyCheckpoint } from '../history/use-history';
 
 import type { ConsentHold } from './AISuggestionsPanel';
 
@@ -79,10 +81,11 @@ export function SourceWorkspace({
   const observations = useObservations(projectId);
   const createEvidence = useCreateEvidence(projectId);
   const createObservation = useCreateObservation(projectId);
-  const deleteEvidence = useDeleteEvidence(projectId);
+  const deleteEvidence = useDeleteEvidence(projectId, source.id);
   const suggestions = useSourceSuggestions(projectId, source.id);
   const piiFlags = usePiiFlags(projectId, source.id);
   const review = useReviewSuggestions(projectId, user?.id);
+  useDailyCheckpoint(projectId, source.id, !readOnly);
   const [editingSuggestion, setEditingSuggestion] = useState<Observation | null>(null);
 
   const [pickedTab, setTab] = useState<string | null>(null);
@@ -324,6 +327,7 @@ export function SourceWorkspace({
             { id: 'evidence', label: 'Evidence', count: totalEvidence },
             { id: 'ai', label: 'Suggestions', count: suggestionCount },
             { id: 'speakers', label: 'Speakers', count: speakers.data?.length },
+            { id: 'history', label: 'History' },
           ]}
         >
           {(selected) => (
@@ -366,6 +370,14 @@ export function SourceWorkspace({
                     consentHold={consentHold}
                   />
                 </div>
+              )}
+              {selected === 'history' && (
+                <HistoryPanel
+                  projectId={projectId}
+                  sourceId={source.id}
+                  currentQuoteCount={evidence.data?.length ?? 0}
+                  readOnly={readOnly}
+                />
               )}
               {selected === 'speakers' && (
                 <SpeakerPanel
