@@ -1,4 +1,4 @@
--- Migration: 0044_email_log
+-- Migration: 0045_email_log
 -- Platform emails (welcome, trial reminders, ...) are sent at most once per event. The
 -- dedupe_key (for example 'welcome:<user id>' or 'trial-ending:<workspace id>:<trial end>')
 -- is unique, so a repeated cron run or a second sign-in can't send the same email twice.
