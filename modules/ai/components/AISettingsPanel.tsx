@@ -7,7 +7,7 @@ import { useCurrentUser } from '@/modules/auth';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { Button } from '@/shared/components/Button';
-import { Checkbox, Switch } from '@/shared/components/Choice';
+import { Checkbox, Radio, RadioGroup, Switch } from '@/shared/components/Choice';
 import { Field } from '@/shared/components/Field';
 import { Input } from '@/shared/components/Input';
 import { Notification } from '@/shared/components/Notification';
@@ -18,7 +18,7 @@ import { AI_ENGINES, EARLY_ACCESS_ENGINE } from '../engine';
 
 /** Whether this server can run early-access AI (it has the engine's key). */
 const EARLY_ACCESS_AVAILABLE = process.env.NEXT_PUBLIC_EARLY_ACCESS_AI === '1';
-import type { WorkspacePlan } from '../types';
+import type { DeepMode, WorkspacePlan } from '../types';
 
 const key = (workspaceId: string) => ['ai-settings', workspaceId] as const;
 
@@ -60,11 +60,13 @@ export function AISettingsPanel() {
 
   return (
     <AISettingsForm
-      key={`${settings.data.aiEnabled}-${settings.data.monthlyCapUsd}-${settings.data.earlyAccessAi}`}
+      key={`${settings.data.aiEnabled}-${settings.data.monthlyCapUsd}-${settings.data.earlyAccessAi}-${settings.data.deepMode}`}
       workspaceId={workspaceId}
       initialEnabled={settings.data.aiEnabled}
       initialCap={settings.data.monthlyCapUsd}
       initialEarlyAccess={settings.data.earlyAccessAi}
+      initialDeepMode={settings.data.deepMode}
+      hasDeepRuns={settings.data.deepRunsLimit !== null}
       spend={settings.data.spend}
       plan={settings.data.plan}
       onSaved={() => void queryClient.invalidateQueries({ queryKey: key(workspaceId) })}
@@ -77,6 +79,8 @@ function AISettingsForm({
   initialEnabled,
   initialCap,
   initialEarlyAccess,
+  initialDeepMode,
+  hasDeepRuns,
   spend,
   plan,
   onSaved,
@@ -85,6 +89,8 @@ function AISettingsForm({
   initialEnabled: boolean;
   initialCap: number;
   initialEarlyAccess: boolean;
+  initialDeepMode: DeepMode;
+  hasDeepRuns: boolean;
   spend: number;
   plan: WorkspacePlan;
   onSaved: () => void;
@@ -95,11 +101,18 @@ function AISettingsForm({
   const { user } = useCurrentUser();
   const [enabled, setEnabled] = useState(initialEnabled);
   const [cap, setCap] = useState(String(initialCap));
+  const [deepMode, setDeepMode] = useState<DeepMode>(initialDeepMode);
   const save = useMutation({
     mutationFn: () =>
       saveAISettings(
         createBrowserSupabaseClient(),
-        { workspaceId, aiEnabled: enabled, monthlyCapUsd: Number(cap), earlyAccessAi: earlyAccess },
+        {
+          workspaceId,
+          aiEnabled: enabled,
+          monthlyCapUsd: Number(cap),
+          earlyAccessAi: earlyAccess,
+          deepMode,
+        },
         user!.id,
       ),
     onSuccess: () => {
@@ -189,6 +202,25 @@ function AISettingsForm({
             </Notification>
           )}
         </div>
+      )}
+
+      {hasDeepRuns && (
+        <RadioGroup legend="When a task needs deeper thinking">
+          <Radio
+            name="deep-mode"
+            label="Ask me first"
+            description="Before a heavy task, choose between Motif and Chorus, the deeper engine."
+            checked={deepMode === 'ask'}
+            onChange={() => setDeepMode('ask')}
+          />
+          <Radio
+            name="deep-mode"
+            label="Switch automatically"
+            description="Resigna moves to Chorus on its own, says so in the progress steps, then carries on. Uses one deep run each time."
+            checked={deepMode === 'auto'}
+            onChange={() => setDeepMode('auto')}
+          />
+        </RadioGroup>
       )}
 
       {(plan === 'paid' || earlyAccess) && (

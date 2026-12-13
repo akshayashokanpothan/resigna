@@ -81,6 +81,11 @@ export interface AIProvider {
    * reply and the validator's error. Others may ignore it.
    */
   runTask<I, O>(task: AITask<I, O>, input: I, repair?: AIRepair): Promise<AIProviderResult>;
+  /**
+   * Called before a run is recorded or any model is called. A provider that can switch to a
+   * deeper engine throws AIRunError('deep_choice_needed') here when the person must choose.
+   */
+  preflight?<I, O>(task: AITask<I, O>, input: I): void;
 }
 
 /** Evidence as AI is allowed to see it: pseudonymous, consent-filtered. */
@@ -135,7 +140,15 @@ export interface WorkspaceAISettings {
   earlyAccessAi: boolean;
   /** Free gets Resigna Basic (rule-based, no cost); paid gets Claude when the server has a key. */
   plan: WorkspacePlan;
+  /** What to do when a task needs deeper thinking: ask the person first, or switch on its own. */
+  deepMode: DeepMode;
+  /** Deep (Chorus) runs the plan includes this month; null when the plan has none. */
+  deepRunsLimit: number | null;
+  /** Deep runs used so far this month. */
+  deepRunsUsed: number;
 }
+
+export type DeepMode = 'ask' | 'auto';
 
 export type WorkspacePlan = 'free' | 'paid';
 
@@ -146,4 +159,7 @@ export const DEFAULT_AI_SETTINGS: Omit<WorkspaceAISettings, 'workspaceId'> = {
   enabledAt: null,
   earlyAccessAi: false,
   plan: 'free',
+  deepMode: 'ask',
+  deepRunsLimit: null,
+  deepRunsUsed: 0,
 };
