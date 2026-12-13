@@ -1,4 +1,4 @@
--- Evidence version history test (migration 0043): checkpoints, dedupe, diff, restore (exact
+-- Evidence version history test (migration 0044): checkpoints, dedupe, diff, restore (exact
 -- ids, statuses, links), safety checkpoint, viewer/outsider limits, consent purge scrub.
 -- Every check prints ok; any failed check raises and stops the run.
 \set ON_ERROR_STOP 1

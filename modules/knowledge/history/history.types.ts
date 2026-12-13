@@ -1,4 +1,4 @@
-/** Version history of a source's evidence (migration 0043). */
+/** Version history of a source's evidence (migration 0044). */
 
 export type CheckpointKind = 'auto' | 'named' | 'safety';
 export type CheckpointReason =

@@ -1,4 +1,4 @@
--- Migration: 0043_evidence_checkpoints
+-- Migration: 0044_evidence_checkpoints
 -- Version history for a source's evidence (Phase 1 of research version history).
 --   - A checkpoint is a saved copy of ONE source's evidence: its quotes, their accept/reject
 --     status and the links from those quotes to observations, themes, insights and so on.
