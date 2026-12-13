@@ -3,6 +3,7 @@ import {
   Blocks,
   Building2,
   LifeBuoy,
+  BarChart3,
   CreditCard,
   ShieldCheck,
   SlidersHorizontal,
@@ -20,6 +21,7 @@ export type SettingsSectionId =
   | 'workspace'
   | 'members'
   | 'billing'
+  | 'usage'
   | 'ai'
   | 'integrations'
   | 'issues';
@@ -105,6 +107,12 @@ export const settingsNavGroups: SettingsNavGroup[] = [
         label: 'Billing',
         icon: CreditCard,
         description: 'Your plan, usage and invoices.',
+      },
+      {
+        id: 'usage',
+        label: 'Usage',
+        icon: BarChart3,
+        description: 'What this workspace used this month, against what its plan allows.',
       },
     ],
   },

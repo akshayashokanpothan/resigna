@@ -9,13 +9,16 @@ export type AIRunErrorCode =
   | 'ineligible_evidence'
   | 'invalid_output'
   | 'uncited_evidence'
-  | 'provider_failed';
+  | 'provider_failed'
+  | 'deep_choice_needed';
 
 export class AIRunError extends Error {
   constructor(
     readonly code: AIRunErrorCode,
     message: string,
     readonly runId: string | null = null,
+    /** Extra facts for the page, e.g. what the choice would cost. */
+    readonly data: Record<string, unknown> | null = null,
   ) {
     super(message);
   }
@@ -113,6 +116,9 @@ export async function runTaskPipeline<I, O>(args: {
       );
     }
   }
+
+  // A provider that can go deeper may need the person's choice first: nothing is recorded or spent yet.
+  provider.preflight?.(task, input);
 
   const prompt = task.buildPrompt(input);
   const runId = await recorder.start({

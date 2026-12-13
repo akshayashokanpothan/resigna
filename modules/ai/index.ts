@@ -9,3 +9,4 @@ export {
   spendThisMonth,
 } from './repositories/ai.repository';
 export { AISettingsPanel } from './components/AISettingsPanel';
+export { DeepChoiceHost } from './components/DeepChoiceHost';
