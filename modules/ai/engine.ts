@@ -13,6 +13,11 @@ const BETA_ENGINES: Record<string, Omit<Engine, 'planName'>> = {
     about:
       'This Beta build runs AI on Motif, Resigna’s AI engine, to test the AI features. Only text that passes your consent rules is sent.',
   },
+  claude: {
+    name: 'Claude',
+    about:
+      'This Beta build runs AI on Claude, by Anthropic, to test the AI features. Only text that passes your consent rules is sent, and each run’s cost counts toward the monthly limit.',
+  },
   openai: {
     name: 'OpenAI',
     about:
