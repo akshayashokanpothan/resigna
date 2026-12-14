@@ -9,7 +9,7 @@ import { toast } from '@/shared/utils/toast';
 import { settingsNavGroups, settingsSection } from '@/config/settings-nav';
 import { ROUTES } from '@/shared/constants/routes';
 import { Tooltip } from '@/shared/components/Tooltip';
-import { useSidebarStore } from '@/stores/sidebar.store';
+import { useSidebarCollapsed } from './sidebar-peek';
 import { cn } from '@/shared/utils/cn';
 
 const rowClass = cn(
@@ -64,7 +64,7 @@ function AccountAction({
  * settings sections grouped by who they affect. It replaces the app navigation.
  */
 export function SettingsSidebarNav() {
-  const { isCollapsed } = useSidebarStore();
+  const isCollapsed = useSidebarCollapsed();
   const current = settingsSection(useSearchParams().get('tab')).id;
   const [filter, setFilter] = useState('');
   const term = filter.trim().toLowerCase();

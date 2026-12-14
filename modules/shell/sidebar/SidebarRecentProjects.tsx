@@ -16,7 +16,7 @@ import {
   Newspaper,
   Users,
 } from 'lucide-react';
-import { useSidebarStore } from '@/stores/sidebar.store';
+import { useSidebarCollapsed } from './sidebar-peek';
 import { partitionProjectsByStatus, usePrefetchProject, useProjects } from '@/modules/projects';
 import type { Project } from '@/modules/projects';
 import { usePrefetchProjectResearch } from '@/modules/research';
@@ -46,7 +46,7 @@ const rowClass = cn(
 
 /** "Your projects": recent projects that expand to their views, like Linear's teams. */
 export function SidebarRecentProjects() {
-  const { isCollapsed } = useSidebarStore();
+  const isCollapsed = useSidebarCollapsed();
   const { workspace } = useFirstWorkspace();
   const { data: projects } = useProjects(workspace?.id);
 
