@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ClipboardList } from 'lucide-react';
+import { ChevronDown, ClipboardList } from 'lucide-react';
 import { Button } from '@/shared/components/Button';
 import { Dialog } from '@/shared/components/Dialog';
 import { Skeleton } from '@/shared/components/Skeleton';
@@ -18,14 +18,18 @@ import { BriefWizard } from './BriefWizard';
 export function BriefPanel({
   projectId,
   readOnly = false,
+  collapsible = false,
 }: {
   projectId: string;
   readOnly?: boolean;
+  /** Fold to one line until opened, so it doesn't push the lists below it down. */
+  collapsible?: boolean;
 }) {
   const brief = useBrief(projectId);
   const save = useSaveBrief();
   const { canEdit } = useWorkspaceAccess();
   const [editing, setEditing] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [draft, setDraft] = useState<BriefDraft>(() => briefToDraft(null));
   const mayEdit = canEdit && !readOnly;
 
@@ -39,10 +43,20 @@ export function BriefPanel({
     setEditing(true);
   };
 
+  const folded = collapsible && !expanded;
+  const oneLine = empty
+    ? 'Not set up yet'
+    : [current.goal, current.decision, current.researchQuestions[0]].find((t) => t?.trim()) ||
+      'Brief saved';
+
   return (
     <section
       aria-labelledby="brief-heading"
-      className="flex flex-col gap-4 rounded-card border border-border bg-surface p-5"
+      className={
+        folded
+          ? 'rounded-card border border-border bg-surface px-4 py-3'
+          : 'flex flex-col gap-4 rounded-card border border-border bg-surface p-5'
+      }
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -51,21 +65,35 @@ export function BriefPanel({
             Project brief
           </h2>
         </div>
-        {mayEdit && (
-          <Button variant="secondary" size="sm" onClick={open}>
-            {empty ? 'Set up brief' : 'Edit brief'}
-          </Button>
-        )}
+        {folded && <p className="min-w-0 flex-1 truncate text-sm text-fg-secondary">{oneLine}</p>}
+        <div className="flex shrink-0 items-center gap-2">
+          {mayEdit && (!folded || empty) && (
+            <Button variant="secondary" size="sm" onClick={open}>
+              {empty ? 'Set up brief' : 'Edit brief'}
+            </Button>
+          )}
+          {collapsible && !empty && (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((v) => !v)}
+              trailingIcon={ChevronDown}
+            >
+              {expanded ? 'Collapse' : 'Expand'}
+            </Button>
+          )}
+        </div>
       </div>
 
-      {empty ? (
+      {folded ? null : empty ? (
         <p className="text-sm text-fg-secondary">
           Tell Resigna what you want to understand and what you will decide with it.
         </p>
       ) : (
         <BriefSummary draft={current} />
       )}
-      {thin && <BriefSkipNotice />}
+      {!folded && thin && <BriefSkipNotice />}
 
       <Dialog
         open={editing}

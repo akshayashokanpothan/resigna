@@ -23,6 +23,8 @@ test.describe('Study planner', () => {
     await study.getByLabel('Title').fill('Checkout interviews');
     await study.getByRole('button', { name: 'Create study' }).click();
 
+    // The plan and guide are folded into one line under the sources.
+    await page.getByTestId('plan-fold').click();
     await expect(page.getByRole('heading', { name: 'Study plan' })).toBeVisible();
     // The plan is one line until you ask for the details: six interviews for one group.
     const summary = page.getByTestId('plan-summary');
@@ -54,6 +56,7 @@ test.describe('Study planner', () => {
     });
 
     await page.reload();
+    await page.getByTestId('plan-fold').click();
     await expect(page.getByLabel(/Who will you talk to/)).toHaveValue('Buyers\nBrowsers');
     await expect(page.getByTestId('plan-summary')).toContainText('12 people');
     await expect(

@@ -44,6 +44,7 @@ export function StudyDetail({ projectId, studyId }: StudyDetailProps) {
   const participants = useParticipants(projectId);
   const deleteStudy = useDeleteStudy(projectId);
 
+  const [planInfo, setPlanInfo] = useState<{ plan: string; guide: string | null } | null>(null);
   const [isEditing, setEditing] = useState(false);
   const [isAdding, setAdding] = useState(false);
   const [isDeleting, setDeleting] = useState(false);
@@ -123,6 +124,11 @@ export function StudyDetail({ projectId, studyId }: StudyDetailProps) {
               </p>
               <h1 className="type-heading-lg text-fg">{s.title}</h1>
               {s.goal && <p className="type-body text-fg-secondary">{s.goal}</p>}
+              <div className="mt-1 flex flex-wrap items-center gap-2" data-testid="study-chips">
+                {planInfo && <SummaryChip label="Plan" value={planInfo.plan} />}
+                {planInfo?.guide && <SummaryChip label="Guide" value={planInfo.guide} />}
+                <SummaryChip label="Brief" value={s.useProjectBrief ? 'Used' : 'Not used'} />
+              </div>
               {/* Key properties inline, for screens without the side panel */}
               <div className="mt-1 flex flex-wrap items-center gap-2 text-[13px] xl:hidden">
                 {statusBadge}
@@ -153,8 +159,6 @@ export function StudyDetail({ projectId, studyId }: StudyDetailProps) {
                 </p>
               )}
             </section>
-
-            <StudyPlanner projectId={projectId} study={s} readOnly={readOnly} />
 
             <section aria-labelledby="study-sources" className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-3">
@@ -197,6 +201,13 @@ export function StudyDetail({ projectId, studyId }: StudyDetailProps) {
                 )}
               </div>
             </section>
+
+            <StudyPlanner
+              projectId={projectId}
+              study={s}
+              readOnly={readOnly}
+              onSummary={setPlanInfo}
+            />
           </div>
         </div>
 
@@ -260,5 +271,14 @@ export function StudyDetail({ projectId, studyId }: StudyDetailProps) {
         }}
       />
     </>
+  );
+}
+
+function SummaryChip({ label, value }: { label: string; value: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-0.5 text-xs">
+      <span className="text-fg-secondary">{label}</span>
+      <span className="text-fg">{value}</span>
+    </span>
   );
 }
