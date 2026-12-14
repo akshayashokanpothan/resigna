@@ -5,9 +5,11 @@ import {
   formatMeetingTitle,
   googleEntriesToVtt,
   googleMeetings,
+  googleUpcoming,
   googleSpeakers,
   isMeetingProvider,
   matchesFilter,
+  matchScheduled,
   needsRefresh,
   parseStoredTokens,
   redirectUri,
@@ -232,5 +234,55 @@ describe('Google transcripts', () => {
       ['Asha Researcher', 'How do you pay?'],
       ['P01', 'Card & cash'],
     ]);
+  });
+});
+
+describe('upcoming Google meetings', () => {
+  const event = (over: Record<string, unknown>) => ({
+    id: 'e1',
+    summary: 'Founder call',
+    hangoutLink: 'https://meet.google.com/abc-defg-hij',
+    start: { dateTime: '2026-12-16T10:00:00Z' },
+    end: { dateTime: '2026-12-16T10:30:00Z' },
+    ...over,
+  });
+
+  it('keeps timed Meet events and drops cancelled, all-day and non-Meet ones', () => {
+    const list = googleUpcoming({
+      items: [
+        event({
+          id: 'late',
+          start: { dateTime: '2026-12-17T10:00:00Z' },
+          end: { dateTime: '2026-12-17T11:00:00Z' },
+        }),
+        event({}),
+        event({ id: 'x', status: 'cancelled' }),
+        event({ id: 'y', start: { date: '2026-12-16' }, end: { date: '2026-12-17' } }),
+        event({ id: 'z', hangoutLink: undefined }),
+      ],
+    });
+    expect(list.map((m) => m.eventId)).toEqual(['e1', 'late']);
+    expect(list[0]!.title).toBe('Founder call');
+  });
+
+  it('matches the call that started closest to the plan and has a transcript', () => {
+    const call = (externalId: string, startedAt: string, transcript: 'ready' | 'none') => ({
+      externalId,
+      title: externalId,
+      startedAt,
+      durationMinutes: 30,
+      transcript,
+      ref: null,
+    });
+    const meetings = [
+      call('far', '2026-12-16T12:00:00Z', 'ready'),
+      call('no-transcript', '2026-12-16T10:00:00Z', 'none'),
+      call('near', '2026-12-16T10:08:00Z', 'ready'),
+      call('nearer', '2026-12-16T10:03:00Z', 'ready'),
+    ];
+    expect(matchScheduled({ startsAt: '2026-12-16T10:00:00Z' }, meetings)?.externalId).toBe(
+      'nearer',
+    );
+    expect(matchScheduled({ startsAt: '2026-12-20T10:00:00Z' }, meetings)).toBeNull();
   });
 });
