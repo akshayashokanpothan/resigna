@@ -19,9 +19,15 @@ import {
   MeetingRequestError,
   type MeetingImportResult,
   type MeetingListItem,
+  type UpcomingListItem,
 } from './client';
 import { isMeetingProvider, LOOKBACK_DAYS, PROVIDERS } from './providers';
-import { useImportMeetings, useMeetingConnections, useMeetingList } from './use-meetings';
+import {
+  useImportMeetings,
+  useMeetingConnections,
+  useMeetingList,
+  useScheduleMeetings,
+} from './use-meetings';
 
 const MAX_AT_ONCE = 20;
 
@@ -49,6 +55,18 @@ function describe(m: MeetingListItem): string {
   return `${when}${length}${state}`;
 }
 
+function describeUpcoming(m: UpcomingListItem): string {
+  const when = new Date(m.startsAt).toLocaleString(undefined, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  const minutes = Math.round((Date.parse(m.endsAt) - Date.parse(m.startsAt)) / 60_000);
+  return `${when} · ${minutes} min`;
+}
+
 /**
  * Add source → From a meeting (7d): pick meetings from a connected Google Meet,
  * Zoom or Teams account; each transcript becomes a source in the chosen study.
@@ -73,6 +91,8 @@ export function MeetingImportPanel({
     projectId,
   );
   const importer = useImportMeetings(projectId);
+  const scheduler = useScheduleMeetings(projectId);
+  const [selectedUpcoming, setSelectedUpcoming] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [results, setResults] = useState<MeetingImportResult[] | null>(null);
   const [studyError, setStudyError] = useState(false);
@@ -158,7 +178,9 @@ export function MeetingImportPanel({
     );
   }
 
-  const items = meetings.data ?? [];
+  const items = meetings.data?.meetings ?? [];
+  const upcoming = meetings.data?.upcoming ?? [];
+  const needsCalendar = meetings.data?.needsCalendar ?? false;
   const reconnect =
     connection.status === 'needs_reconnect' ||
     (meetings.error instanceof MeetingRequestError && meetings.error.code === 'reconnect');
@@ -171,16 +193,35 @@ export function MeetingImportPanel({
       return next;
     });
 
+  const toggleUpcoming = (id: string, on: boolean) =>
+    setSelectedUpcoming((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
   const submit = () => {
     if (!studyId) {
       setStudyError(true);
       return;
     }
-    importer.mutate(
-      { connectionId: connection.id, studyId, externalIds: [...selected] },
-      { onSuccess: setResults },
-    );
+    if (selectedUpcoming.size > 0) {
+      scheduler.schedule.mutate(
+        { connectionId: connection.id, studyId, eventIds: [...selectedUpcoming] },
+        { onSuccess: () => setSelectedUpcoming(new Set()) },
+      );
+    }
+    if (selected.size > 0) {
+      importer.mutate(
+        { connectionId: connection.id, studyId, externalIds: [...selected] },
+        { onSuccess: setResults },
+      );
+    }
   };
+
+  const selectedCount = selected.size + selectedUpcoming.size;
+  const onlyUpcoming = selected.size === 0 && selectedUpcoming.size > 0;
 
   return (
     <div className="flex flex-col gap-4 pt-4">
@@ -191,6 +232,7 @@ export function MeetingImportPanel({
             onChange={(e) => {
               setChosenConnection(e.target.value);
               setSelected(new Set());
+              setSelectedUpcoming(new Set());
             }}
           >
             {list.map((c) => (
@@ -232,36 +274,98 @@ export function MeetingImportPanel({
           <p className="type-body-sm text-fg-secondary">{meetings.error.message}</p>
           <RetryButton onClick={() => void meetings.refetch()} />
         </div>
-      ) : items.length === 0 ? (
-        <EmptyState
-          size="compact"
-          icon={Video}
-          title={`No meetings in the last ${LOOKBACK_DAYS} days`}
-          description="Meetings appear here once they have been recorded with a transcript."
-        />
       ) : (
-        <fieldset className="flex max-h-80 flex-col gap-1 overflow-y-auto rounded-card border border-border p-2">
-          <legend className="sr-only">Meetings to import</legend>
-          {items.map((m) => {
-            const ready = m.transcript === 'ready';
-            const full = !selected.has(m.externalId) && selected.size >= MAX_AT_ONCE;
-            return (
-              <div
-                key={m.externalId}
-                className="flex items-start justify-between gap-3 rounded-control px-2 py-1.5 hover:bg-layer-hover"
+        <>
+          {needsCalendar && (
+            <Notification tone="info" title="See your upcoming meetings here">
+              <span className="flex flex-col items-start gap-2">
+                <span>
+                  Sign in to Google once more to let Resigna read your calendar. Then you can pick a
+                  meeting that hasn’t happened yet, and it is imported after it ends.
+                </span>
+                <a
+                  href={connectUrl(connection.provider, pathname)}
+                  className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+                >
+                  Share calendar
+                </a>
+              </span>
+            </Notification>
+          )}
+          {upcoming.length > 0 && (
+            <fieldset className="flex max-h-48 flex-col gap-1 overflow-y-auto rounded-card border border-border p-2">
+              <legend className="px-1 type-label text-fg-secondary">
+                Upcoming · imported after they end
+              </legend>
+              {upcoming.map((m) => (
+                <div
+                  key={m.eventId}
+                  className="flex items-start justify-between gap-3 rounded-control px-2 py-1.5 hover:bg-layer-hover"
+                >
+                  <Checkbox
+                    label={m.title}
+                    description={describeUpcoming(m)}
+                    checked={m.scheduledId !== null || selectedUpcoming.has(m.eventId)}
+                    disabled={m.scheduledId !== null}
+                    onChange={(e) => toggleUpcoming(m.eventId, e.target.checked)}
+                  />
+                  {m.scheduledId ? (
+                    <span className="flex shrink-0 items-center gap-2">
+                      <Badge tone="warning">Scheduled</Badge>
+                      <button
+                        type="button"
+                        className="type-caption text-accent-text hover:underline"
+                        onClick={() =>
+                          scheduler.cancel.mutate({
+                            connectionId: connection.id,
+                            scheduledId: m.scheduledId!,
+                          })
+                        }
+                      >
+                        Cancel
+                      </button>
+                    </span>
+                  ) : null}
+                </div>
+              ))}
+            </fieldset>
+          )}
+          {items.length === 0 ? (
+            <EmptyState
+              size="compact"
+              icon={Video}
+              title={`No meetings in the last ${LOOKBACK_DAYS} days`}
+              description="Meetings appear here once they have been recorded with a transcript."
+            />
+          ) : (
+            <fieldset className="flex max-h-80 flex-col gap-1 overflow-y-auto rounded-card border border-border p-2">
+              <legend
+                className={upcoming.length > 0 ? 'px-1 type-label text-fg-secondary' : 'sr-only'}
               >
-                <Checkbox
-                  label={m.title}
-                  description={describe(m)}
-                  checked={selected.has(m.externalId)}
-                  disabled={!ready || full}
-                  onChange={(e) => toggle(m.externalId, e.target.checked)}
-                />
-                {m.sourceId && <Badge tone="info">In this project</Badge>}
-              </div>
-            );
-          })}
-        </fieldset>
+                Past meetings
+              </legend>
+              {items.map((m) => {
+                const ready = m.transcript === 'ready';
+                const full = !selected.has(m.externalId) && selected.size >= MAX_AT_ONCE;
+                return (
+                  <div
+                    key={m.externalId}
+                    className="flex items-start justify-between gap-3 rounded-control px-2 py-1.5 hover:bg-layer-hover"
+                  >
+                    <Checkbox
+                      label={m.title}
+                      description={describe(m)}
+                      checked={selected.has(m.externalId)}
+                      disabled={!ready || full}
+                      onChange={(e) => toggle(m.externalId, e.target.checked)}
+                    />
+                    {m.sourceId && <Badge tone="info">In this project</Badge>}
+                  </div>
+                );
+              })}
+            </fieldset>
+          )}
+        </>
       )}
 
       {studyError && !studyId && (
@@ -269,8 +373,8 @@ export function MeetingImportPanel({
       )}
       <div className="flex items-center justify-between gap-2">
         <p className="type-caption text-fg-secondary">
-          {selected.size
-            ? `${selected.size} selected${selected.size >= MAX_AT_ONCE ? ` (at most ${MAX_AT_ONCE} at once)` : ''}`
+          {selectedCount
+            ? `${selectedCount} selected${selected.size >= MAX_AT_ONCE ? ` (at most ${MAX_AT_ONCE} at once)` : ''}`
             : 'Meetings already in this project are updated, not copied.'}
         </p>
         <div className="flex gap-2">
@@ -279,11 +383,17 @@ export function MeetingImportPanel({
           </Button>
           <Button
             onClick={submit}
-            disabled={selected.size === 0}
-            isLoading={importer.isPending}
-            loadingText="Importing…"
+            disabled={selectedCount === 0}
+            isLoading={importer.isPending || scheduler.schedule.isPending}
+            loadingText={onlyUpcoming ? 'Scheduling…' : 'Importing…'}
           >
-            {selected.size > 1 ? `Import ${selected.size} meetings` : 'Import meeting'}
+            {onlyUpcoming
+              ? selectedUpcoming.size > 1
+                ? `Schedule ${selectedUpcoming.size} meetings`
+                : 'Schedule import'
+              : selected.size > 1
+                ? `Import ${selected.size} meetings`
+                : 'Import meeting'}
           </Button>
         </div>
       </div>

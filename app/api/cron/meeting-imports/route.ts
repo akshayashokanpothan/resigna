@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminSupabaseClient, hasAdminSupabase } from '@/lib/supabase/admin';
 import { autoImport } from '@/modules/integrations/meetings/import.server';
+import { processScheduled } from '@/modules/integrations/meetings/scheduled.server';
 import { ReconnectError } from '@/modules/integrations/meetings/meetings.server';
 import type { MeetingProvider } from '@/modules/integrations/meetings/providers';
 
@@ -64,5 +65,23 @@ export async function GET(request: Request) {
       summary.push({ connectionId: connection.id, imported: 0, failed: 0, error: message });
     }
   }
-  return NextResponse.json({ checked: summary.length, summary });
+
+  // Scheduled (upcoming) meetings that are over: one pass per connection that has any waiting.
+  const { data: waiting } = await admin
+    .from('scheduled_meeting_imports')
+    .select('connection_id')
+    .eq('status', 'waiting')
+    .lt('ends_at', new Date().toISOString())
+    .limit(200);
+  let scheduledImported = 0;
+  for (const id of new Set((waiting ?? []).map((r) => r.connection_id as string))) {
+    try {
+      scheduledImported += await processScheduled(admin, { id, provider: 'google' }, true);
+    } catch (e) {
+      if (e instanceof ReconnectError) {
+        await admin.from('meeting_connections').update({ status: 'needs_reconnect' }).eq('id', id);
+      }
+    }
+  }
+  return NextResponse.json({ checked: summary.length, summary, scheduledImported });
 }
