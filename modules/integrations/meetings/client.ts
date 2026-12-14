@@ -40,6 +40,23 @@ export interface MeetingListItem {
   sourceId: string | null;
 }
 
+/** A Google Meet call that hasn't happened yet. */
+export interface UpcomingListItem {
+  eventId: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  /** Set when it is already scheduled to be imported once it is over. */
+  scheduledId: string | null;
+}
+
+export interface MeetingListing {
+  meetings: MeetingListItem[];
+  upcoming: UpcomingListItem[];
+  /** The account needs to sign in again to share its calendar. */
+  needsCalendar: boolean;
+}
+
 export interface MeetingImportResult {
   externalId: string;
   title: string;
@@ -135,11 +152,37 @@ export const meetingsClient = {
     return call<MeetingSetup>('/api/integrations/meetings/status');
   },
 
-  async meetings(connectionId: string, projectId: string): Promise<MeetingListItem[]> {
-    const body = await call<{ meetings: MeetingListItem[] }>(
+  async meetings(connectionId: string, projectId: string): Promise<MeetingListing> {
+    const body = await call<Partial<MeetingListing>>(
       `/api/integrations/meetings/connections/${connectionId}/meetings?projectId=${encodeURIComponent(projectId)}`,
     );
-    return body.meetings;
+    return {
+      meetings: body.meetings ?? [],
+      upcoming: body.upcoming ?? [],
+      needsCalendar: body.needsCalendar ?? false,
+    };
+  },
+
+  async scheduleMeetings(
+    connectionId: string,
+    input: { projectId: string; studyId: string; eventIds: string[] },
+  ): Promise<number> {
+    const body = await call<{ scheduled: number }>(
+      `/api/integrations/meetings/connections/${connectionId}/schedule`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+      },
+    );
+    return body.scheduled;
+  },
+
+  async cancelScheduled(connectionId: string, scheduledId: string): Promise<void> {
+    await call<{ ok: true }>(
+      `/api/integrations/meetings/connections/${connectionId}/schedule?id=${encodeURIComponent(scheduledId)}`,
+      { method: 'DELETE' },
+    );
   },
 
   async importMeetings(

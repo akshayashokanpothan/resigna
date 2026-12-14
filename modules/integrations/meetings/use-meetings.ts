@@ -87,3 +87,41 @@ export function useImportMeetings(projectId: string) {
     },
   });
 }
+
+/** Schedule upcoming meetings to be imported once they are over, or stop waiting for one. */
+export function useScheduleMeetings(projectId: string) {
+  const queryClient = useQueryClient();
+  const refresh = (connectionId: string) =>
+    void queryClient.invalidateQueries({ queryKey: keys.meetings(connectionId, projectId) });
+  return {
+    schedule: useMutation({
+      mutationFn: ({
+        connectionId,
+        studyId,
+        eventIds,
+      }: {
+        connectionId: string;
+        studyId: string;
+        eventIds: string[];
+      }) => meetingsClient.scheduleMeetings(connectionId, { projectId, studyId, eventIds }),
+      onSuccess: (count, { connectionId }) => {
+        refresh(connectionId);
+        toast.success(
+          count === 1
+            ? 'Scheduled. It will be imported after the meeting ends.'
+            : `${count} meetings scheduled. Each is imported after it ends.`,
+        );
+      },
+      onError: (error: Error) => toast.error(error.message, error),
+    }),
+    cancel: useMutation({
+      mutationFn: ({ connectionId, scheduledId }: { connectionId: string; scheduledId: string }) =>
+        meetingsClient.cancelScheduled(connectionId, scheduledId),
+      onSuccess: (_, { connectionId }) => {
+        refresh(connectionId);
+        toast.success('Import cancelled');
+      },
+      onError: (error: Error) => toast.error('Could not cancel. Please try again.', error),
+    }),
+  };
+}
