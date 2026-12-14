@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useCurrentUser } from '@/modules/auth';
+import { useFirstWorkspace, useTeam } from '@/modules/workspace';
 import { Button } from '@/shared/components/Button';
 import { Tabs } from '@/shared/components/Tabs';
 import { Skeleton } from '@/shared/components/Skeleton';
@@ -73,6 +74,15 @@ export function SourceWorkspace({
   isReprocessing = false,
 }: SourceWorkspaceProps) {
   const { user } = useCurrentUser();
+  const { workspace } = useFirstWorkspace();
+  const teamQuery = useTeam(workspace?.id, false);
+  const team = useMemo(
+    () =>
+      (teamQuery.data?.members ?? [])
+        .filter((m) => m.role !== 'viewer')
+        .map((m) => ({ userId: m.userId, name: m.name, email: m.email })),
+    [teamQuery.data],
+  );
   const searchParams = useSearchParams();
   const projectId = source.projectId;
   const segments = useSegments(projectId, source.id);
@@ -385,6 +395,8 @@ export function SourceWorkspace({
                   sourceId={source.id}
                   speakers={speakers.data ?? []}
                   participants={participants}
+                  team={team}
+                  currentUserId={user?.id ?? null}
                   readOnly={readOnly}
                 />
               )}
