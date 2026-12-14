@@ -43,6 +43,7 @@ import { Menu, type MenuItem } from '@/shared/components/Menu';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
 import { OBSERVATION_KIND_LABELS } from '../domain/knowledge.domain';
+import { AuthorChip, EvidenceMixBar, useProjectPeople } from '@/modules/collaboration';
 import { useObservations } from '../hooks/use-knowledge';
 import { themesRunKey, useSuggestThemes, useThemeActions, useThemes } from '../hooks/use-themes';
 import type { Observation, Theme, ThemeMember } from '../types/knowledge.types';
@@ -95,6 +96,7 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
   const { user } = useCurrentUser();
   const themes = useThemes(projectId);
   const observations = useObservations(projectId);
+  const { people: projectPeople } = useProjectPeople(projectId);
   const actions = useThemeActions(projectId, user?.id);
   const suggest = useSuggestThemes(projectId);
   const status = useAIStatus();
@@ -434,6 +436,17 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
                           <span className="text-accent-text"> · {pendingIds.size} suggested</span>
                         )}
                       </p>
+                      {projectPeople.length > 1 && (
+                        <div className="mt-1.5 flex flex-col gap-1.5">
+                          <AuthorChip
+                            projectId={projectId}
+                            createdBy={t.createdBy}
+                            origin={t.origin}
+                            verb="made this theme"
+                          />
+                          <EvidenceMixBar projectId={projectId} items={members} />
+                        </div>
+                      )}
                     </div>
                     {!readOnly && (
                       <Menu
