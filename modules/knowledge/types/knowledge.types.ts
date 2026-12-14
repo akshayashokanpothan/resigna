@@ -57,6 +57,8 @@ export interface Evidence {
   startMs: number | null;
   speaker: string | null;
   origin: Origin;
+  /** Who made it (for AI items, who ran the AI). Shown as the author chip. */
+  createdBy?: string | null;
   validationStatus: ValidationStatus;
   /** Why the AI suggested it (AI evidence only). */
   aiRationale: string | null;
@@ -93,6 +95,8 @@ export interface Observation {
   kind: ObservationKind | null;
   content: string;
   origin: Origin;
+  /** Who made it (for AI items, who ran the AI). Shown as the author chip. */
+  createdBy?: string | null;
   validationStatus: ValidationStatus;
   aiRationale: string | null;
   /** How the AI related this to the project brief (only when the project had one). */
@@ -189,6 +193,8 @@ export interface Theme {
   name: string;
   description: string | null;
   origin: Origin;
+  /** Who made it (for AI items, who ran the AI). Shown as the author chip. */
+  createdBy?: string | null;
   validationStatus: ValidationStatus;
   aiRationale: string | null;
   createdAt: string;
@@ -220,6 +226,8 @@ export interface Insight {
   confidence: InsightConfidence | null;
   confidenceBasis: string | null;
   origin: Origin;
+  /** Who made it (for AI items, who ran the AI). Shown as the author chip. */
+  createdBy?: string | null;
   validationStatus: ValidationStatus;
   aiRationale: string | null;
   createdAt: string;

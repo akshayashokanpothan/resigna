@@ -324,7 +324,8 @@ $$;
 create or replace function project_guest_list(p_project_id uuid)
 returns table (
   kind text, id uuid, user_id uuid, email text, name text, role text,
-  expires_at timestamptz, invite_expires_at timestamptz, created_at timestamptz, status text
+  expires_at timestamptz, invite_expires_at timestamptz, access_days integer,
+  created_at timestamptz, status text
 )
 language plpgsql
 stable
@@ -339,17 +340,17 @@ begin
   return query
   select 'guest'::text, g.id, g.user_id, u.email::text,
          coalesce(nullif(u.raw_user_meta_data->>'name', ''), nullif(u.raw_user_meta_data->>'full_name', ''), ''),
-         g.role, g.expires_at, null::timestamptz, g.created_at,
+         g.role, g.expires_at, null::timestamptz, null::integer, g.created_at,
          case when g.expires_at is not null and g.expires_at <= now() then 'ended' else 'active' end
   from public.project_members g join auth.users u on u.id = g.user_id
   where g.project_id = p_project_id
   union all
   select 'invite'::text, i.id, null::uuid, i.email, '', i.role,
-         case when i.access_until is not null then i.access_until end, i.expires_at, i.created_at,
+         i.access_until, i.expires_at, i.access_days, i.created_at,
          case when i.expires_at <= now() then 'expired' else 'open' end
   from public.project_guest_invites i
   where i.project_id = p_project_id and i.accepted_at is null and i.revoked_at is null
-  order by 1, 9;
+  order by 1, 10;
 end;
 $$;
 
