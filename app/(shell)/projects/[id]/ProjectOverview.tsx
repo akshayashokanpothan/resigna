@@ -51,6 +51,9 @@ export function ProjectOverview({
   );
 
   const recentStudies = (studies.data ?? []).slice(0, 5);
+  const recentSources = [...(sources.data ?? [])]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 5);
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -85,21 +88,26 @@ export function ProjectOverview({
             </div>
           </div>
 
-          <BriefPanel projectId={project.id} readOnly={isArchived} />
-
           <section aria-labelledby="overview-studies" className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <h2 id="overview-studies" className="text-[13px] font-medium text-fg">
                 Studies
               </h2>
-              {recentStudies.length > 0 && (
-                <Link
-                  href={ROUTES.project(project.id, 'studies')}
-                  className="rounded-xs text-xs text-fg-secondary focus-ring hover:text-fg"
-                >
-                  See all
-                </Link>
-              )}
+              <div className="flex items-center gap-3">
+                {recentStudies.length > 0 && onNewStudy && (
+                  <Button size="sm" variant="ghost" leadingIcon={Plus} onClick={onNewStudy}>
+                    New study
+                  </Button>
+                )}
+                {recentStudies.length > 0 && (
+                  <Link
+                    href={ROUTES.project(project.id, 'studies')}
+                    className="rounded-xs text-xs text-fg-secondary focus-ring hover:text-fg"
+                  >
+                    See all
+                  </Link>
+                )}
+              </div>
             </div>
             {studies.isLoading ? (
               <Skeleton className="h-10 w-full" />
@@ -145,6 +153,55 @@ export function ProjectOverview({
               </ul>
             )}
           </section>
+
+          <section aria-labelledby="overview-sources" className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <h2 id="overview-sources" className="text-[13px] font-medium text-fg">
+                Recent sources
+              </h2>
+              {recentSources.length > 0 && (
+                <Link
+                  href={ROUTES.project(project.id, 'sources')}
+                  className="rounded-xs text-xs text-fg-secondary focus-ring hover:text-fg"
+                >
+                  See all
+                </Link>
+              )}
+            </div>
+            {sources.isLoading ? (
+              <Skeleton className="h-10 w-full" />
+            ) : recentSources.length === 0 ? (
+              <p className="rounded-control border border-dashed border-border px-3 py-4 text-[13px] text-fg-secondary">
+                No sources yet. Open a study to add the first interview, note or document.
+              </p>
+            ) : (
+              <ul
+                role="list"
+                className="overflow-hidden rounded-control border border-border bg-canvas/40"
+              >
+                {recentSources.map((source) => (
+                  <li key={source.id} className="border-b border-border last:border-b-0">
+                    <Link
+                      href={ROUTES.source(project.id, source.id)}
+                      className="flex h-10 items-center gap-3 px-3 text-[13px] transition-colors hover:bg-layer-hover focus-ring-inset"
+                    >
+                      <FileText
+                        size={14}
+                        aria-hidden="true"
+                        className="shrink-0 text-fg-secondary"
+                      />
+                      <span className="truncate font-medium text-fg">{source.title}</span>
+                      <span className="ml-auto shrink-0 text-xs text-fg-secondary">
+                        {formatRelativeDate(source.createdAt)}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <BriefPanel projectId={project.id} readOnly={isArchived} collapsible />
         </div>
       </div>
 
