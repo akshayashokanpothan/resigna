@@ -15,7 +15,12 @@ export function useProjectPeople(projectId: string | undefined) {
     queryKey: queryKeys.collaboration.people(projectId ?? ''),
     enabled: !!projectId,
     staleTime: 60_000,
-    queryFn: () => collaborationService().people(projectId!),
+    retry: false,
+    // Chips are decoration: if the list can't load (access just ended), show the page without them.
+    queryFn: () =>
+      collaborationService()
+        .people(projectId!)
+        .catch(() => []),
   });
   return { ...query, people: query.data ?? [], me: user?.id ?? null };
 }
