@@ -21,6 +21,10 @@ export interface SourceSpeaker {
   speaker: string;
   participantId: string | null;
   isResearcher: boolean;
+  /** A named teammate, when the speaker is a researcher on the team. */
+  researcherUserId: string | null;
+  /** A typed name, for a researcher who is not on the team. */
+  researcherName: string | null;
   segmentCount: number;
 }
 

@@ -111,8 +111,13 @@ export function useDeleteEvidence(projectId: string, sourceId: string) {
 export function useUpdateSpeaker(projectId: string, sourceId: string) {
   const invalidate = useInvalidate(projectId);
   return useMutation({
-    mutationFn: (args: { speaker: string; participantId: string | null; isResearcher: boolean }) =>
-      knowledgeService().updateSpeaker(projectId, sourceId, args.speaker, args),
+    mutationFn: (args: {
+      speaker: string;
+      participantId: string | null;
+      isResearcher: boolean;
+      researcherUserId?: string | null;
+      researcherName?: string | null;
+    }) => knowledgeService().updateSpeaker(projectId, sourceId, args.speaker, args),
     onSuccess: () => void invalidate(),
     onError: (error) => toast.error('Could not update the speaker. Please try again.', error),
   });

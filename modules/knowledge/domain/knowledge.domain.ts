@@ -136,6 +136,35 @@ export function describeKept(s: { evidence: number; observations: number; tags: 
   ].join(' · ');
 }
 
+export interface TeamResearcher {
+  userId: string;
+  name: string;
+  email: string;
+}
+
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * Which teammate a speaker label probably is: the label equals their name, their email, or the
+ * first word of their name ("Akshay" for "Akshay Ashokan"). Null unless exactly one person fits.
+ */
+export function matchTeamSpeaker(speaker: string, team: TeamResearcher[]): TeamResearcher | null {
+  const label = norm(speaker);
+  if (!label) return null;
+  const fits = team.filter((t) => {
+    const name = norm(t.name);
+    const first = name.split(' ')[0] ?? '';
+    const local = norm(t.email.split('@')[0] ?? '');
+    return label === name || label === local || (first.length > 1 && label === first);
+  });
+  return fits.length === 1 ? fits[0]! : null;
+}
+
 export type SourceNextStep =
   | { kind: 'review'; count: number }
   | { kind: 'evidence' }
