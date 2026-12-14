@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { PanelLeftClose, PanelLeftOpen, Search, SquarePen } from 'lucide-react';
 import { sidebarWidth, useSidebarStore } from '@/stores/sidebar.store';
-import { SIDEBAR_WIDTH } from '@/shared/constants/app.constants';
+import { SIDEBAR_COLLAPSED_WIDTH, SIDEBAR_WIDTH } from '@/shared/constants/app.constants';
 import { useCommandPaletteStore } from '@/stores/command-palette.store';
 import { useProjectDialogStore } from '@/stores/project-dialog.store';
 import { useKeyboardShortcut } from '@/shared/hooks/use-keyboard-shortcut';
@@ -24,6 +24,12 @@ import { useMediaQuery } from '@/shared/hooks/use-media-query';
 import { useKeySequence } from '@/shared/hooks/use-key-sequence';
 import { ROUTES } from '@/shared/constants/routes';
 
+/** Slower than a click toggle, so a hover reads as a gentle slide. */
+const hoverTransition = {
+  duration: 0.32,
+  ease: [0.2, 0, 0.2, 1] as [number, number, number, number],
+};
+
 /**
  * App sidebar, Linear-style: it sits on the canvas with no border, and the page content
  * floats beside it in a raised panel. Workspace menu, search and "new" live at the top.
@@ -31,13 +37,22 @@ import { ROUTES } from '@/shared/constants/routes';
 export function Sidebar() {
   const { isCollapsed: pinnedCollapsed, toggle, collapse } = useSidebarStore();
   // Hovering a collapsed sidebar opens it over the page (no layout shift); leaving closes it.
+  // `hovered` is the target; `shown` keeps the open layout until the closing animation ends.
   const [hovered, setHovered] = useState(false);
+  const [shown, setShown] = useState(false);
+  const [moving, setMoving] = useState(false);
   const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const peek = pinnedCollapsed && hovered;
-  const isCollapsed = pinnedCollapsed && !hovered;
+  const peek = pinnedCollapsed && shown;
+  const isCollapsed = pinnedCollapsed && !shown;
   const setHover = (on: boolean) => {
     clearTimeout(hoverTimer.current);
-    hoverTimer.current = setTimeout(() => setHovered(on), on ? 120 : 200);
+    hoverTimer.current = setTimeout(
+      () => {
+        setHovered(on);
+        if (on) setShown(true);
+      },
+      on ? 150 : 250,
+    );
   };
   useEffect(() => () => clearTimeout(hoverTimer.current), []);
   const openPalette = useCommandPaletteStore((s) => s.open);
@@ -81,12 +96,23 @@ export function Sidebar() {
         onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
       >
-        <div
+        <motion.div
           className={cn(
             'flex h-full min-h-0 flex-col',
             peek && 'absolute left-0 top-0 z-30 bg-canvas shadow-xl ring-1 ring-border',
+            // Labels are clipped while the panel grows or shrinks, so they reveal smoothly.
+            moving && 'overflow-hidden',
           )}
-          style={peek ? { width: SIDEBAR_WIDTH } : undefined}
+          initial={false}
+          animate={{
+            width: peek ? (hovered ? SIDEBAR_WIDTH : SIDEBAR_COLLAPSED_WIDTH) : '100%',
+          }}
+          transition={peek ? hoverTransition : { duration: 0 }}
+          onAnimationStart={() => setMoving(true)}
+          onAnimationComplete={() => {
+            setMoving(false);
+            if (!hovered) setShown(false);
+          }}
           data-peek={peek || undefined}
         >
           {inSettings ? (
@@ -158,7 +184,7 @@ export function Sidebar() {
               aria-expanded={!pinnedCollapsed}
             />
           </div>
-        </div>
+        </motion.div>
       </motion.aside>
     </SidebarPeekContext.Provider>
   );
