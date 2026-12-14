@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useCurrentUser } from '@/modules/auth';
+import { useFirstWorkspace, useTeam } from '@/modules/workspace';
 import { Button } from '@/shared/components/Button';
 import { Tabs } from '@/shared/components/Tabs';
 import { Skeleton } from '@/shared/components/Skeleton';
@@ -21,9 +22,15 @@ import {
   useSourceSuggestions,
   useSpeakers,
 } from '../hooks/use-knowledge';
-import { describeKept, stripSpeakerLabel, summariseSource } from '../domain/knowledge.domain';
+import {
+  describeKept,
+  sourceNextStep,
+  stripSpeakerLabel,
+  summariseSource,
+} from '../domain/knowledge.domain';
 import type { Evidence, Observation } from '../types/knowledge.types';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
+import { SourceNextStep } from './SourceNextStep';
 import { AIActionBar } from './AIActionBar';
 import { AISuggestionsPanel } from './AISuggestionsPanel';
 import { createOffsetMap } from '@/shared/utils/text-offsets';
@@ -73,6 +80,15 @@ export function SourceWorkspace({
   isReprocessing = false,
 }: SourceWorkspaceProps) {
   const { user } = useCurrentUser();
+  const { workspace } = useFirstWorkspace();
+  const teamQuery = useTeam(workspace?.id, false);
+  const team = useMemo(
+    () =>
+      (teamQuery.data?.members ?? [])
+        .filter((m) => m.role !== 'viewer')
+        .map((m) => ({ userId: m.userId, name: m.name, email: m.email })),
+    [teamQuery.data],
+  );
   const searchParams = useSearchParams();
   const projectId = source.projectId;
   const segments = useSegments(projectId, source.id);
@@ -208,7 +224,9 @@ export function SourceWorkspace({
   const evidenceFill = useFillHeight({ bottomGap: 28 });
   const aiFill = useFillHeight({ bottomGap: 28 });
   const totalEvidence = accepted.length;
-  const kept = describeKept(summariseSource(accepted, observations.data ?? []));
+  const keptSummary = summariseSource(accepted, observations.data ?? []);
+  const kept = describeKept(keptSummary);
+  const nextStep = sourceNextStep(keptSummary, suggestionCount ?? 0);
 
   // The side panel's width: 360 px (420 on wide screens) until the person drags it.
   const [panelWidth, setPanelWidth] = useStoredWidth('resigna.source-panel-width', 340, 760);
@@ -317,6 +335,15 @@ export function SourceWorkspace({
             {suggestionCount ? ` · ${suggestionCount} waiting for review` : ''}
           </p>
         )}
+        {!readOnly && text && (
+          <SourceNextStep
+            step={nextStep}
+            projectId={projectId}
+            studyId={source.studyId}
+            onReview={() => setTab('ai')}
+            onShowEvidence={() => setTab('evidence')}
+          />
+        )}
         <Tabs
           label="Source panels"
           variant="pill"
@@ -385,6 +412,8 @@ export function SourceWorkspace({
                   sourceId={source.id}
                   speakers={speakers.data ?? []}
                   participants={participants}
+                  team={team}
+                  currentUserId={user?.id ?? null}
                   readOnly={readOnly}
                 />
               )}

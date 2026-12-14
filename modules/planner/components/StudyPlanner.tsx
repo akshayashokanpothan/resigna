@@ -1,7 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarCheck, ClipboardCopy, SlidersHorizontal, Sparkles } from 'lucide-react';
+import {
+  CalendarCheck,
+  ChevronDown,
+  ClipboardCopy,
+  SlidersHorizontal,
+  Sparkles,
+} from 'lucide-react';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
@@ -55,10 +61,13 @@ export function StudyPlanner({
   projectId,
   study,
   readOnly = false,
+  onSummary,
 }: {
   projectId: string;
   study: Study;
   readOnly?: boolean;
+  /** Short one-line facts for the chips on the study page. */
+  onSummary?: (s: { plan: string; guide: string | null }) => void;
 }) {
   const plan = usePlan(projectId, study.id);
   const brief = useBrief(projectId);
@@ -76,6 +85,7 @@ export function StudyPlanner({
       projectId={projectId}
       study={study}
       readOnly={readOnly}
+      onSummary={onSummary}
       initial={
         plan.data
           ? planToDraft(plan.data)
@@ -128,6 +138,7 @@ function PlannerForm({
   projectId,
   study,
   readOnly,
+  onSummary,
   initial,
   saved,
   briefTiming,
@@ -136,6 +147,7 @@ function PlannerForm({
   projectId: string;
   study: Study;
   readOnly: boolean;
+  onSummary?: (s: { plan: string; guide: string | null }) => void;
   initial: PlanDraft;
   saved: boolean;
   briefTiming: string;
@@ -155,6 +167,7 @@ function PlannerForm({
   // The guide an applied draft replaced, so Apply can be undone.
   const [replaced, setReplaced] = useState<Guide | null>(null);
   const [adjusting, setAdjusting] = useState(false);
+  const [open, setOpen] = useState(false);
 
   const survey = draft.method === 'survey';
   const patch = (p: Partial<PlanDraft>) =>
@@ -322,17 +335,78 @@ function PlannerForm({
         ? 'All changes saved'
         : '';
 
+  const guideLine = hasGuide
+    ? `${guideQuestionCount(draft.guide)} questions in ${draft.guide.sections.length} sections`
+    : 'No guide yet';
+  const originLabel =
+    hasGuide && draft.guideOrigin
+      ? draft.guideOrigin === 'human'
+        ? 'edited by you'
+        : draft.guideOrigin === 'basic'
+          ? 'starter from Resigna Basic'
+          : `written by ${draft.guideEngine ?? 'Resigna'}`
+      : null;
+
+  const planChip = `${sample} ${unit} · ${Math.max(
+    1,
+    Math.round(
+      (Date.parse(timeline.analysisTo) - Date.parse(timeline.recruitFrom)) / (7 * 86_400_000),
+    ),
+  )} weeks`;
+  const guideChip = hasGuide
+    ? survey
+      ? `${guideQuestionCount(draft.guide)} questions · ${guideMin} min`
+      : `${guideQuestionCount(draft.guide)} questions · ${guideMin} of ${draft.sessionMinutes} min`
+    : null;
+  useEffect(() => {
+    onSummary?.({ plan: planChip, guide: guideChip });
+  }, [onSummary, planChip, guideChip]);
+
+  if (!open && !pending) {
+    return (
+      <section aria-labelledby="study-plan">
+        <button
+          type="button"
+          aria-expanded={false}
+          aria-controls="study-plan-body"
+          onClick={() => setOpen(true)}
+          data-testid="plan-fold"
+          className="flex w-full items-center justify-between gap-3 rounded-card border border-border bg-surface px-4 py-3 text-left hover:bg-surface-hover"
+        >
+          <span id="study-plan" className="min-w-0 truncate text-sm text-fg">
+            <span className="font-medium">{GUIDE_LABEL[draft.method]}</span>
+            <span className="text-fg-secondary">
+              {' · '}
+              {guideLine}
+              {originLabel ? ` · ${originLabel}` : ''}
+            </span>
+          </span>
+          <span className="flex shrink-0 items-center gap-1 text-sm text-fg-secondary">
+            Open <ChevronDown aria-hidden className="size-4" />
+          </span>
+        </button>
+      </section>
+    );
+  }
+
   return (
-    <section aria-labelledby="study-plan" className="flex flex-col gap-4">
+    <section aria-labelledby="study-plan" id="study-plan-body" className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <h2 id="study-plan" className="text-[13px] font-medium text-fg">
           Study plan
         </h2>
-        {!readOnly && (
-          <span className="text-xs text-fg-secondary" role="status" data-testid="plan-save-state">
-            {saveState}
-          </span>
-        )}
+        <div className="flex items-center gap-3">
+          {!readOnly && (
+            <span className="text-xs text-fg-secondary" role="status" data-testid="plan-save-state">
+              {saveState}
+            </span>
+          )}
+          {!pending && (
+            <Button variant="ghost" size="sm" aria-expanded onClick={() => setOpen(false)}>
+              Fold
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Step 1: only the two things that shape everything else. */}
