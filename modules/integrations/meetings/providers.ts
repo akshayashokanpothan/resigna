@@ -56,6 +56,8 @@ export const PROVIDERS: Record<AccountProvider, ProviderInfo> = {
       'profile',
       'https://www.googleapis.com/auth/meetings.space.readonly',
       GOOGLE_CALENDAR_SCOPE,
+      // Phase 9b: schedule research sessions as Calendar events with a Meet link.
+      'https://www.googleapis.com/auth/calendar.events',
     ],
     env: { id: 'GOOGLE_OAUTH_CLIENT_ID', secret: 'GOOGLE_OAUTH_CLIENT_SECRET' },
   },
