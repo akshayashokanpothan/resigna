@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { NavItem } from '@/config/navigation';
 import { cn } from '@/shared/utils/cn';
-import { useSidebarStore } from '@/stores/sidebar.store';
+import { useSidebarCollapsed } from './sidebar-peek';
 import { Tooltip } from '@/shared/components/Tooltip';
 
 interface SidebarNavItemProps {
@@ -18,7 +18,7 @@ const rowClass = cn(
 
 export function SidebarNavItem({ item }: SidebarNavItemProps) {
   const pathname = usePathname();
-  const { isCollapsed } = useSidebarStore();
+  const isCollapsed = useSidebarCollapsed();
   const isActive = item.href === '/' ? pathname === item.href : pathname.startsWith(item.href);
 
   return (

@@ -1,13 +1,15 @@
 'use client';
 
-import { Suspense, useEffect, useLayoutEffect, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { PanelLeftClose, PanelLeftOpen, Search, SquarePen } from 'lucide-react';
 import { sidebarWidth, useSidebarStore } from '@/stores/sidebar.store';
+import { SIDEBAR_WIDTH } from '@/shared/constants/app.constants';
 import { useCommandPaletteStore } from '@/stores/command-palette.store';
 import { useProjectDialogStore } from '@/stores/project-dialog.store';
 import { useKeyboardShortcut } from '@/shared/hooks/use-keyboard-shortcut';
+import { SidebarPeekContext } from './sidebar-peek';
 import { SidebarNav } from './SidebarNav';
 import { SidebarRecentProjects } from './SidebarRecentProjects';
 import { SidebarFooter } from './SidebarFooter';
@@ -27,7 +29,17 @@ import { ROUTES } from '@/shared/constants/routes';
  * floats beside it in a raised panel. Workspace menu, search and "new" live at the top.
  */
 export function Sidebar() {
-  const { isCollapsed, toggle, collapse } = useSidebarStore();
+  const { isCollapsed: pinnedCollapsed, toggle, collapse } = useSidebarStore();
+  // Hovering a collapsed sidebar opens it over the page (no layout shift); leaving closes it.
+  const [hovered, setHovered] = useState(false);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const peek = pinnedCollapsed && hovered;
+  const isCollapsed = pinnedCollapsed && !hovered;
+  const setHover = (on: boolean) => {
+    clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => setHovered(on), on ? 120 : 200);
+  };
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
   const openPalette = useCommandPaletteStore((s) => s.open);
   const openCreateProject = useProjectDialogStore((s) => s.openCreate);
   // Viewers (migration 0029) read research but cannot create projects.
@@ -40,6 +52,8 @@ export function Sidebar() {
   const inSettings = usePathname().startsWith(ROUTES.settings);
 
   useKeyboardShortcut({ key: 'k', meta: true }, openPalette);
+  // ⌘B / Ctrl+B pins the sidebar open or closed.
+  useKeyboardShortcut({ key: 'b', meta: true }, toggle);
   // ⌘J opens R-Agent from anywhere.
   useKeyboardShortcut({ key: 'j', meta: true }, () => router.push(ROUTES.agent()));
   // G then S opens Settings (Linear's shortcut), shown in the workspace menu.
@@ -56,83 +70,96 @@ export function Sidebar() {
   }, [isNarrow, collapse]);
 
   return (
-    <motion.aside
-      animate={{ width: sidebarWidth(isCollapsed) }}
-      initial={false}
-      transition={restored ? transition.default : { duration: 0 }}
-      // Overflow stays visible so the workspace menu can open wider than the sidebar.
-      className="relative z-20 flex h-full shrink-0 flex-col bg-canvas"
-      aria-label="Application sidebar"
-    >
-      {inSettings ? (
-        <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-2 pt-2 pb-3">
-          <Suspense>
-            <SettingsSidebarNav />
-          </Suspense>
-        </div>
-      ) : (
-        <>
-          {/* Workspace + quick actions */}
-          <div
-            className={cn(
-              'flex shrink-0 items-center gap-0.5 pt-2',
-              isCollapsed ? 'flex-col px-1.5' : 'pl-2 pr-1.5',
-            )}
-          >
-            <div className={cn('min-w-0', !isCollapsed && 'flex-1')}>
-              <UserMenu collapsed={isCollapsed} />
+    <SidebarPeekContext.Provider value={peek}>
+      <motion.aside
+        animate={{ width: sidebarWidth(pinnedCollapsed) }}
+        initial={false}
+        transition={restored ? transition.default : { duration: 0 }}
+        // Overflow stays visible so the workspace menu can open wider than the sidebar.
+        className="relative z-20 flex h-full shrink-0 flex-col bg-canvas"
+        aria-label="Application sidebar"
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
+      >
+        <div
+          className={cn(
+            'flex h-full min-h-0 flex-col',
+            peek && 'absolute left-0 top-0 z-30 bg-canvas shadow-xl ring-1 ring-border',
+          )}
+          style={peek ? { width: SIDEBAR_WIDTH } : undefined}
+          data-peek={peek || undefined}
+        >
+          {inSettings ? (
+            <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-2 pt-2 pb-3">
+              <Suspense>
+                <SettingsSidebarNav />
+              </Suspense>
             </div>
+          ) : (
+            <>
+              {/* Workspace + quick actions */}
+              <div
+                className={cn(
+                  'flex shrink-0 items-center gap-0.5 pt-2',
+                  isCollapsed ? 'flex-col px-1.5' : 'pl-2 pr-1.5',
+                )}
+              >
+                <div className={cn('min-w-0', !isCollapsed && 'flex-1')}>
+                  <UserMenu collapsed={isCollapsed} />
+                </div>
+                <IconButton
+                  icon={Search}
+                  label="Search"
+                  shortcut="⌘K"
+                  size="sm"
+                  tooltipSide={isCollapsed ? 'right' : 'bottom'}
+                  onClick={openPalette}
+                  aria-keyshortcuts="Meta+K"
+                />
+                {(canEdit || workspaceRole === null) && (
+                  <IconButton
+                    icon={SquarePen}
+                    label="New project"
+                    size="sm"
+                    variant="secondary"
+                    tooltipSide={isCollapsed ? 'right' : 'bottom'}
+                    onClick={openCreateProject}
+                    className="border-border"
+                  />
+                )}
+              </div>
+
+              {/* Nav content */}
+              <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-2 py-3">
+                <SidebarNav />
+                <Suspense>
+                  <SidebarRecentProjects />
+                </Suspense>
+              </div>
+            </>
+          )}
+
+          {/* Latest release, Linear's "What's new" */}
+          {!isCollapsed && (
+            <div className="px-2">
+              <WhatsNewCard />
+            </div>
+          )}
+
+          {/* Footer */}
+          <div className={cn('flex items-center gap-1 px-2 pb-2', isCollapsed && 'flex-col')}>
+            <div className="min-w-0 flex-1">{!inSettings && <SidebarFooter />}</div>
             <IconButton
-              icon={Search}
-              label="Search"
-              shortcut="⌘K"
+              icon={pinnedCollapsed ? PanelLeftOpen : PanelLeftClose}
+              label={pinnedCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              tooltipSide="right"
               size="sm"
-              tooltipSide={isCollapsed ? 'right' : 'bottom'}
-              onClick={openPalette}
-              aria-keyshortcuts="Meta+K"
+              onClick={toggle}
+              aria-expanded={!pinnedCollapsed}
             />
-            {(canEdit || workspaceRole === null) && (
-              <IconButton
-                icon={SquarePen}
-                label="New project"
-                size="sm"
-                variant="secondary"
-                tooltipSide={isCollapsed ? 'right' : 'bottom'}
-                onClick={openCreateProject}
-                className="border-border"
-              />
-            )}
           </div>
-
-          {/* Nav content */}
-          <div className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-2 py-3">
-            <SidebarNav />
-            <Suspense>
-              <SidebarRecentProjects />
-            </Suspense>
-          </div>
-        </>
-      )}
-
-      {/* Latest release, Linear's "What's new" */}
-      {!isCollapsed && (
-        <div className="px-2">
-          <WhatsNewCard />
         </div>
-      )}
-
-      {/* Footer */}
-      <div className={cn('flex items-center gap-1 px-2 pb-2', isCollapsed && 'flex-col')}>
-        <div className="min-w-0 flex-1">{!inSettings && <SidebarFooter />}</div>
-        <IconButton
-          icon={isCollapsed ? PanelLeftOpen : PanelLeftClose}
-          label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          tooltipSide="right"
-          size="sm"
-          onClick={toggle}
-          aria-expanded={!isCollapsed}
-        />
-      </div>
-    </motion.aside>
+      </motion.aside>
+    </SidebarPeekContext.Provider>
   );
 }

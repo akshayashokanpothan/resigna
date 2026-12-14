@@ -1,7 +1,7 @@
 'use client';
 
 import { primaryNavItems, workspaceNavItems } from '@/config/navigation';
-import { useSidebarStore } from '@/stores/sidebar.store';
+import { useSidebarCollapsed } from './sidebar-peek';
 import { SidebarNavItem } from './SidebarNavItem';
 import { SidebarSection } from './SidebarSection';
 
@@ -18,7 +18,7 @@ function NavList({ items }: { items: typeof primaryNavItems }) {
 }
 
 export function SidebarNav() {
-  const { isCollapsed } = useSidebarStore();
+  const isCollapsed = useSidebarCollapsed();
   if (isCollapsed) {
     return (
       <nav aria-label="Primary navigation">
