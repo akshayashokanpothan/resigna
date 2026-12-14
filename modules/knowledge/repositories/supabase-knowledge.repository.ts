@@ -294,7 +294,9 @@ export class SupabaseKnowledgeRepository {
   async listSpeakers(sourceId: string): Promise<SourceSpeaker[]> {
     const { data, error } = await this.supabase
       .from('source_speakers')
-      .select('source_id, speaker, participant_id, is_researcher, segment_count')
+      .select(
+        'source_id, speaker, participant_id, is_researcher, researcher_user_id, researcher_name, segment_count',
+      )
       .eq('source_id', sourceId)
       .order('segment_count', { ascending: false });
     if (error) fail(ErrorCode.RESEARCH_LOAD_FAILED, error);
@@ -303,6 +305,8 @@ export class SupabaseKnowledgeRepository {
       speaker: r.speaker as string,
       participantId: (r.participant_id as string | null) ?? null,
       isResearcher: Boolean(r.is_researcher),
+      researcherUserId: (r.researcher_user_id as string | null) ?? null,
+      researcherName: (r.researcher_name as string | null) ?? null,
       segmentCount: r.segment_count as number,
     }));
   }
@@ -315,11 +319,21 @@ export class SupabaseKnowledgeRepository {
     projectId: string,
     sourceId: string,
     speaker: string,
-    who: { participantId: string | null; isResearcher: boolean },
+    who: {
+      participantId: string | null;
+      isResearcher: boolean;
+      researcherUserId?: string | null;
+      researcherName?: string | null;
+    },
   ): Promise<void> {
     const { error } = await this.supabase
       .from('source_speakers')
-      .update({ participant_id: who.participantId, is_researcher: who.isResearcher })
+      .update({
+        participant_id: who.participantId,
+        is_researcher: who.isResearcher,
+        researcher_user_id: who.isResearcher ? (who.researcherUserId ?? null) : null,
+        researcher_name: who.isResearcher ? (who.researcherName ?? null) : null,
+      })
       .eq('source_id', sourceId)
       .eq('speaker', speaker);
     if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
