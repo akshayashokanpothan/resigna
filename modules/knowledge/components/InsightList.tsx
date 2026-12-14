@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
+import { AuthorChip, useProjectPeople } from '@/modules/collaboration';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
 import {
   AITag,
@@ -389,6 +390,7 @@ function InsightCard({
             ))}
           </div>
           <p className="type-heading-sm text-fg">{i.statement}</p>
+          <InsightAuthor projectId={projectId} createdBy={i.createdBy} origin={i.origin} />
           {i.confidence && i.confidenceBasis && (
             <p className="type-body-sm text-fg-secondary">
               <span className="text-fg">Why {i.confidence}:</span> {i.confidenceBasis}
@@ -693,5 +695,27 @@ function InsightForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Who wrote (or asked the AI to draft) an insight. Only shown when more than one person works here. */
+function InsightAuthor({
+  projectId,
+  createdBy,
+  origin,
+}: {
+  projectId: string;
+  createdBy: string | null | undefined;
+  origin: string;
+}) {
+  const { people } = useProjectPeople(projectId);
+  if (people.length < 2) return null;
+  return (
+    <AuthorChip
+      projectId={projectId}
+      createdBy={createdBy}
+      origin={origin}
+      verb={origin === 'ai' ? 'drafted this' : 'wrote this'}
+    />
   );
 }

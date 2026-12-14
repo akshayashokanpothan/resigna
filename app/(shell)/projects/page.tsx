@@ -3,6 +3,7 @@
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
+import { SharedWithYou } from '@/modules/collaboration';
 import { useFirstWorkspace } from '@/modules/workspace';
 import {
   ProjectList,
@@ -65,6 +66,8 @@ function ProjectsPageView() {
           </Button>
         )}
       </PageActions>
+
+      <SharedWithYou />
 
       <Tabs
         label="Filter projects"

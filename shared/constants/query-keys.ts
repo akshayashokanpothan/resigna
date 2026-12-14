@@ -18,6 +18,12 @@ export const queryKeys = {
     invoices: (id: string) => ['workspaces', id, 'invoices'] as const,
     invite: (token: string) => ['workspaces', 'invite', token] as const,
   },
+  collaboration: {
+    people: (projectId: string) => ['collaboration', projectId, 'people'] as const,
+    access: (projectId: string) => ['collaboration', projectId, 'access'] as const,
+    guestProjects: () => ['collaboration', 'guest-projects'] as const,
+    invite: (token: string) => ['collaboration', 'invite', token] as const,
+  },
   projects: {
     root: () => ['projects'] as const,
     all: (workspaceId: string) => ['projects', workspaceId] as const,

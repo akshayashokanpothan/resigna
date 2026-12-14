@@ -10,6 +10,15 @@ import { buttonVariants } from '@/shared/components/Button';
 import { IconButton } from '@/shared/components/IconButton';
 import { Menu } from '@/shared/components/Menu';
 import { ROUTES } from '@/shared/constants/routes';
+import {
+  AuthorChip,
+  AuthorFilterBar,
+  authorEdge,
+  colorForUser,
+  filterByAuthor,
+  useAuthorFilter,
+  useProjectPeople,
+} from '@/modules/collaboration';
 import { OBSERVATION_KIND_LABELS } from '../domain/knowledge.domain';
 import {
   useDeleteObservation,
@@ -35,13 +44,16 @@ export function ObservationList({ projectId, participantLabels, readOnly }: Obse
   const unlink = useUnlinkEvidence(projectId);
   const [editing, setEditing] = useState<Observation | null>(null);
   const [deleting, setDeleting] = useState<Observation | null>(null);
+  const { people, me } = useProjectPeople(projectId);
+  const [authorFilter] = useAuthorFilter(projectId);
 
   if (observations.isLoading) return <p className="p-4 type-body-sm text-fg-secondary">Loading…</p>;
   if (observations.isError) {
     return <p className="p-4 type-body-sm text-danger-text">Could not load observations.</p>;
   }
-  const list = observations.data ?? [];
-  if (list.length === 0) {
+  const all = observations.data ?? [];
+  const list = filterByAuthor(all, authorFilter, me);
+  if (all.length === 0) {
     return (
       <EmptyState
         size="compact"
@@ -64,6 +76,14 @@ export function ObservationList({ projectId, participantLabels, readOnly }: Obse
 
   return (
     <>
+      <AuthorFilterBar
+        projectId={projectId}
+        items={all}
+        className="border-b border-border px-4 py-2"
+      />
+      {list.length === 0 && (
+        <p className="p-4 type-body-sm text-fg-secondary">Nothing here from this person yet.</p>
+      )}
       <ul role="list" aria-label="Observations" className="flex flex-col">
         {list.map((o) => {
           const participants = new Set(o.evidence.map((e) => e.participantId).filter(Boolean));
@@ -71,6 +91,7 @@ export function ObservationList({ projectId, participantLabels, readOnly }: Obse
             <li
               key={o.id}
               id={`observation-${o.id}`}
+              style={people.length > 1 ? authorEdge(colorForUser(o.createdBy, people)) : undefined}
               className="flex flex-col gap-2 border-b border-border px-4 py-3 last:border-b-0 target:bg-accent-subtle/30"
             >
               <div className="flex items-start gap-3">
@@ -79,6 +100,9 @@ export function ObservationList({ projectId, participantLabels, readOnly }: Obse
                   <span className="flex flex-wrap items-center gap-2 type-caption text-fg-secondary">
                     {o.kind && <Badge tone="neutral">{OBSERVATION_KIND_LABELS[o.kind]}</Badge>}
                     {o.origin === 'ai' && <Badge tone="accent">From AI</Badge>}
+                    {people.length > 1 && (
+                      <AuthorChip projectId={projectId} createdBy={o.createdBy} origin={o.origin} />
+                    )}
                     <span>
                       {o.evidence.length} {o.evidence.length === 1 ? 'piece' : 'pieces'} of evidence
                       {participants.size > 0 &&

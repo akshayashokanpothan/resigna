@@ -45,7 +45,7 @@ function fail(code: ErrorCode, error: PostgrestError | Error | { message: string
 }
 
 const EVIDENCE_COLUMNS =
-  'id, project_id, source_id, participant_id, evidence_type, content, start_offset, end_offset, start_ms, speaker, origin, validation_status, ai_rationale, created_at, tag_assignments(validation_status, tags(id, name, category, color)), evidence_links(observation_id, validation_status)';
+  'id, project_id, source_id, participant_id, evidence_type, content, start_offset, end_offset, start_ms, speaker, origin, created_by, validation_status, ai_rationale, created_at, tag_assignments(validation_status, tags(id, name, category, color)), evidence_links(observation_id, validation_status)';
 
 function mapTag(row: Row): Tag {
   return {
@@ -79,6 +79,7 @@ function mapEvidence(row: Row): Evidence {
     startMs: (row['start_ms'] as number | null) ?? null,
     speaker: (row['speaker'] as string | null) ?? null,
     origin: row['origin'] as Evidence['origin'],
+    createdBy: (row['created_by'] as string | null) ?? null,
     validationStatus: row['validation_status'] as Evidence['validationStatus'],
     aiRationale: (row['ai_rationale'] as string | null) ?? null,
     createdAt: row['created_at'] as string,
@@ -113,6 +114,7 @@ function mapObservation(row: Row): Observation {
     kind: (row['kind'] as Observation['kind']) ?? null,
     content: row['content'] as string,
     origin: row['origin'] as Observation['origin'],
+    createdBy: (row['created_by'] as string | null) ?? null,
     validationStatus: row['validation_status'] as Observation['validationStatus'],
     aiRationale: (row['ai_rationale'] as string | null) ?? null,
     briefTag:
@@ -149,6 +151,7 @@ function mapTheme(row: Row): Theme {
     name: row['name'] as string,
     description: (row['description'] as string | null) ?? null,
     origin: row['origin'] as Theme['origin'],
+    createdBy: (row['created_by'] as string | null) ?? null,
     validationStatus: row['validation_status'] as Theme['validationStatus'],
     aiRationale: (row['ai_rationale'] as string | null) ?? null,
     createdAt: row['created_at'] as string,
@@ -193,6 +196,7 @@ function mapInsight(row: Row): Insight {
     confidence: (row['confidence'] as Insight['confidence']) ?? null,
     confidenceBasis: (row['confidence_basis'] as string | null) ?? null,
     origin: row['origin'] as Insight['origin'],
+    createdBy: (row['created_by'] as string | null) ?? null,
     validationStatus: row['validation_status'] as Insight['validationStatus'],
     aiRationale: (row['ai_rationale'] as string | null) ?? null,
     createdAt: row['created_at'] as string,
@@ -255,13 +259,13 @@ const SIGNAL_COLUMNS =
   'id, project_id, kind, topic, rationale, status, source_count, total_sources, participant_count, total_participants, theme_id, created_at, research_signal_evidence(stance, position, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
 
 const INSIGHT_COLUMNS =
-  'id, project_id, statement, confidence, confidence_basis, origin, validation_status, ai_rationale, created_at, insight_themes(themes(id, name)), evidence_links(id, stance, validation_status, evidence(id, content, source_id, participant_id, research_sources(title, participant_id, study_id, studies(title))))';
+  'id, project_id, statement, confidence, confidence_basis, origin, created_by, validation_status, ai_rationale, created_at, insight_themes(themes(id, name)), evidence_links(id, stance, validation_status, evidence(id, content, source_id, participant_id, research_sources(title, participant_id, study_id, studies(title))))';
 
 const THEME_COLUMNS =
-  'id, project_id, name, description, origin, validation_status, ai_rationale, created_at, theme_observations(observation_id, position, origin, validation_status, ai_rationale)';
+  'id, project_id, name, description, origin, created_by, validation_status, ai_rationale, created_at, theme_observations(observation_id, position, origin, validation_status, ai_rationale)';
 
 const OBSERVATION_COLUMNS =
-  'id, project_id, study_id, kind, content, origin, validation_status, ai_rationale, ai_original, created_at, tag_assignments(validation_status, tags(id, name, category, color)), evidence_links(id, stance, validation_status, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
+  'id, project_id, study_id, kind, content, origin, created_by, validation_status, ai_rationale, ai_original, created_at, tag_assignments(validation_status, tags(id, name, category, color)), evidence_links(id, stance, validation_status, evidence(id, content, source_id, participant_id, research_sources(title, participant_id)))';
 
 /** Evidence, observations, tags and source structure. RLS scopes every call. */
 export class SupabaseKnowledgeRepository {
