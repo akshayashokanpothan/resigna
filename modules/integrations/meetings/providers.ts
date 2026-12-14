@@ -26,6 +26,9 @@ export function isAccountProvider(value: unknown): value is AccountProvider {
   return isMeetingProvider(value) || value === 'miro';
 }
 
+/** Lets Resigna list the Meet calls on your calendar that haven't happened yet. */
+export const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events.readonly';
+
 interface ProviderInfo {
   /** Shown to people. */
   label: string;
@@ -52,6 +55,7 @@ export const PROVIDERS: Record<AccountProvider, ProviderInfo> = {
       'email',
       'profile',
       'https://www.googleapis.com/auth/meetings.space.readonly',
+      GOOGLE_CALENDAR_SCOPE,
       // Phase 9b: schedule research sessions as Calendar events with a Meet link.
       'https://www.googleapis.com/auth/calendar.events',
     ],
@@ -357,4 +361,66 @@ export function googleSpeakers(participants: Json[]): Map<string, string> {
 export function matchesFilter(title: string, filter: string | null): boolean {
   const f = filter?.trim().toLowerCase();
   return !f || title.toLowerCase().includes(f);
+}
+
+// ── Upcoming meetings (Google Calendar) ────────────────────────────────────────
+
+/** A Meet call on the calendar that has not happened yet. */
+export interface UpcomingMeeting {
+  /** The calendar event's id; the key of a scheduled import. */
+  eventId: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+/**
+ * Calendar events (events.list answer) that carry a Google Meet link, timed
+ * (not all-day) and not cancelled, soonest first.
+ */
+export function googleUpcoming(json: Json): UpcomingMeeting[] {
+  const out: UpcomingMeeting[] = [];
+  for (const e of arr(json.items)) {
+    const id = str(e.id);
+    if (!id || e.status === 'cancelled') continue;
+    const hasMeet =
+      Boolean(str(e.hangoutLink)) ||
+      Boolean(str((e.conferenceData as Json | undefined)?.conferenceId));
+    if (!hasMeet) continue;
+    const startsAt = str((e.start as Json | undefined)?.dateTime);
+    const endsAt = str((e.end as Json | undefined)?.dateTime);
+    if (!startsAt || !endsAt || !(Date.parse(endsAt) > Date.parse(startsAt))) continue;
+    out.push({
+      eventId: id,
+      title: str(e.summary)?.slice(0, 200) ?? 'Google Meet call',
+      startsAt,
+      endsAt,
+    });
+  }
+  return out.sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+}
+
+/** How long after the planned start a call may begin and still count as that meeting. */
+const START_TOLERANCE_MS = 45 * 60_000;
+
+/**
+ * The finished call that a scheduled meeting became: its start within 45
+ * minutes of the plan, with a transcript ready. The closest start wins.
+ */
+export function matchScheduled(
+  scheduled: { startsAt: string },
+  meetings: MeetingSummary[],
+): MeetingSummary | null {
+  const planned = Date.parse(scheduled.startsAt);
+  let best: MeetingSummary | null = null;
+  let bestGap = Infinity;
+  for (const m of meetings) {
+    if (m.transcript !== 'ready') continue;
+    const gap = Math.abs(Date.parse(m.startedAt) - planned);
+    if (gap <= START_TOLERANCE_MS && gap < bestGap) {
+      best = m;
+      bestGap = gap;
+    }
+  }
+  return best;
 }

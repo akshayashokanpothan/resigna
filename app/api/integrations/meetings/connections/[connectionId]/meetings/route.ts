@@ -5,8 +5,14 @@ import {
   signedIn,
   unauthorized,
 } from '@/modules/integrations/meetings/http.server';
-import { PROVIDERS } from '@/modules/integrations/meetings/providers';
-import { accessToken, listMeetings } from '@/modules/integrations/meetings/meetings.server';
+import { GOOGLE_CALENDAR_SCOPE, PROVIDERS } from '@/modules/integrations/meetings/providers';
+import {
+  accessToken,
+  listMeetings,
+  listUpcomingGoogle,
+  ReconnectError,
+} from '@/modules/integrations/meetings/meetings.server';
+import { processScheduled } from '@/modules/integrations/meetings/scheduled.server';
 import { isMeetingProvider } from '@/modules/integrations/meetings/providers';
 
 export const maxDuration = 60;
@@ -30,8 +36,55 @@ export async function GET(
   const meeting = { ...connection, provider: connection.provider };
   const projectId = request.nextUrl.searchParams.get('projectId');
   try {
+    // Meetings scheduled earlier that have since ended are imported first (best effort).
+    if (meeting.provider === 'google') {
+      await processScheduled(supabase, meeting).catch((e) => {
+        if (e instanceof ReconnectError) throw e;
+        console.error('[meetings] scheduled imports', e);
+      });
+    }
     const token = await accessToken(supabase, connection);
     const meetings = await listMeetings(meeting.provider, token);
+    // Upcoming Google Meet calls need the calendar permission (added 14 Dec 2026).
+    let upcoming: {
+      eventId: string;
+      title: string;
+      startsAt: string;
+      endsAt: string;
+      scheduledId: string | null;
+    }[] = [];
+    let needsCalendar = false;
+    if (meeting.provider === 'google') {
+      const { data: scopes } = await supabase
+        .from('meeting_connections')
+        .select('scopes')
+        .eq('id', connectionId)
+        .maybeSingle();
+      needsCalendar = !((scopes?.scopes as string[] | undefined) ?? []).includes(
+        GOOGLE_CALENDAR_SCOPE,
+      );
+      if (!needsCalendar) {
+        try {
+          const events = await listUpcomingGoogle(token);
+          const { data: waiting } = projectId
+            ? await supabase
+                .from('scheduled_meeting_imports')
+                .select('id, event_id')
+                .eq('connection_id', connectionId)
+                .eq('project_id', projectId)
+                .eq('status', 'waiting')
+            : { data: [] };
+          const scheduled = new Map(
+            (waiting ?? []).map((r) => [r.event_id as string, r.id as string]),
+          );
+          upcoming = events.map((e) => ({ ...e, scheduledId: scheduled.get(e.eventId) ?? null }));
+        } catch (e) {
+          if (e instanceof ReconnectError) throw e;
+          // Google refused the calendar: ask for the permission again.
+          needsCalendar = true;
+        }
+      }
+    }
     let imported = new Map<string, string>();
     if (projectId && meetings.length) {
       const { data } = await supabase
@@ -46,6 +99,8 @@ export async function GET(
       imported = new Map((data ?? []).map((r) => [r.external_id as string, r.id as string]));
     }
     return NextResponse.json({
+      upcoming,
+      needsCalendar,
       meetings: meetings.map((m) => ({
         externalId: m.externalId,
         title: m.title,

@@ -1,4 +1,4 @@
--- Migration: 0047_study_sessions
+-- Migration: 0049_study_sessions
 -- Roadmap Phase 9b. A researcher schedules a research session from a study:
 -- Resigna creates a Google Calendar event with a Meet link and Google emails
 -- the invite. A session records who was invited, when, the consent wording

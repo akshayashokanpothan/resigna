@@ -68,6 +68,7 @@ function ThemePreview({ value }: { value: ThemeChoice }) {
 
 const SHORTCUTS: { label: string; keys: string[] }[] = [
   { label: 'Search and jump anywhere', keys: ['⌘', 'K'] },
+  { label: 'Collapse or expand the sidebar', keys: ['⌘', 'B'] },
   { label: 'Open Settings', keys: ['G', 'then', 'S'] },
   { label: 'Log out', keys: ['Alt', '⇧', 'Q'] },
 ];

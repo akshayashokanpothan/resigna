@@ -3,6 +3,8 @@ import {
   describeKept,
   formatMs,
   pieces,
+  matchTeamSpeaker,
+  sourceNextStep,
   stripSpeakerLabel,
   summariseSource,
   trimRange,
@@ -77,5 +79,40 @@ describe('summariseSource', () => {
     expect(describeKept({ evidence: 1, observations: 1, tags: 0 })).toBe(
       '1 piece of evidence · 1 observation · 0 tags',
     );
+  });
+});
+
+describe('matchTeamSpeaker', () => {
+  const team = [
+    { userId: 'u1', name: 'Akshay Ashokan', email: 'akshay@x.com' },
+    { userId: 'u2', name: 'Aparna', email: 'aparna@x.com' },
+    { userId: 'u3', name: 'Sam Lee', email: 'sam@x.com' },
+    { userId: 'u4', name: 'Sam Roy', email: 'roy@x.com' },
+  ];
+  it('matches a full name, first name or email name', () => {
+    expect(matchTeamSpeaker('Akshay', team)?.userId).toBe('u1');
+    expect(matchTeamSpeaker('aparna', team)?.userId).toBe('u2');
+    expect(matchTeamSpeaker('Sam Lee', team)?.userId).toBe('u3');
+  });
+  it('does not guess when two people fit or none do', () => {
+    expect(matchTeamSpeaker('Sam', team)).toBeNull();
+    expect(matchTeamSpeaker('Speaker 1', team)).toBeNull();
+  });
+});
+
+describe('sourceNextStep', () => {
+  const k = (evidence: number, observations: number, tags: number) => ({
+    evidence,
+    observations,
+    tags,
+  });
+  it('walks evidence, observations, tags, then done', () => {
+    expect(sourceNextStep(k(0, 0, 0), 0).kind).toBe('evidence');
+    expect(sourceNextStep(k(3, 0, 0), 0).kind).toBe('observations');
+    expect(sourceNextStep(k(3, 2, 0), 0).kind).toBe('tags');
+    expect(sourceNextStep(k(3, 2, 1), 0).kind).toBe('done');
+  });
+  it('puts waiting suggestions first', () => {
+    expect(sourceNextStep(k(3, 2, 1), 4)).toEqual({ kind: 'review', count: 4 });
   });
 });

@@ -45,4 +45,28 @@ test.describe('Sidebar', () => {
 
     expect(errors).toEqual([]);
   });
+
+  test('opens a collapsed sidebar on hover and toggles with Ctrl+B', async ({ page }) => {
+    await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+    await expect.poll(() => sidebarWidth(page)).toBe(52);
+    const sidebar = page.getByRole('complementary', { name: 'Application sidebar' });
+
+    // Hovering shows the labels over the page; the layout width stays 52.
+    await sidebar.hover();
+    await expect(sidebar.getByRole('link', { name: 'Projects', exact: true })).toHaveText(
+      /Projects/,
+    );
+    expect(await sidebarWidth(page)).toBe(52);
+
+    // Leaving closes it again.
+    await page.mouse.move(700, 400);
+    await expect(sidebar.getByRole('link', { name: 'Projects', exact: true })).not.toHaveText(
+      /Projects/,
+    );
+
+    await page.keyboard.press('Control+b');
+    await expect.poll(() => sidebarWidth(page)).toBe(228);
+    await page.keyboard.press('Control+b');
+    await expect.poll(() => sidebarWidth(page)).toBe(52);
+  });
 });
