@@ -7,6 +7,7 @@ import {
   googleEntriesToVtt,
   googleMeetings,
   googleSpeakers,
+  googleUpcoming,
   needsRefresh,
   parseStoredTokens,
   redirectUri,
@@ -18,6 +19,7 @@ import {
   type MeetingProvider,
   type MeetingSummary,
   type StoredTokens,
+  type UpcomingMeeting,
 } from './providers';
 
 /**
@@ -260,6 +262,23 @@ async function googleRecords(token: string, provider: MeetingProvider): Promise<
       return Number.isFinite(t) && t >= from.getTime();
     });
   }
+}
+
+/** Google Meet calls on the primary calendar in the next 14 days, soonest first. */
+export async function listUpcomingGoogle(token: string): Promise<UpcomingMeeting[]> {
+  const q = new URLSearchParams({
+    timeMin: new Date().toISOString(),
+    timeMax: new Date(Date.now() + 14 * 86_400_000).toISOString(),
+    singleEvents: 'true',
+    orderBy: 'startTime',
+    maxResults: '50',
+  });
+  const j = await getJson(
+    `https://www.googleapis.com/calendar/v3/calendars/primary/events?${q}`,
+    token,
+    'google',
+  );
+  return googleUpcoming(j);
 }
 
 /** Meetings from the last 30 days, newest first. */
