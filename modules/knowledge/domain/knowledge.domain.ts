@@ -135,3 +135,22 @@ export function describeKept(s: { evidence: number; observations: number; tags: 
     countOf(s.tags, 'tag', 'tags'),
   ].join(' · ');
 }
+
+export type SourceNextStep =
+  | { kind: 'review'; count: number }
+  | { kind: 'evidence' }
+  | { kind: 'observations' }
+  | { kind: 'tags' }
+  | { kind: 'done' };
+
+/** What to do next on a source: review waiting suggestions, then evidence, observations, tags, then move on. */
+export function sourceNextStep(
+  kept: { evidence: number; observations: number; tags: number },
+  waiting: number,
+): SourceNextStep {
+  if (waiting > 0) return { kind: 'review', count: waiting };
+  if (kept.evidence === 0) return { kind: 'evidence' };
+  if (kept.observations === 0) return { kind: 'observations' };
+  if (kept.tags === 0) return { kind: 'tags' };
+  return { kind: 'done' };
+}
