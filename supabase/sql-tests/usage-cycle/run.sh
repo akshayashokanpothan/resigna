@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the usage cycle (migration 0046) test on a throwaway plain Postgres (15+) database.
+# Runs the usage cycle (migration 0048) test on a throwaway plain Postgres (15+) database.
 # Usage: PGHOST=... PGUSER=... supabase/sql-tests/usage-cycle/run.sh
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
