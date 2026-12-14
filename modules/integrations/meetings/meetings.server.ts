@@ -109,7 +109,15 @@ async function getJson(url: string, token: string, provider: AccountProvider): P
         : `${PROVIDERS[provider].label} refused access to recordings.`,
     );
   }
-  if (!res.ok) throw new Error(`${PROVIDERS[provider].label} answered ${res.status}.`);
+  if (!res.ok) {
+    // Say why, when the provider does (Google: { error: { message } }).
+    const body = (await res.json().catch(() => ({}))) as Json;
+    const err = body.error as Json | string | undefined;
+    const why = typeof err === 'string' ? err : typeof err?.message === 'string' ? err.message : '';
+    throw new Error(
+      `${PROVIDERS[provider].label} answered ${res.status}${why ? `: ${why.slice(0, 160)}` : ''}.`,
+    );
+  }
   return (await res.json()) as Json;
 }
 
@@ -213,19 +221,18 @@ function since(days = LOOKBACK_DAYS): Date {
 
 const day = (d: Date) => d.toISOString().slice(0, 10);
 
-/** Meetings from the last 30 days, newest first. */
-export async function listMeetings(
-  provider: MeetingProvider,
-  token: string,
-): Promise<MeetingSummary[]> {
-  if (provider === 'google') {
+/**
+ * Google Meet conference records from the last 30 days. Asks Google to filter by
+ * start time; if Google rejects the filter (400), lists everything and filters here.
+ */
+async function googleRecords(token: string, provider: MeetingProvider): Promise<Json[]> {
+  const from = since();
+  const list = async (filter: string | null) => {
     const records: Json[] = [];
     let page: string | null = null;
     do {
-      const q = new URLSearchParams({
-        pageSize: '100',
-        filter: `start_time>="${since().toISOString()}"`,
-      });
+      const q = new URLSearchParams({ pageSize: '100' });
+      if (filter) q.set('filter', filter);
       if (page) q.set('pageToken', page);
       const j = await getJson(
         `https://meet.googleapis.com/v2/conferenceRecords?${q}`,
@@ -235,16 +242,49 @@ export async function listMeetings(
       records.push(...((j.conferenceRecords as Json[] | undefined) ?? []));
       page = typeof j.nextPageToken === 'string' ? j.nextPageToken : null;
     } while (page && records.length < 300);
+    return records;
+  };
+  try {
+    return await list(`start_time>="${from.toISOString().replace(/\.\d{3}Z$/, 'Z')}"`);
+  } catch (e) {
+    if (
+      e instanceof ReconnectError ||
+      !(e instanceof Error) ||
+      !e.message.includes('answered 400')
+    ) {
+      throw e;
+    }
+    const all = await list(null);
+    return all.filter((r) => {
+      const t = Date.parse(String(r.startTime ?? ''));
+      return Number.isFinite(t) && t >= from.getTime();
+    });
+  }
+}
+
+/** Meetings from the last 30 days, newest first. */
+export async function listMeetings(
+  provider: MeetingProvider,
+  token: string,
+): Promise<MeetingSummary[]> {
+  if (provider === 'google') {
+    const records = await googleRecords(token, provider);
     const transcripts = new Map<string, Json[]>();
     await Promise.all(
       records.map(async (r) => {
         const name = r.name as string;
-        const j = await getJson(
-          `https://meet.googleapis.com/v2/${name}/transcripts`,
-          token,
-          provider,
-        );
-        transcripts.set(name, (j.transcripts as Json[] | undefined) ?? []);
+        try {
+          const j = await getJson(
+            `https://meet.googleapis.com/v2/${name}/transcripts`,
+            token,
+            provider,
+          );
+          transcripts.set(name, (j.transcripts as Json[] | undefined) ?? []);
+        } catch (e) {
+          // One meeting Google won't answer for should not hide the others.
+          if (e instanceof ReconnectError) throw e;
+          transcripts.set(name, []);
+        }
       }),
     );
     return sortMeetings(googleMeetings(records, transcripts));
