@@ -3,6 +3,7 @@ import {
   describeKept,
   formatMs,
   pieces,
+  sourceNextStep,
   stripSpeakerLabel,
   summariseSource,
   trimRange,
@@ -77,5 +78,22 @@ describe('summariseSource', () => {
     expect(describeKept({ evidence: 1, observations: 1, tags: 0 })).toBe(
       '1 piece of evidence · 1 observation · 0 tags',
     );
+  });
+});
+
+describe('sourceNextStep', () => {
+  const k = (evidence: number, observations: number, tags: number) => ({
+    evidence,
+    observations,
+    tags,
+  });
+  it('walks evidence, observations, tags, then done', () => {
+    expect(sourceNextStep(k(0, 0, 0), 0).kind).toBe('evidence');
+    expect(sourceNextStep(k(3, 0, 0), 0).kind).toBe('observations');
+    expect(sourceNextStep(k(3, 2, 0), 0).kind).toBe('tags');
+    expect(sourceNextStep(k(3, 2, 1), 0).kind).toBe('done');
+  });
+  it('puts waiting suggestions first', () => {
+    expect(sourceNextStep(k(3, 2, 1), 4)).toEqual({ kind: 'review', count: 4 });
   });
 });
