@@ -178,9 +178,16 @@ export function mapAISettings(
   };
 }
 
+function monthStartUtc(): Date {
+  const d = new Date();
+  d.setUTCDate(1);
+  d.setUTCHours(0, 0, 0, 0);
+  return d;
+}
+
 /**
- * Deep (Chorus) runs the plan includes this month and how many are used. Counted from the run
- * log: succeeded runs on a Claude model this month. Unavailable (null limit) when the plan has
+ * Deep (Chorus) runs the plan includes this cycle and how many are used. Counted from the run
+ * log: succeeded runs on a Claude model this cycle. Unavailable (null limit) when the plan has
  * none or the reads fail, which simply means everything runs on the everyday engine.
  */
 export async function loadDeepAllowance(
@@ -195,9 +202,9 @@ export async function loadDeepAllowance(
     if (error || !r) return { limit: null, used: 0 };
     const limit = deepRunsLimit(String(r['effective_plan']), Number(r['billable_seats']) || 1);
     if (limit === null) return { limit: null, used: 0 };
-    const start = new Date();
-    start.setUTCDate(1);
-    start.setUTCHours(0, 0, 0, 0);
+    const cycle = await supabase.rpc('workspace_usage_cycle', { p_workspace_id: workspaceId });
+    const cycleStart = ((cycle.data ?? []) as Row[])[0]?.['cycle_start'];
+    const start = cycleStart ? new Date(String(cycleStart)) : monthStartUtc();
     const { count } = await supabase
       .from('ai_runs')
       .select('id', { count: 'exact', head: true })
