@@ -25,7 +25,10 @@ import { EmptyState } from '@/shared/components/EmptyState';
 import { Field } from '@/shared/components/Field';
 import { IconButton } from '@/shared/components/IconButton';
 import { Illustration, type IllustrationName } from '@/shared/components/Illustration';
+import { DateInput } from '@/shared/components/DateInput';
+import { DateTimeInput } from '@/shared/components/DateTimeInput';
 import { Input, Select, Textarea } from '@/shared/components/Input';
+import { TimeInput } from '@/shared/components/TimeInput';
 import { Kbd } from '@/shared/components/Kbd';
 import { Logo, LogoSymbol } from '@/shared/components/Logo';
 import { Menu } from '@/shared/components/Menu';
@@ -559,6 +562,19 @@ export function DesignSystemReference() {
               </Field>
               <Field label="With icon" optional>
                 <Input leadingIcon={Search} placeholder="Search evidence" />
+              </Field>
+            </div>
+          </Specimen>
+          <Specimen title="Date and time">
+            <div className="grid gap-5 sm:grid-cols-3">
+              <Field label="Date" helperText="Type it, or open the calendar.">
+                <DateInput />
+              </Field>
+              <Field label="Time" helperText="Hour, minute and AM/PM.">
+                <TimeInput />
+              </Field>
+              <Field label="Date and time" helperText="Calendar with a time row.">
+                <DateTimeInput />
               </Field>
             </div>
           </Specimen>
