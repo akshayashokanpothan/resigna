@@ -22,9 +22,15 @@ import {
   useSourceSuggestions,
   useSpeakers,
 } from '../hooks/use-knowledge';
-import { describeKept, stripSpeakerLabel, summariseSource } from '../domain/knowledge.domain';
+import {
+  describeKept,
+  sourceNextStep,
+  stripSpeakerLabel,
+  summariseSource,
+} from '../domain/knowledge.domain';
 import type { Evidence, Observation } from '../types/knowledge.types';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
+import { SourceNextStep } from './SourceNextStep';
 import { AIActionBar } from './AIActionBar';
 import { AISuggestionsPanel } from './AISuggestionsPanel';
 import { createOffsetMap } from '@/shared/utils/text-offsets';
@@ -218,7 +224,9 @@ export function SourceWorkspace({
   const evidenceFill = useFillHeight({ bottomGap: 28 });
   const aiFill = useFillHeight({ bottomGap: 28 });
   const totalEvidence = accepted.length;
-  const kept = describeKept(summariseSource(accepted, observations.data ?? []));
+  const keptSummary = summariseSource(accepted, observations.data ?? []);
+  const kept = describeKept(keptSummary);
+  const nextStep = sourceNextStep(keptSummary, suggestionCount ?? 0);
 
   // The side panel's width: 360 px (420 on wide screens) until the person drags it.
   const [panelWidth, setPanelWidth] = useStoredWidth('resigna.source-panel-width', 340, 760);
@@ -326,6 +334,15 @@ export function SourceWorkspace({
             <span className="text-fg">You’ve kept</span> {kept}
             {suggestionCount ? ` · ${suggestionCount} waiting for review` : ''}
           </p>
+        )}
+        {!readOnly && text && (
+          <SourceNextStep
+            step={nextStep}
+            projectId={projectId}
+            studyId={source.studyId}
+            onReview={() => setTab('ai')}
+            onShowEvidence={() => setTab('evidence')}
+          />
         )}
         <Tabs
           label="Source panels"

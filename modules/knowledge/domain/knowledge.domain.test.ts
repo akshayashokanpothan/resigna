@@ -4,6 +4,7 @@ import {
   formatMs,
   pieces,
   matchTeamSpeaker,
+  sourceNextStep,
   stripSpeakerLabel,
   summariseSource,
   trimRange,
@@ -96,5 +97,22 @@ describe('matchTeamSpeaker', () => {
   it('does not guess when two people fit or none do', () => {
     expect(matchTeamSpeaker('Sam', team)).toBeNull();
     expect(matchTeamSpeaker('Speaker 1', team)).toBeNull();
+  });
+});
+
+describe('sourceNextStep', () => {
+  const k = (evidence: number, observations: number, tags: number) => ({
+    evidence,
+    observations,
+    tags,
+  });
+  it('walks evidence, observations, tags, then done', () => {
+    expect(sourceNextStep(k(0, 0, 0), 0).kind).toBe('evidence');
+    expect(sourceNextStep(k(3, 0, 0), 0).kind).toBe('observations');
+    expect(sourceNextStep(k(3, 2, 0), 0).kind).toBe('tags');
+    expect(sourceNextStep(k(3, 2, 1), 0).kind).toBe('done');
+  });
+  it('puts waiting suggestions first', () => {
+    expect(sourceNextStep(k(3, 2, 1), 4)).toEqual({ kind: 'review', count: 4 });
   });
 });
