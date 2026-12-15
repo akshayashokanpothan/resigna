@@ -100,7 +100,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
   return (
     <div data-theme="dark" className="min-h-screen bg-canvas text-fg">
       <header className="sticky top-0 z-30 border-b border-border/60 bg-canvas/80 backdrop-blur">
-        <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-8 px-6">
+        <div className="mx-auto flex h-14 w-full max-w-[1920px] items-center gap-8 px-6 lg:px-12 xl:px-16">
           <a href={landing('/')} aria-label={`${APP_NAME} home`}>
             <Logo height={22} />
           </a>
@@ -177,7 +177,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
       <RevealObserver />
       {children}
       <footer className="border-t border-border/60">
-        <div className="mx-auto grid w-full max-w-6xl gap-10 px-6 py-12 text-sm text-fg-secondary md:grid-cols-[1.5fr_repeat(4,1fr)]">
+        <div className="mx-auto grid w-full max-w-[1920px] gap-10 px-6 lg:px-12 xl:px-16 py-12 text-sm text-fg-secondary md:grid-cols-[1.5fr_repeat(4,1fr)]">
           <div className="space-y-3">
             <Logo height={20} />
             <p className="max-w-xs leading-6">
@@ -199,7 +199,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
             </div>
           ))}
         </div>
-        <p className="mx-auto w-full max-w-6xl px-6 pb-8 type-caption text-fg-secondary">
+        <p className="mx-auto w-full max-w-[1920px] px-6 lg:px-12 xl:px-16 pb-8 type-caption text-fg-secondary">
           © {new Date().getFullYear()} {APP_NAME} from{' '}
           <a
             href="https://akshayashokanpothan.com"
