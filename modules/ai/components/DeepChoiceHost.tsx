@@ -80,7 +80,7 @@ function DeepChoiceDialog({ pending }: { pending: DeepChoiceRequest }) {
         </div>
         {pick === 'chorus' && (
           <p className="type-body-sm text-fg-secondary">
-            Uses 1 deep run: {deepRunsLeft} of {deepRunsLimit} left this month.
+            Uses 1 deep run: {deepRunsLeft} of {deepRunsLimit} left this cycle.
           </p>
         )}
         <Checkbox

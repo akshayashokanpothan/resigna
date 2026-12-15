@@ -68,28 +68,25 @@ export const minutesLeft = (a: TranscriptionAllowance) =>
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** The 1st of next month (UTC, as the server counts), e.g. "1 January". */
-export function resetDate(now = new Date()): string {
-  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
-  return next.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
-}
+/** Where the reset date lives: free minutes follow the workspace's own 30-day cycle. */
+export const RESET_HINT = 'the reset date is under Settings → Usage';
 
 /** Null when the recording fits; otherwise why it can't be transcribed. */
-export function overLimitMessage(a: TranscriptionAllowance, seconds: number, now = new Date()) {
+export function overLimitMessage(a: TranscriptionAllowance, seconds: number) {
   const left = minutesLeft(a);
   if (left === null) return null;
   const needed = billableMinutes(seconds);
   if (needed <= left) return null;
   const start =
     left === 0
-      ? `Your workspace has used its ${a.limitMinutes} free transcription minutes this month.`
-      : `This recording is ${plural(needed, 'minute')}, and your workspace has ${plural(left, 'minute')} of its ${a.limitMinutes} free minutes left this month.`;
-  return `${start} The free minutes reset on ${resetDate(now)}. The paid plan has no limit.`;
+      ? `Your workspace has used its ${a.limitMinutes} free transcription minutes this cycle.`
+      : `This recording is ${plural(needed, 'minute')}, and your workspace has ${plural(left, 'minute')} of its ${a.limitMinutes} free minutes left this cycle.`;
+  return `${start} The free minutes reset every 30 days (${RESET_HINT}). The paid plan has no limit.`;
 }
 
 /** The line shown above the transcriber. */
-export function allowanceSummary(a: TranscriptionAllowance, now = new Date()) {
+export function allowanceSummary(a: TranscriptionAllowance) {
   const left = minutesLeft(a);
   if (left === null) return 'Paid plan: no limit on transcription minutes.';
-  return `Free plan: ${left} of ${a.limitMinutes} transcription minutes left this month. Resets on ${resetDate(now)}.`;
+  return `Free plan: ${left} of ${a.limitMinutes} transcription minutes left this cycle; ${RESET_HINT}.`;
 }

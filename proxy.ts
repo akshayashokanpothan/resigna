@@ -3,6 +3,7 @@ import type { JWK } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
 import { env } from '@/config/env';
 import { resolveHostRoute } from '@/shared/utils/host-routing';
+import { SIGNED_IN_FLAG, signedInCookieDomain } from '@/shared/utils/signed-in-flag';
 
 /** /reset-password is not listed: it needs the session the reset link creates. */
 const PUBLIC_ROUTES = ['/login', '/signup', '/forgot-password'];
@@ -93,19 +94,41 @@ export async function proxy(request: NextRequest) {
     PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
   const isAuthOnlyRoute = AUTH_ONLY_ROUTES.some((route) => pathname === route);
 
+  // Keep the marketing site's "signed in" flag in step with the real session (see signed-in-flag).
+  const flagDomain = signedInCookieDomain(
+    env.NEXT_PUBLIC_APP_URL,
+    env.NEXT_PUBLIC_LANDING_URL ?? env.NEXT_PUBLIC_APP_URL,
+  );
+  const withFlag = (res: NextResponse) => {
+    if (!flagDomain) return res;
+    const has = request.cookies.get(SIGNED_IN_FLAG)?.value === '1';
+    if (user && !has) {
+      res.cookies.set(SIGNED_IN_FLAG, '1', {
+        domain: flagDomain,
+        path: '/',
+        maxAge: 60 * 60 * 24 * 30,
+        sameSite: 'lax',
+        secure: true,
+      });
+    } else if (!user && request.cookies.has(SIGNED_IN_FLAG)) {
+      res.cookies.set(SIGNED_IN_FLAG, '', { domain: flagDomain, path: '/', maxAge: 0 });
+    }
+    return res;
+  };
+
   // Redirect unauthenticated users to login
   if (!user && !isPublicRoute) {
     const loginUrl = new URL('/login', request.url);
     loginUrl.searchParams.set('redirectedFrom', pathname);
-    return NextResponse.redirect(loginUrl);
+    return withFlag(NextResponse.redirect(loginUrl));
   }
 
   // Redirect authenticated users away from auth-only routes
   if (user && isAuthOnlyRoute) {
-    return NextResponse.redirect(new URL('/overview', request.url));
+    return withFlag(NextResponse.redirect(new URL('/overview', request.url)));
   }
 
-  return response;
+  return withFlag(response);
 }
 
 export const config = {
