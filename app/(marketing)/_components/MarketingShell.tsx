@@ -1,12 +1,13 @@
 import { RevealObserver } from './RevealObserver';
 import type { ReactNode } from 'react';
-import { APP_NAME, APP_URL, LANDING_URL } from '@/shared/constants/app.constants';
+import { APP_NAME, LANDING_URL } from '@/shared/constants/app.constants';
 import { ROUTES } from '@/shared/constants/routes';
 import { buttonVariants } from '@/shared/components/Button';
 import { Logo } from '@/shared/components/Logo';
 import { cn } from '@/shared/utils/cn';
 import { ChevronDown } from 'lucide-react';
 import { MobileNav } from './MobileNav';
+import { HeaderActions, PrimaryCta } from './AuthLinks';
 
 interface NavLink {
   label: string;
@@ -90,7 +91,6 @@ const FOOTER = [
 ] as const;
 
 const landing = (path: string) => new URL(path, LANDING_URL).href;
-const app = (path: string) => new URL(path, APP_URL).href;
 
 /**
  * Frame for the public marketing pages: top bar, dark theme and footer.
@@ -106,7 +106,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
           </a>
           <nav
             aria-label="Main"
-            className="hidden flex-1 items-center gap-1 text-sm text-fg-secondary md:flex"
+            className="ml-auto hidden items-center gap-1 text-sm text-fg-secondary md:flex"
           >
             {NAV_GROUPS.map((group) => (
               <div key={group.label} className="group relative">
@@ -150,15 +150,8 @@ export function MarketingShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2 md:ml-0">
-            <a
-              href={app(ROUTES.login)}
-              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-            >
-              Log in
-            </a>
-            <a href={app(ROUTES.signup)} className={buttonVariants({ size: 'sm' })}>
-              Sign up
-            </a>
+            <span aria-hidden="true" className="mr-2 hidden h-5 w-px bg-border md:block" />
+            <HeaderActions />
             <MobileNav
               groups={[
                 ...NAV_GROUPS.map((g) => ({
@@ -252,9 +245,7 @@ export function SectionHeading({
 export function CtaPair() {
   return (
     <div className="mt-8 flex flex-wrap gap-3">
-      <a href={app(ROUTES.signup)} className={buttonVariants({ size: 'lg' })}>
-        Start free
-      </a>
+      <PrimaryCta />
       <a
         href={landing(ROUTES.features)}
         className={buttonVariants({ variant: 'secondary', size: 'lg' })}
