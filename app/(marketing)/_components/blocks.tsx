@@ -23,7 +23,7 @@ export function PageHero({
   return (
     <section className="relative overflow-hidden">
       <Glow className="top-0 h-[460px] w-[1100px]" />
-      <div className="relative mx-auto max-w-6xl px-6 pb-12 pt-20">
+      <div className="relative mx-auto max-w-[1920px] px-6 lg:px-12 xl:px-16 pb-12 pt-20">
         {eyebrow ? (
           <p className="font-mono text-xs uppercase tracking-wide text-accent-text">{eyebrow}</p>
         ) : null}

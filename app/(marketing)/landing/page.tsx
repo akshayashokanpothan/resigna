@@ -39,14 +39,14 @@ export default function LandingPage() {
         {/* Hero */}
         <section className="relative overflow-hidden">
           <Glow className="top-0 h-[640px] w-[1200px]" />
-          <div className="relative mx-auto max-w-6xl px-6 pt-20 sm:pt-28">
+          <div className="relative mx-auto max-w-[1920px] px-6 lg:px-12 xl:px-16 pt-20 sm:pt-28">
             <span className="mk-rise inline-flex items-center gap-2 rounded-pill border border-border bg-surface px-3 py-1 text-xs text-fg-secondary">
               <span aria-hidden="true" className="size-1.5 rounded-pill bg-accent" />
               Beta access open · 7-day Pro trial, no card
             </span>
             <h1
               style={{ ['--mk-delay' as string]: '80ms' }}
-              className="mk-rise mk-headline mt-6 max-w-5xl bg-gradient-to-b from-on-accent from-30% to-fg-secondary bg-clip-text text-5xl font-semibold leading-[1.02] tracking-[-0.045em] text-transparent sm:text-[68px]"
+              className="mk-rise mk-headline mt-6 max-w-5xl xl:max-w-[1400px] bg-gradient-to-b from-on-accent from-30% to-fg-secondary bg-clip-text text-5xl font-semibold leading-[1.02] tracking-[-0.045em] text-transparent sm:text-[68px] xl:text-[88px]"
             >
               Where your research becomes evidence-backed design.
             </h1>
@@ -61,9 +61,9 @@ export default function LandingPage() {
               <CtaPair />
             </div>
           </div>
-          <div className="relative mx-auto mt-16 max-w-6xl px-6">
+          <div className="relative mx-auto mt-16 max-w-[1920px] px-6 lg:px-12 xl:px-16">
             <HeroShot>
-              <div className="relative h-[300px] overflow-hidden rounded-[14px] border border-border shadow-[0_40px_120px_rgb(110_92_246/0.18)] sm:h-[560px]">
+              <div className="relative h-[300px] overflow-hidden rounded-[14px] border border-border shadow-[0_40px_120px_rgb(110_92_246/0.18)] sm:h-[560px] lg:h-[680px] xl:h-[800px]">
                 <Image
                   src="/marketing/themes.webp"
                   alt="Resigna Themes board: observations grouped into a theme, each with its supporting quotes"
@@ -83,7 +83,10 @@ export default function LandingPage() {
         </section>
 
         {/* Works with */}
-        <section aria-label="Works with" className="mx-auto mt-16 max-w-6xl px-6">
+        <section
+          aria-label="Works with"
+          className="mx-auto mt-16 max-w-[1920px] px-6 lg:px-12 xl:px-16"
+        >
           <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-border/60 pt-8 text-sm text-fg-muted">
             <span className="text-fg-secondary">
               Built for UX researchers, designers and product teams
@@ -95,7 +98,7 @@ export default function LandingPage() {
         </section>
 
         {/* Foundation */}
-        <section className="mx-auto max-w-6xl px-6 pt-28">
+        <section className="mx-auto max-w-[1920px] px-6 lg:px-12 xl:px-16 pt-28">
           <SectionHeading
             title="Build on a shared foundation."
             muted="One place for the whole research trail."
@@ -155,7 +158,7 @@ export default function LandingPage() {
         </section>
 
         {/* Traceability */}
-        <section className="mx-auto max-w-6xl px-6 pt-28">
+        <section className="mx-auto max-w-[1920px] px-6 lg:px-12 xl:px-16 pt-28">
           <SectionHeading
             title="Every claim shows its source."
             muted="Open any insight and read the real quote."
@@ -167,7 +170,7 @@ export default function LandingPage() {
         </section>
 
         {/* Engines */}
-        <section className="mx-auto max-w-6xl px-6 pt-28">
+        <section className="mx-auto max-w-[1920px] px-6 lg:px-12 xl:px-16 pt-28">
           <SectionHeading
             title="AI that shows its work."
             muted="Pick the engine that fits your team."
@@ -184,7 +187,7 @@ export default function LandingPage() {
         </section>
 
         {/* Privacy */}
-        <section className="mx-auto max-w-6xl px-6 pt-28">
+        <section className="mx-auto max-w-[1920px] px-6 lg:px-12 xl:px-16 pt-28">
           <div className="grid gap-8 md:grid-cols-3">
             {[
               [
@@ -209,7 +212,7 @@ export default function LandingPage() {
         </section>
 
         {/* Pricing */}
-        <section className="mx-auto max-w-6xl px-6 pt-28">
+        <section className="mx-auto max-w-[1920px] px-6 lg:px-12 xl:px-16 pt-28">
           <SectionHeading title="Simple pricing." muted="In rupees, GST included." />
           <div className="mt-12">
             <PricingTable />
