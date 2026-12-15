@@ -60,7 +60,7 @@ export function taskLabel(task: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** The workspace's current usage cycle (workspace_usage_cycle, migration 0048). */
+/** The workspace's current usage cycle (workspace_usage_cycle, migration 0050). */
 export interface UsageCycle {
   start: string;
   end: string;

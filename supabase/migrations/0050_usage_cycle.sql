@@ -1,4 +1,4 @@
--- Migration: 0048_usage_cycle
+-- Migration: 0050_usage_cycle
 -- Monthly allowances (AI spend, deep runs, transcription minutes) used to reset on the 1st of
 -- the calendar month for everyone. They now reset on the workspace's own cycle:
 --   * a paid workspace (Pro or Atlas, bought through checkout): every month on the day of its

@@ -1,4 +1,4 @@
--- Usage cycle test (migration 0048): free workspaces count 30-day cycles from creation, paid
+-- Usage cycle test (migration 0050): free workspaces count 30-day cycles from creation, paid
 -- workspaces count monthly cycles back from the subscription period end.
 -- Every check prints ok; any failed check raises and stops the run.
 \set ON_ERROR_STOP 1
