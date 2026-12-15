@@ -1,12 +1,12 @@
 import Image from 'next/image';
 import type { ReactNode } from 'react';
-import { APP_URL, LANDING_URL } from '@/shared/constants/app.constants';
+import { LANDING_URL } from '@/shared/constants/app.constants';
 import { ROUTES } from '@/shared/constants/routes';
 import { buttonVariants } from '@/shared/components/Button';
+import { PrimaryCta } from './AuthLinks';
 import { Spotlight } from './Spotlight';
 import { Glow } from './MarketingShell';
 
-const signUp = () => new URL(ROUTES.signup, APP_URL).href;
 const landing = (path: string) => new URL(path, LANDING_URL).href;
 
 export function PageHero({
@@ -40,9 +40,7 @@ export function PageHero({
 export function HeroActions({ secondary }: { secondary?: { label: string; path: string } }) {
   return (
     <div className="mt-8 flex flex-wrap gap-3">
-      <a href={signUp()} className={buttonVariants({ size: 'lg' })}>
-        Start free
-      </a>
+      <PrimaryCta />
       {secondary ? (
         <a
           href={landing(secondary.path)}
@@ -145,9 +143,7 @@ export function ClosingBand({ title, text }: { title: string; text: string }) {
       </h2>
       <p className="relative mt-3 text-fg-secondary">{text}</p>
       <div className="relative mt-7 flex justify-center gap-3">
-        <a href={signUp()} className={buttonVariants({ size: 'lg' })}>
-          Start free
-        </a>
+        <PrimaryCta />
         <a
           href={landing(ROUTES.pricing)}
           className={buttonVariants({ variant: 'secondary', size: 'lg' })}
