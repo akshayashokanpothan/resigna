@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Check, Circle, Clock, FileAudio, Loader2, ShieldCheck, X } from 'lucide-react';
 import { Button } from '@/shared/components/Button';
 import { cn } from '@/shared/utils/cn';
+import { RecorderPanel } from './RecorderPanel';
 import { formatBytes } from '../domain/research.domain';
 import { allowanceSummary, type TranscriptionAllowance } from '../transcription/allowance';
 import type { TranscriptionState } from '../transcription/use-transcription';
@@ -116,6 +117,8 @@ export function RecordingTranscriber({
           )}
         </div>
       )}
+
+      {!file && <RecorderPanel onRecorded={choose} />}
 
       <p className="flex items-start gap-2 type-caption text-fg-secondary">
         <ShieldCheck size={14} className="mt-px shrink-0 text-success-text" aria-hidden="true" />
