@@ -23,9 +23,10 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
+  // Beta titles start with "[Beta]" so the marker survives narrow tabs (the end gets cut off).
   title: {
-    default: siteConfig.name,
-    template: `%s — ${siteConfig.name}`,
+    default: IS_BETA ? '[Beta] Resigna' : siteConfig.name,
+    template: IS_BETA ? '[Beta] %s — Resigna' : `%s — ${siteConfig.name}`,
   },
   description: siteConfig.description,
   applicationName: siteConfig.name,
@@ -43,7 +44,7 @@ export const metadata: Metadata = {
     title: siteConfig.name,
     description: siteConfig.description,
   },
-  // Beta builds get a favicon with an amber dot so BA tabs stand out from GA tabs.
+  // Beta builds get a solid amber favicon so BA tabs stand out from GA tabs at 16 px.
   icons: IS_BETA
     ? {
         icon: [
