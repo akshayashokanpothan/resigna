@@ -15,7 +15,7 @@ export default function PricingPage() {
       <main>
         <section className="relative overflow-hidden">
           <Glow className="top-0 h-[440px] w-[1100px]" />
-          <div className="relative mx-auto max-w-6xl px-6 pb-12 pt-20">
+          <div className="relative mx-auto max-w-[1920px] px-6 lg:px-12 xl:px-16 pb-12 pt-20">
             <h1 className="text-4xl font-semibold leading-[1.05] tracking-[-0.04em] sm:text-6xl">
               Simple pricing, in rupees.
             </h1>
@@ -25,7 +25,7 @@ export default function PricingPage() {
             </p>
           </div>
         </section>
-        <div className="mx-auto max-w-6xl px-6">
+        <div className="mx-auto max-w-[1920px] px-6 lg:px-12 xl:px-16">
           <PricingTable />
           <p className="mt-4 text-sm text-fg-secondary">
             Evidence is never locked: quotes, themes, insights and exports work on every plan. Plans

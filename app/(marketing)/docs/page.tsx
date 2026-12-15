@@ -87,7 +87,7 @@ export default function DocsPage() {
           title="Guides for every step."
           text="From your first source to a findings page you can share."
         />
-        <div className="mx-auto grid max-w-6xl gap-12 px-6 pb-28 md:grid-cols-[220px_1fr]">
+        <div className="mx-auto grid max-w-[1920px] gap-12 px-6 lg:px-12 xl:px-16 pb-28 md:grid-cols-[220px_1fr]">
           <nav aria-label="On this page" className="md:sticky md:top-24 md:self-start">
             <p className="font-mono text-[11px] uppercase tracking-wide text-fg-muted">
               On this page

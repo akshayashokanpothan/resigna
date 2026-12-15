@@ -66,7 +66,7 @@ export default function FeaturesPage() {
       <main>
         <section className="relative overflow-hidden">
           <Glow className="top-0 h-[480px] w-[1100px]" />
-          <div className="relative mx-auto max-w-6xl px-6 pb-8 pt-20">
+          <div className="relative mx-auto max-w-[1920px] px-6 lg:px-12 xl:px-16 pb-8 pt-20">
             <h1 className="max-w-3xl text-4xl font-semibold leading-[1.05] tracking-[-0.04em] sm:text-6xl">
               From raw notes to evidence-backed design.
             </h1>
@@ -78,7 +78,7 @@ export default function FeaturesPage() {
           </div>
         </section>
 
-        <div className="mx-auto max-w-6xl space-y-28 px-6 pt-16">
+        <div className="mx-auto max-w-[1920px] space-y-28 px-6 lg:px-12 xl:px-16 pt-16">
           {BLOCKS.map((b, i) => (
             <section key={b.step} className="grid items-center gap-10 md:grid-cols-2">
               <div className={i % 2 ? 'md:order-2' : undefined}>

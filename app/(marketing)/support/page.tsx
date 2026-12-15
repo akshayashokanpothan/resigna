@@ -21,7 +21,7 @@ export default function SupportPage() {
           title="Help when you need it."
           text="Start with the guides, then reach the team if you are still stuck."
         />
-        <div className="mx-auto max-w-6xl space-y-24 px-6 pb-28">
+        <div className="mx-auto max-w-[1920px] space-y-24 px-6 lg:px-12 xl:px-16 pb-28">
           <CardGrid
             items={[
               {

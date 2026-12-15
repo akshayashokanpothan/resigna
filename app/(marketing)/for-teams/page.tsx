@@ -47,7 +47,7 @@ export default function ForTeamsPage() {
         >
           <HeroActions secondary={{ label: 'See plans', path: '/pricing' }} />
         </PageHero>
-        <div className="mx-auto max-w-6xl space-y-28 px-6 pt-8">
+        <div className="mx-auto max-w-[1920px] space-y-28 px-6 lg:px-12 xl:px-16 pt-8">
           <CardGrid items={ITEMS} />
           <Split
             eyebrow="Stakeholders"
