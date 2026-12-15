@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { Tag as Chip } from '@/shared/components/Badge';
@@ -24,10 +24,9 @@ export function TagPicker({ projectId, target, tags, readOnly = false }: TagPick
   const { create, assign, unassign } = useTagActions(projectId);
   const [isAdding, setAdding] = useState(false);
   const [name, setName] = useState('');
-  const listId = useId();
 
-  const add = async () => {
-    const value = name.trim();
+  const add = async (picked?: string) => {
+    const value = (picked ?? name).trim();
     if (!value || !user) return;
     const existing = allTags.data?.find((t) => t.name.toLowerCase() === value.toLowerCase());
     const tag =
@@ -37,6 +36,12 @@ export function TagPicker({ projectId, target, tags, readOnly = false }: TagPick
     setName('');
     setAdding(false);
   };
+
+  // Existing tags that match what is typed and are not already on this item.
+  const typed = name.trim().toLowerCase();
+  const suggestions = (allTags.data ?? [])
+    .filter((t) => !tags.some((x) => x.id === t.id) && t.name.toLowerCase().includes(typed))
+    .slice(0, 8);
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -52,7 +57,7 @@ export function TagPicker({ projectId, target, tags, readOnly = false }: TagPick
       {!readOnly &&
         (isAdding ? (
           <form
-            className="flex items-center"
+            className="relative flex items-center"
             onSubmit={(e) => {
               e.preventDefault();
               void add().catch(() => undefined);
@@ -61,7 +66,6 @@ export function TagPicker({ projectId, target, tags, readOnly = false }: TagPick
             <Input
               autoFocus
               aria-label="Tag name"
-              list={listId}
               value={name}
               maxLength={100}
               onChange={(e) => setName(e.target.value)}
@@ -70,13 +74,26 @@ export function TagPicker({ projectId, target, tags, readOnly = false }: TagPick
               placeholder="Tag name, Enter to add"
               className="h-6 w-44 text-xs"
             />
-            <datalist id={listId}>
-              {allTags.data
-                ?.filter((t) => !tags.some((x) => x.id === t.id))
-                .map((t) => (
-                  <option key={t.id} value={t.name} />
+            {suggestions.length > 0 && (
+              <ul
+                aria-label="Existing tags"
+                className="absolute left-0 top-full z-30 mt-1 max-h-48 min-w-44 overflow-y-auto rounded-control border border-border bg-surface-raised p-1 shadow-overlay"
+              >
+                {suggestions.map((t) => (
+                  <li key={t.id}>
+                    {/* mousedown keeps the input from blurring (and closing) before the pick. */}
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => void add(t.name).catch(() => undefined)}
+                      className="flex h-7 w-full items-center rounded-sm px-2 text-left text-xs text-fg hover:bg-layer-hover focus-ring"
+                    >
+                      {t.name}
+                    </button>
+                  </li>
                 ))}
-            </datalist>
+              </ul>
+            )}
           </form>
         ) : (
           <button

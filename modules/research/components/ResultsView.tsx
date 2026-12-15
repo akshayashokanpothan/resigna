@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useCreatedDates } from '@/modules/knowledge';
 import { Button } from '@/shared/components/Button';
+import { Select } from '@/shared/components/Input';
 import { useMediaQuery } from '@/shared/hooks/use-media-query';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
@@ -144,17 +145,16 @@ function Filters({
       />
       <label className="flex flex-col gap-1.5">
         <span className="text-2xs font-medium uppercase tracking-wide text-fg-secondary">Date</span>
-        <select
+        <Select
           value={filters.date}
           onChange={(e) => onChange({ ...filters, date: e.target.value as DateRange })}
-          className="h-8 rounded-control border border-border bg-canvas px-2 text-[13px] text-fg focus-ring"
         >
           {DATE_RANGES.map((r) => (
             <option key={r.value} value={r.value}>
               {r.label}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
     </div>
   );
