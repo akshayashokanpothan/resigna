@@ -14,6 +14,11 @@ interface FieldContextValue {
 const FieldContext = createContext<FieldContextValue | null>(null);
 
 /** Used by Input, Textarea and Select to pick up the id, description and invalid state. */
+/** Controls inside a popover (a picker's hour select, say) must not take the surrounding field's id and label. */
+export function FieldControlReset({ children }: { children: React.ReactNode }) {
+  return <FieldContext.Provider value={null}>{children}</FieldContext.Provider>;
+}
+
 export function useFieldControl(): FieldContextValue | null {
   return useContext(FieldContext);
 }

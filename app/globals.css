@@ -440,8 +440,10 @@
   }
 }
 
-/* Date fields open Resigna's own calendar (DateInput), not the browser's. */
-input[type='date']::-webkit-calendar-picker-indicator {
+/* Date and time fields open Resigna's own pickers (DateInput, TimeInput, DateTimeInput). */
+input[type='date']::-webkit-calendar-picker-indicator,
+input[type='datetime-local']::-webkit-calendar-picker-indicator,
+input[type='time']::-webkit-calendar-picker-indicator {
   display: none;
 }
 

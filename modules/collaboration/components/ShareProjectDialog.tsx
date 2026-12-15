@@ -6,6 +6,7 @@ import { Button } from '@/shared/components/Button';
 import { Dialog } from '@/shared/components/Dialog';
 import { Field } from '@/shared/components/Field';
 import { Input } from '@/shared/components/Input';
+import { DateInput } from '@/shared/components/DateInput';
 import { cn } from '@/shared/utils/cn';
 import { collaborationErrorMessage } from '../domain/collaboration-errors';
 import { endOfDayIso, periodSummary } from '../domain/people';
@@ -186,8 +187,7 @@ export function ShareProjectDialog({
               ))}
             </div>
             {choice === 'custom' && (
-              <Input
-                type="date"
+              <DateInput
                 aria-label="End date"
                 value={date}
                 min={new Date().toISOString().slice(0, 10)}
