@@ -105,7 +105,7 @@ test.describe('Transcribe a recording', () => {
 
     const progress = dialog.getByRole('region', { name: 'Transcription progress' });
     await expect(progress).toContainText(
-      'Your workspace has used its 120 free transcription minutes this month.',
+      'Your workspace has used its 120 free transcription minutes this cycle.',
     );
     await expect(progress).toContainText('The paid plan has no limit.');
     // Nothing else ran.
