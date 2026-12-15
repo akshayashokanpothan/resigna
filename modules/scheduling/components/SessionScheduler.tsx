@@ -9,6 +9,7 @@ import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
 import { Field } from '@/shared/components/Field';
 import { Input, Select, Textarea } from '@/shared/components/Input';
+import { DateTimeInput } from '@/shared/components/DateTimeInput';
 import { Notification } from '@/shared/components/Notification';
 import { toast } from '@/shared/utils/toast';
 import { defaultConsentNote } from '../domain/session';
@@ -272,8 +273,7 @@ export function SessionScheduler({
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Date and time" id="session-start">
-              <Input
-                type="datetime-local"
+              <DateTimeInput
                 value={form.startsAt}
                 onChange={(e) => set({ startsAt: e.target.value })}
               />
