@@ -19,8 +19,11 @@ export async function GET(request: Request) {
     return NextResponse.json({ skipped: 'SUPABASE_SECRET_KEY is not set' }, { status: 503 });
   }
   try {
-    const results = await purgeExpiredProjects(createAdminSupabaseClient());
-    return NextResponse.json({ purged: results });
+    const admin = createAdminSupabaseClient();
+    const results = await purgeExpiredProjects(admin);
+    // Usage events are kept 180 days (migration 0052).
+    const { data: analyticsPurged } = await admin.rpc('purge_old_analytics');
+    return NextResponse.json({ purged: results, analyticsPurged: analyticsPurged ?? 0 });
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : String(e) },

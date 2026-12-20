@@ -15,7 +15,7 @@ export const metadata: Metadata = {
  */
 export default function PrivacyPage() {
   return (
-    <PublicPage title="Privacy policy" updated="Last updated 2 December 2026">
+    <PublicPage title="Privacy policy" updated="Last updated 20 December 2026">
       <p>
         {APP_NAME} helps UX researchers turn interviews, notes and other research into evidence,
         themes and design outputs. This page explains what we store, why, who helps us run the
@@ -56,6 +56,37 @@ export default function PrivacyPage() {
         <li>
           <strong>Basic service logs:</strong> request times, errors and rate-limit counters, kept
           so we can keep the service running and secure.
+        </li>
+      </ul>
+
+      <h2>Usage analytics</h2>
+      <p>
+        On the live service we measure how {APP_NAME} is used, so we can fix confusing screens. We
+        run this ourselves; it does not use advertising or third-party tracking tools.
+      </p>
+      <ul>
+        <li>
+          <strong>What we record:</strong> which page was opened (ids are replaced by a
+          placeholder), where on the screen you clicked, repeated rapid clicks, how far you
+          scrolled, your device type, and the time. In the app this is linked to your account so we
+          can see how one person moves through the product.
+        </li>
+        <li>
+          <strong>What we never record:</strong> anything you type, the text of your research, page
+          content, screen recordings, or the words on a button or link.
+        </li>
+        <li>
+          <strong>Website:</strong> we record nothing until you press Accept on the banner. If you
+          decline, or your browser sends Do Not Track, nothing is recorded.
+        </li>
+        <li>
+          <strong>In the app:</strong> you can switch usage data off in Settings → Preferences. Do
+          Not Track is also respected.
+        </li>
+        <li>
+          <strong>Who sees it:</strong> only the {APP_NAME} owner, in a private admin panel. Events
+          are deleted after 180 days, and when you delete your account its events are deleted with
+          it.
         </li>
       </ul>
 
