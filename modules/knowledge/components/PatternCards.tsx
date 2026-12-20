@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ChevronDown,
@@ -90,20 +90,61 @@ export function PatternCards({ projectId, participantLabels, readOnly }: Pattern
     onDismiss: () => actions.dismiss.mutate(s),
   });
 
+  // The cards are folded into one line until asked for, so the themes below stay in view.
+  // New suggestions (after Find patterns or Find gaps) open it.
+  const [open, setOpen] = useState(false);
+  const seen = useRef<number | null>(null);
+  useEffect(() => {
+    if (!signals.isSuccess) return;
+    if (seen.current !== null && list.length > seen.current) setOpen(true);
+    seen.current = list.length;
+  }, [signals.isSuccess, list.length]);
+  const count = (kind: ResearchSignal['kind']) => list.filter((s) => s.kind === kind).length;
+  const summary = [
+    count('pattern') > 0 && plural(count('pattern'), 'pattern'),
+    count('gap') > 0 && plural(count('gap'), 'gap'),
+    count('contradiction') > 0 && plural(count('contradiction'), 'contradiction'),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const intro = status.isLoading
+    ? 'AI suggestions'
+    : !aiOn
+      ? 'AI is off. Turn it on in Settings to look for patterns.'
+      : `${engine.name}${status.data?.plan === 'free' ? ' (free)' : ''} looks for topics that come up in two or more sources, gaps in your evidence and quotes that disagree.`;
+
   return (
     <section aria-label="Patterns" className="border-b border-border">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-border bg-accent-subtle px-4 py-2.5 [&:not(:last-child)]:border-b">
-        <span className="flex min-w-0 items-center gap-2 type-caption text-fg-secondary">
-          <Sparkles size={16} className="shrink-0 text-accent-text" aria-hidden="true" />
-          {status.isLoading
-            ? 'AI suggestions'
-            : !aiOn
-              ? 'AI is off. Turn it on in Settings to look for patterns.'
-              : `${engine.name}${status.data?.plan === 'free' ? ' (free)' : ''} looks for topics that come up in two or more sources, gaps in your evidence and quotes that disagree.`}
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-border bg-accent-subtle px-4 py-2 [&:not(:last-child)]:border-b">
+        {list.length > 0 ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="pattern-cards"
+            onClick={() => setOpen(!open)}
+            title={intro}
+            className="flex min-w-0 items-center gap-2 rounded-xs type-label text-fg focus-ring"
+          >
+            {open ? (
+              <ChevronDown size={14} aria-hidden="true" />
+            ) : (
+              <ChevronRight size={14} aria-hidden="true" />
+            )}
+            <Sparkles size={16} className="shrink-0 text-accent-text" aria-hidden="true" />
+            <span className="truncate">
+              {engine.name} found {plural(list.length, 'suggestion')} to review
+            </span>
+            <span className="truncate font-normal text-fg-secondary">{summary}</span>
+          </button>
+        ) : (
+          <span className="flex min-w-0 items-center gap-2 type-caption text-fg-secondary">
+            <Sparkles size={16} className="shrink-0 text-accent-text" aria-hidden="true" />
+            {intro}
+          </span>
+        )}
         {!readOnly && (
           <span className="flex flex-wrap items-center gap-2">
-            {list.length > 0 && <SuggestionViewToggle />}
+            {open && list.length > 0 && <SuggestionViewToggle />}
             <Button
               size="sm"
               variant="secondary"
@@ -137,15 +178,22 @@ export function PatternCards({ projectId, participantLabels, readOnly }: Pattern
         runKey={gapsRunKey(projectId)}
         className="mx-auto my-3 w-[calc(100%-1.5rem)] max-w-2xl"
       />
-      {list.length > 0 &&
+      {open &&
+        list.length > 0 &&
         (view === 'list' ? (
-          <ul role="list" aria-label="Pattern cards" className={cn('m-3', SUGGESTION_LIST)}>
+          <ul
+            id="pattern-cards"
+            role="list"
+            aria-label="Pattern cards"
+            className={cn('m-3', SUGGESTION_LIST)}
+          >
             {list.map((s) => (
               <PatternRow key={s.id} {...cardProps(s)} />
             ))}
           </ul>
         ) : (
           <ul
+            id="pattern-cards"
             role="list"
             aria-label="Pattern cards"
             className="grid gap-3 p-3 md:grid-cols-2 xl:grid-cols-3"

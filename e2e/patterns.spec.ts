@@ -89,6 +89,8 @@ test.describe('Pattern cards', () => {
     );
     await expect(card.getByRole('link', { name: 'Investigate' })).toBeVisible();
     await page.reload();
+    // The cards are folded into one line after a reload; open them to see the view choice.
+    await patterns.getByRole('button', { name: /suggestions? to review/ }).click();
     await expect(patterns.getByRole('button', { name: 'List' })).toHaveAttribute(
       'aria-pressed',
       'true',
