@@ -15,6 +15,7 @@ import { TeamSettings } from '@/modules/workspace';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { AppearanceSettings } from './AppearanceSettings';
 import { ProfileSettings } from './ProfileSettings';
+import { AboutSettings } from './AboutSettings';
 
 /**
  * Settings content (Linear pattern): one section at a time, chosen in the settings sidebar,
@@ -35,6 +36,8 @@ export function SettingsView() {
         <AppearanceSettings />
       ) : section.id === 'profile' ? (
         <ProfileSettings />
+      ) : section.id === 'about' ? (
+        <AboutSettings />
       ) : section.id === 'integrations' ? (
         <IntegrationsSettings />
       ) : section.id === 'members' ? (

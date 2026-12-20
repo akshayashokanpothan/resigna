@@ -1,5 +1,6 @@
 import {
   Bell,
+  Info,
   Blocks,
   Building2,
   LifeBuoy,
@@ -18,6 +19,7 @@ export type SettingsSectionId =
   | 'profile'
   | 'notifications'
   | 'security'
+  | 'about'
   | 'workspace'
   | 'members'
   | 'billing'
@@ -82,6 +84,12 @@ export const settingsNavGroups: SettingsNavGroup[] = [
         icon: ShieldCheck,
         description: 'Sign-in methods, sessions and devices.',
         comingSoon: true,
+      },
+      {
+        id: 'about',
+        label: 'About',
+        icon: Info,
+        description: 'Who makes Resigna, and where to read more.',
       },
     ],
   },

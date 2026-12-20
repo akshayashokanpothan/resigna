@@ -46,6 +46,17 @@ export default function AboutPage() {
                 'Sign in and use the feedback option inside the app to reach the team.'
               )}
             </p>
+            <div className="mt-20 border-t border-border/60 pt-12">
+              <p className="text-sm text-fg-secondary">Researched, designed and developed by</p>
+              <p className="mt-3 text-4xl font-semibold leading-[1.05] tracking-[-0.04em] sm:text-6xl">
+                <a
+                  href="https://akshayashokanpothan.com"
+                  className="underline-offset-8 hover:underline"
+                >
+                  Akshay Ashokan Pothan
+                </a>
+              </p>
+            </div>
             <CtaPair />
           </div>
         </section>
