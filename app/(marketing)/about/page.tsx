@@ -28,10 +28,7 @@ export default function AboutPage() {
                 AI helps with the sorting and drafting, but it only ever suggests, and it always
                 shows its evidence.
               </p>
-              <p>
-                {APP_NAME} is built in India for researchers, designers and product teams, and your
-                data is stored in Mumbai.
-              </p>
+              <p>{APP_NAME} is built in India for researchers, designers and product teams.</p>
             </div>
             <h2 className="mt-14 text-xl font-semibold">Contact</h2>
             <p className="mt-2 text-fg-secondary">

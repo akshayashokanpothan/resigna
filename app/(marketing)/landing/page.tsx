@@ -224,8 +224,8 @@ export default function LandingPage() {
                 'Audio is turned into text in your browser. Recordings are not uploaded for transcription.',
               ],
               [
-                'Data stays in Mumbai',
-                'Your research is stored in India. The privacy page says exactly what we keep and why.',
+                'Your research stays private',
+                'It is private to your workspace and protected by sign-in and access rules. The privacy page says exactly what we keep and why.',
               ],
               [
                 'You stay in control',

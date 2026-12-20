@@ -90,7 +90,10 @@ export default function PrivacyPage() {
       <h2>Who helps us run {APP_NAME}</h2>
       <p>We use a small number of providers to host and run the service:</p>
       <ul>
-        <li>Supabase, for the database, sign-in and file storage (hosted in Mumbai, India).</li>
+        <li>
+          Supabase, for the database, sign-in and file storage (hosted on secure cloud
+          infrastructure).
+        </li>
         <li>Vercel, for hosting the web app and the plugin API.</li>
         <li>Resend, for sign-in and notification emails.</li>
         <li>Inngest, for running background jobs.</li>
