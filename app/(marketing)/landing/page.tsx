@@ -213,7 +213,7 @@ export default function LandingPage() {
 
         {/* Pricing */}
         <section className="mx-auto max-w-[1920px] px-6 lg:px-12 xl:px-16 pt-28">
-          <SectionHeading title="Simple pricing." muted="In rupees, GST included." />
+          <SectionHeading title="Simple pricing." muted="Start free, upgrade when you need more." />
           <div className="mt-12">
             <PricingTable />
           </div>

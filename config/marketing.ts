@@ -77,7 +77,7 @@ export const MARKETING_PLANS: readonly MarketingPlan[] = [
     name: 'Pro',
     price: '₹799',
     unit: 'per seat / month',
-    yearly: '₹7,990 a year, two months free',
+    yearly: 'Billed yearly: two months free',
     blurb: 'For researchers who work with AI drafts every week.',
     cta: 'Start 7-day trial',
     highlight: true,
@@ -94,7 +94,7 @@ export const MARKETING_PLANS: readonly MarketingPlan[] = [
     name: 'Atlas',
     price: '₹1,499',
     unit: 'per seat / month',
-    yearly: '₹14,990 a year, two months free',
+    yearly: 'Billed yearly: two months free',
     blurb: 'For teams that build knowledge across many studies.',
     cta: 'Start 7-day trial',
     features: [
@@ -128,7 +128,7 @@ export const MARKETING_FAQ = [
     a: 'No. Viewers are free on every plan, so stakeholders can read the research without a licence.',
   },
   {
-    q: 'Do prices include GST?',
-    a: 'Yes. Prices are in rupees, GST included, per seat per month. Yearly billing gives two months free.',
+    q: 'How does billing work?',
+    a: 'Plans are billed per seat, monthly or yearly, and yearly billing gives two months free. Taxes are shown at checkout.',
   },
 ] as const;
