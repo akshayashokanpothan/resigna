@@ -74,3 +74,15 @@ export function MiroLogo({ className }: LogoProps) {
     </svg>
   );
 }
+
+export function LinearLogo({ className }: LogoProps) {
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+      <rect width="48" height="48" rx="11" fill="#5E6AD2" />
+      <path
+        fill="#fff"
+        d="M10.3 28.4a15 15 0 0 0 9.3 9.3zm-.7-4.2 14.2 14.2c1.4-.2 2.7-.6 3.9-1.2L10.8 20.3a14.6 14.6 0 0 0-1.2 3.9zm2.2-7.2 19.2 19.2c1-.7 1.9-1.5 2.7-2.4L14.2 14.3c-.9.8-1.7 1.7-2.4 2.7zm4.4-5.3 17 17c.9-.8 1.7-1.7 2.4-2.7L19.7 8.6a15 15 0 0 0-3.5 3.1zm6.9-2.6 11.4 11.4A15 15 0 0 0 24.1 9.1z"
+      />
+    </svg>
+  );
+}

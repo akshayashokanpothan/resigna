@@ -1,4 +1,4 @@
--- Migration: 0050_insight_tickets
+-- Migration: 0051_insight_tickets
 -- Roadmap Phase 9d. A researcher turns an insight into a ticket in an issue
 -- tracker (Linear now, Jira later) and sees its status on the insight.
 --
