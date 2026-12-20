@@ -7,17 +7,15 @@ import { useCurrentUser } from '@/modules/auth';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { Button } from '@/shared/components/Button';
-import { Checkbox, Radio, RadioGroup, Switch } from '@/shared/components/Choice';
+import { Radio, RadioGroup, Switch } from '@/shared/components/Choice';
 import { Field } from '@/shared/components/Field';
 import { Input } from '@/shared/components/Input';
 import { Notification } from '@/shared/components/Notification';
 import { Skeleton } from '@/shared/components/Skeleton';
 import { toast } from '@/shared/utils/toast';
 import { loadAISettings, saveAISettings, spendThisMonth } from '../repositories/ai.repository';
-import { AI_ENGINES, EARLY_ACCESS_ENGINE } from '../engine';
+import { AI_ENGINES } from '../engine';
 
-/** Whether this server can run early-access AI (it has the engine's key). */
-const EARLY_ACCESS_AVAILABLE = process.env.NEXT_PUBLIC_EARLY_ACCESS_AI === '1';
 import type { DeepMode, WorkspacePlan } from '../types';
 
 const key = (workspaceId: string) => ['ai-settings', workspaceId] as const;
@@ -60,11 +58,10 @@ export function AISettingsPanel() {
 
   return (
     <AISettingsForm
-      key={`${settings.data.aiEnabled}-${settings.data.monthlyCapUsd}-${settings.data.earlyAccessAi}-${settings.data.deepMode}`}
+      key={`${settings.data.aiEnabled}-${settings.data.monthlyCapUsd}-${settings.data.deepMode}`}
       workspaceId={workspaceId}
       initialEnabled={settings.data.aiEnabled}
       initialCap={settings.data.monthlyCapUsd}
-      initialEarlyAccess={settings.data.earlyAccessAi}
       initialDeepMode={settings.data.deepMode}
       hasDeepRuns={settings.data.deepRunsLimit !== null}
       spend={settings.data.spend}
@@ -78,7 +75,6 @@ function AISettingsForm({
   workspaceId,
   initialEnabled,
   initialCap,
-  initialEarlyAccess,
   initialDeepMode,
   hasDeepRuns,
   spend,
@@ -88,16 +84,13 @@ function AISettingsForm({
   workspaceId: string;
   initialEnabled: boolean;
   initialCap: number;
-  initialEarlyAccess: boolean;
   initialDeepMode: DeepMode;
   hasDeepRuns: boolean;
   spend: number;
   plan: WorkspacePlan;
   onSaved: () => void;
 }) {
-  const [earlyAccess, setEarlyAccess] = useState(initialEarlyAccess);
-  const [consented, setConsented] = useState(false);
-  const engine = earlyAccess ? EARLY_ACCESS_ENGINE : AI_ENGINES[plan];
+  const engine = AI_ENGINES[plan];
   const { user } = useCurrentUser();
   const [enabled, setEnabled] = useState(initialEnabled);
   const [cap, setCap] = useState(String(initialCap));
@@ -110,7 +103,6 @@ function AISettingsForm({
           workspaceId,
           aiEnabled: enabled,
           monthlyCapUsd: Number(cap),
-          earlyAccessAi: earlyAccess,
           deepMode,
         },
         user!.id,
@@ -126,8 +118,6 @@ function AISettingsForm({
       ),
   });
 
-  // Turning early-access AI on needs the consent box ticked; keeping it on does not.
-  const needsConsent = earlyAccess && !initialEarlyAccess && !consented;
   const capNumber = Number(cap);
   const capInvalid =
     cap.trim() === '' || !Number.isFinite(capNumber) || capNumber < 0 || capNumber > 10000;
@@ -166,43 +156,10 @@ function AISettingsForm({
 
       <Switch
         label="Allow AI in this workspace"
-        description="AI only reads evidence that passes your consent rules: never participants who withdrew, and participants with limited or pending consent, or sensitive sources, only where a study allows it. It sees participant codes, never names."
+        description="AI only reads evidence that passes your consent rules: never participants who withdrew, and participants with limited or pending consent, or sensitive sources, only where a study allows it. It sees participant codes, never names. On a paid plan, Motif sends that text to its AI provider, a company outside Resigna (named on our Privacy page)."
         checked={enabled}
         onCheckedChange={setEnabled}
       />
-
-      {EARLY_ACCESS_AVAILABLE && (
-        <div className="flex flex-col gap-3">
-          <Switch
-            label="Use Motif (early access)"
-            description="Better suggestions from an AI model instead of Resigna Basic's word rules. Off by default."
-            checked={earlyAccess}
-            onCheckedChange={(on) => {
-              setEarlyAccess(on);
-              setConsented(false);
-            }}
-          />
-          {earlyAccess && !initialEarlyAccess && (
-            <Notification tone="warning" title="Before you turn this on">
-              <p>
-                Motif sends text from your sources to its AI provider, a company outside Resigna
-                (named on our Privacy page). Only text that passes your consent rules is sent: never
-                participants who withdrew, and participants with limited or pending consent, or
-                sensitive sources, only where a study allows it. It sees participant codes, never
-                names. It is an early-access engine, so suggestions can be wrong; nothing is saved
-                until a person accepts it. You can turn it off at any time.
-              </p>
-              <div className="mt-2">
-                <Checkbox
-                  label={`I am allowed to share this workspace's research text with Motif's AI provider.`}
-                  checked={consented}
-                  onChange={(e) => setConsented(e.target.checked)}
-                />
-              </div>
-            </Notification>
-          )}
-        </div>
-      )}
 
       {hasDeepRuns && (
         <RadioGroup legend="When a task needs deeper thinking">
@@ -223,7 +180,7 @@ function AISettingsForm({
         </RadioGroup>
       )}
 
-      {(plan === 'paid' || earlyAccess) && (
+      {plan === 'paid' && (
         <Field
           id="ai-cap"
           label="Monthly AI limit (US dollars)"
@@ -248,7 +205,7 @@ function AISettingsForm({
           type="submit"
           isLoading={save.isPending}
           loadingText="Saving…"
-          disabled={capInvalid || needsConsent}
+          disabled={capInvalid}
         >
           Save AI settings
         </Button>
