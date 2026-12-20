@@ -1,4 +1,4 @@
--- Migration: 0051_admin_analytics
+-- Migration: 0052_admin_analytics
 -- Admin panel v1: first-party product analytics (production only) and the platform-admin role.
 --
 --   * platform_admins: the people who may open /admin. Not a workspace role. No client can read or
