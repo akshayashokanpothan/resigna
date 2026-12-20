@@ -16,6 +16,7 @@ import { ROUTES } from '@/shared/constants/routes';
 import { buttonVariants } from '@/shared/components/Button';
 import { HeroShot } from '../_components/HeroShot';
 import { TraceDemo } from '../_components/TraceDemo';
+import { LensMark } from '../_components/LensMark';
 import { PricingTable } from '../_components/PricingTable';
 import { CtaPair, Glow, MarketingShell, SectionHeading } from '../_components/MarketingShell';
 
@@ -82,6 +83,29 @@ export default function LandingPage() {
           </div>
         </section>
 
+        {/* Lens announcement */}
+        <section className="mx-auto mt-10 max-w-[1920px] px-6 lg:px-12 xl:px-16">
+          <a
+            href={new URL(ROUTES.lens, LANDING_URL).href}
+            className="group flex flex-col items-start gap-6 rounded-card border border-border bg-surface p-6 transition-colors hover:border-border-strong sm:flex-row sm:items-center sm:p-8"
+          >
+            <LensMark className="size-24 shrink-0 sm:size-28" />
+            <div className="flex-1">
+              <span className="inline-flex items-center gap-2 rounded-pill border border-accent-border bg-accent-subtle px-3 py-1 text-xs text-accent-text">
+                Coming soon
+              </span>
+              <h2 className="mt-3 text-2xl font-semibold tracking-[-0.03em]">
+                Lens: see what your users see, before they do.
+              </h2>
+              <p className="mt-1.5 max-w-2xl text-[15px] leading-6 text-fg-secondary">
+                A design quality agent from Resigna that audits your product end to end and ranks
+                what to fix first.
+              </p>
+            </div>
+            <span className="text-sm text-accent-text group-hover:underline">Learn more</span>
+          </a>
+        </section>
+
         {/* Works with */}
         <section
           aria-label="Works with"
@@ -103,7 +127,7 @@ export default function LandingPage() {
             title="Build on a shared foundation."
             muted="One place for the whole research trail."
           />
-          <ol className="mt-12 grid gap-8 border-t border-border/60 pt-6 sm:grid-cols-2 lg:grid-cols-4">
+          <ol className="mt-12 grid gap-8 border-t border-border/60 pt-6 sm:grid-cols-2 lg:grid-cols-5">
             {MARKETING_STEPS.map((s) => (
               <li key={s.n}>
                 <p className="font-mono text-xs text-accent-text">{s.n}</p>
@@ -152,6 +176,9 @@ export default function LandingPage() {
                     className="-ml-2 -mt-5 w-[130%] max-w-none"
                   />
                 </div>
+                <p className="border-t border-border px-6 py-2.5 text-xs text-fg-secondary">
+                  Sample project, invented data
+                </p>
               </article>
             ))}
           </div>
@@ -166,7 +193,9 @@ export default function LandingPage() {
           <div className="mt-12">
             <TraceDemo />
           </div>
-          <p className="mt-3 type-caption text-fg-secondary">Illustration with example research.</p>
+          <p className="mt-3 type-caption text-fg-secondary">
+            Sample data: invented quotes, not real participants.
+          </p>
         </section>
 
         {/* Engines */}
@@ -229,7 +258,7 @@ export default function LandingPage() {
         <section className="mx-auto max-w-3xl px-6 pt-28">
           <SectionHeading title="Questions" className="text-3xl sm:text-3xl" />
           <div className="mt-8 divide-y divide-border/60 border-y border-border/60">
-            {MARKETING_FAQ.map((f) => (
+            {MARKETING_FAQ.slice(0, 4).map((f) => (
               <details key={f.q} className="group py-4">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[15px] font-medium focus-ring">
                   {f.q}
@@ -244,6 +273,20 @@ export default function LandingPage() {
               </details>
             ))}
           </div>
+          <p className="mt-4 text-sm text-fg-secondary">
+            More answers on{' '}
+            <a href={pricing} className="text-accent-text underline-offset-4 hover:underline">
+              the pricing page
+            </a>{' '}
+            and{' '}
+            <a
+              href={new URL(ROUTES.support, LANDING_URL).href}
+              className="text-accent-text underline-offset-4 hover:underline"
+            >
+              Support
+            </a>
+            .
+          </p>
         </section>
 
         {/* Closing */}

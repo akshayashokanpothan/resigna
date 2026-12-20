@@ -32,6 +32,7 @@ export const PUBLIC_PAGES: readonly string[] = [
   ROUTES.forTeams,
   ROUTES.forStudents,
   ROUTES.support,
+  ROUTES.lens,
 ];
 
 export type HostRoute =

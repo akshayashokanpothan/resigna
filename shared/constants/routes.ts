@@ -29,6 +29,7 @@ export const ROUTES = {
   forTeams: '/for-teams',
   forStudents: '/for-students',
   support: '/support',
+  lens: '/lens',
   projects: '/projects',
   /** Projects deleted in the last 30 days (migration 0028). */
   projectsTrash: '/projects?view=trash',

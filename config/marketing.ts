@@ -6,16 +6,21 @@
 export const MARKETING_STEPS = [
   {
     n: '01',
-    title: 'Collect',
-    text: 'Interviews, transcripts, notes and survey exports in one place.',
+    title: 'Plan',
+    text: 'A study planner and interview guide, and sessions scheduled on Google Meet.',
   },
-  { n: '02', title: 'Organise', text: 'Group quotes into themes on a board you can inspect.' },
   {
-    n: '03',
+    n: '02',
+    title: 'Collect',
+    text: 'Interviews, recordings, transcripts, notes and survey exports in one place.',
+  },
+  { n: '03', title: 'Organise', text: 'Group quotes into themes on a board you can inspect.' },
+  {
+    n: '04',
     title: 'Understand',
     text: 'Insights that show how sure they are and which quotes back them.',
   },
-  { n: '04', title: 'Act', text: 'Personas, How Might We questions and FigJam sync.' },
+  { n: '05', title: 'Act', text: 'Personas, How Might We questions and FigJam sync.' },
 ] as const;
 
 export const MARKETING_ENGINES = [
