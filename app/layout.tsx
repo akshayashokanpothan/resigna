@@ -2,7 +2,9 @@ import type { Metadata, Viewport } from 'next';
 import { preconnect } from 'react-dom';
 import { env } from '@/config/env';
 import { IBM_Plex_Mono, Inter } from 'next/font/google';
+import { Suspense } from 'react';
 import { Providers } from '@/providers';
+import { AnalyticsTracker } from '@/modules/analytics';
 import { siteConfig } from '@/config/site';
 import { brandPalette } from '@/shared/theme/colors';
 import { IS_BETA } from '@/shared/constants/release';
@@ -81,6 +83,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {IS_BETA && <BetaStrip />}
         <Providers>{children}</Providers>
+        <Suspense fallback={null}>
+          <AnalyticsTracker />
+        </Suspense>
       </body>
     </html>
   );

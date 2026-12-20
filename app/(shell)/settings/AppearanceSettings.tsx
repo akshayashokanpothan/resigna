@@ -12,6 +12,7 @@ import { useThemeChoice } from '@/shared/theme/use-theme-choice';
 import { useAppearanceStore, type LayoutDensity } from '@/stores/appearance.store';
 import { useSidebarStore } from '@/stores/sidebar.store';
 import { useWhatsNewStore } from '@/stores/whats-new.store';
+import { AnalyticsSwitch } from '@/modules/analytics/AnalyticsSetting';
 import { SettingsGroup, SettingsRow } from './SettingsRows';
 
 const LAYOUTS: { value: LayoutDensity; label: string; description: string }[] = [
@@ -217,6 +218,12 @@ export function AppearanceSettings() {
             checked={showWhatsNew}
             onCheckedChange={(on) => markSeen(on ? null : (latestRelease?.id ?? null))}
           />
+        </SettingsRow>
+        <SettingsRow
+          label="Usage data"
+          description="Share anonymous page views and click positions so we can improve Resigna. We never record what you type or your research. Saved in this browser."
+        >
+          <AnalyticsSwitch />
         </SettingsRow>
       </SettingsGroup>
 
