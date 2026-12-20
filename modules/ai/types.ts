@@ -136,9 +136,7 @@ export interface WorkspaceAISettings {
   monthlyCapUsd: number;
   inferenceRegion: 'global' | 'us';
   enabledAt: string | null;
-  /** An owner or admin turned on the Sarvam early-access engine, after the consent note. */
-  earlyAccessAi: boolean;
-  /** Free gets Resigna Basic (rule-based, no cost); paid gets Claude when the server has a key. */
+  /** Free gets Resigna Basic (rule-based, no cost); paid (trial, Pro, Atlas) gets Motif. */
   plan: WorkspacePlan;
   /** What to do when a task needs deeper thinking: ask the person first, or switch on its own. */
   deepMode: DeepMode;
@@ -153,11 +151,10 @@ export type DeepMode = 'ask' | 'auto';
 export type WorkspacePlan = 'free' | 'paid';
 
 export const DEFAULT_AI_SETTINGS: Omit<WorkspaceAISettings, 'workspaceId'> = {
-  aiEnabled: false,
+  aiEnabled: true,
   monthlyCapUsd: 5,
   inferenceRegion: 'global',
   enabledAt: null,
-  earlyAccessAi: false,
   plan: 'free',
   deepMode: 'ask',
   deepRunsLimit: null,

@@ -96,10 +96,11 @@ export default function PrivacyPage() {
         <li>Inngest, for running background jobs.</li>
         <li>
           An AI model provider, only when you use AI features that need one. The free plan uses{' '}
-          {APP_NAME} Basic, which runs on our own servers without an outside AI provider. Motif, our
-          early-access AI engine, is built on Sarvam (India), so text that passes your consent rules
-          is sent to Sarvam when your workspace turns Motif on. Paid-plan engines run on models from
-          Anthropic (Claude), who process it only to return suggestions to you.
+          {APP_NAME} Basic, which runs on our own servers without an outside AI provider. Paid plans
+          (including the trial) run on Motif, our AI engine, which is built on Sarvam (India), so
+          text that passes your consent rules is sent to Sarvam when AI is allowed in your
+          workspace. For deeper tasks a paid workspace can use Chorus, which runs on models from
+          Anthropic (Claude). Both process the text only to return suggestions to you.
         </li>
       </ul>
       <p>They process data only to provide their service to us.</p>
