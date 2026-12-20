@@ -92,7 +92,7 @@ export function AIActionBar({ projectId, sourceId, onRan, evidenceCount = 0 }: A
           </span>
         )}
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" data-tour="evidence-find">
         {runButton(
           'evidence',
           hasEvidence ? 'Find more evidence' : 'Find evidence',

@@ -30,6 +30,7 @@ export function FirstRunChecklist({ steps, done, total, onHide }: FirstRunCheckl
       role="region"
       padding="none"
       className="overflow-hidden"
+      data-tour="home-guide"
     >
       <div className="flex items-start justify-between gap-4 px-5 pt-4 pb-3">
         <div className="flex min-w-0 flex-col gap-1">
@@ -108,6 +109,7 @@ export function FirstRunChecklist({ steps, done, total, onHide }: FirstRunCheckl
                 (s.href ? (
                   <Link
                     href={s.href}
+                    data-tour={isNext ? 'home-doit' : undefined}
                     className={buttonVariants({
                       variant: isNext ? 'primary' : 'secondary',
                       size: 'sm',
@@ -121,6 +123,7 @@ export function FirstRunChecklist({ steps, done, total, onHide }: FirstRunCheckl
                   <button
                     type="button"
                     onClick={openCreate}
+                    data-tour={isNext ? 'home-doit' : undefined}
                     className={buttonVariants({
                       variant: isNext ? 'primary' : 'secondary',
                       size: 'sm',

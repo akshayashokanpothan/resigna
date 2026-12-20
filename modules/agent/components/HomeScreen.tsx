@@ -177,11 +177,15 @@ export function HomeScreen() {
             <h2 className="type-heading-lg text-fg">{title}</h2>
             <p className="text-sm text-fg-secondary">{status}</p>
           </div>
-          <div className="w-full lg:max-w-[520px]">
+          <div className="w-full lg:max-w-[520px]" data-tour="home-ask">
             <AskBox projects={projects} onAsk={askAndOpen} size="md" />
           </div>
         </div>
-        {guide && firstRun.next && <NextStepChip step={firstRun.next} />}
+        {guide && firstRun.next && (
+          <div className="w-fit max-w-full" data-tour="home-next">
+            <NextStepChip step={firstRun.next} />
+          </div>
+        )}
 
         {guide && (
           <FirstRunChecklist
@@ -192,7 +196,10 @@ export function HomeScreen() {
           />
         )}
 
-        <div className="overflow-hidden rounded-card border border-border bg-surface">
+        <div
+          className="overflow-hidden rounded-card border border-border bg-surface"
+          data-tour="home-needs"
+        >
           <section aria-label="Suggested next steps">
             <h3 className={sectionTitle}>
               Needs you

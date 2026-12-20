@@ -1,6 +1,7 @@
 import {
   Bell,
   Info,
+  BookOpen,
   Blocks,
   Building2,
   LifeBuoy,
@@ -17,6 +18,7 @@ import {
 export type SettingsSectionId =
   | 'preferences'
   | 'profile'
+  | 'howto'
   | 'notifications'
   | 'security'
   | 'about'
@@ -64,6 +66,12 @@ export const settingsNavGroups: SettingsNavGroup[] = [
         label: 'Profile',
         icon: UserRound,
         description: 'Your name and the email you sign in with.',
+      },
+      {
+        id: 'howto',
+        label: 'How to use',
+        icon: BookOpen,
+        description: 'Replay the tour or read a short guide on any feature.',
       },
       {
         id: 'issues',
