@@ -147,17 +147,20 @@ export function ThemeBoard({ projectId, participantLabels, readOnly }: ThemeBoar
       aria-label="Themes actions"
       className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-accent-subtle px-4 py-2.5"
     >
-      <span className="flex min-w-0 items-center gap-2 type-caption text-fg-secondary">
+      {/* One row with the buttons: the sentence shortens instead of pushing them to a second line. */}
+      <span className="flex min-w-0 flex-1 basis-56 items-center gap-2 type-caption text-fg-secondary">
         <Sparkles size={16} className="shrink-0 text-accent-text" aria-hidden="true" />
-        {status.isLoading
-          ? 'AI suggestions'
-          : !aiOn
-            ? 'AI is off. Turn it on in Settings to get theme suggestions.'
-            : `${engine.name}${status.data?.plan === 'free' ? ' (free)' : ''} ${
-                sorting
-                  ? 'sorts new observations into your themes, or suggests new ones.'
-                  : 'groups unsorted observations that share tags or words.'
-              }`}
+        <span className="truncate">
+          {status.isLoading
+            ? 'AI suggestions'
+            : !aiOn
+              ? 'AI is off. Turn it on in Settings to get theme suggestions.'
+              : `${engine.name}${status.data?.plan === 'free' ? ' (free)' : ''} ${
+                  sorting
+                    ? 'sorts new observations into your themes, or suggests new ones.'
+                    : 'groups unsorted observations that share tags or words.'
+                }`}
+        </span>
       </span>
       <div className="flex flex-wrap items-center gap-2">
         <div
