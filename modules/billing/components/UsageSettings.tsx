@@ -107,7 +107,7 @@ export function UsageSettings() {
 
   const { cycle, ai, spend, runs, minutes } = usage.data;
   const isFree = summary.data.effectivePlan === 'free';
-  const aiOn = !isFree || ai.earlyAccessAi;
+  const aiOn = !isFree;
   const onTrial = summary.data.status === 'trialing' && !isFree;
   const prompt = upgradePrompt(summary.data.effectivePlan, onTrial);
 

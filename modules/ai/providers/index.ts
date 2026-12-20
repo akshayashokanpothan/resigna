@@ -15,14 +15,13 @@ import { deepRunsLeft } from '../deep';
 /**
  * The engine for a run. With AI_PROVIDER=sarvam, openai, gemini or claude (and that
  * engine's API key) set, never on production, every workspace uses it, so Beta
- * can be tested on it. A workspace whose owner turned on early-access AI (after the
- * consent note) runs on Sarvam when the server has SARVAM_API_KEY, on any build.
- * Otherwise paid workspaces get Claude when the server has
+ * can be tested on it. Paid workspaces (trial, Pro, Atlas) run on Motif (Sarvam) when the server has
+ * SARVAM_API_KEY, on any build; without it they get Claude when the server has
  * ANTHROPIC_API_KEY; everyone else (and paid workspaces on a server without a
  * key) gets Resigna Basic, the free rule-based engine.
  */
 export function getAIProvider(
-  settings: Pick<WorkspaceAISettings, 'inferenceRegion' | 'plan' | 'earlyAccessAi'> &
+  settings: Pick<WorkspaceAISettings, 'inferenceRegion' | 'plan'> &
     Partial<Pick<WorkspaceAISettings, 'deepMode' | 'deepRunsLimit' | 'deepRunsUsed'>>,
   env: Record<string, string | undefined> = process.env,
 ): AIProvider {
@@ -56,7 +55,7 @@ function withChorus(
 }
 
 function standardProvider(
-  settings: Pick<WorkspaceAISettings, 'inferenceRegion' | 'plan' | 'earlyAccessAi'>,
+  settings: Pick<WorkspaceAISettings, 'inferenceRegion' | 'plan'>,
   env: Record<string, string | undefined>,
 ): AIProvider {
   const beta = betaEngineOf(env);
@@ -77,7 +76,7 @@ function standardProvider(
   }
 
   const sarvamKey = env.SARVAM_API_KEY?.trim();
-  if (settings.earlyAccessAi && sarvamKey) {
+  if (settings.plan === 'paid' && sarvamKey) {
     const models: Partial<Record<ModelTier, string>> = {};
     if (env.SARVAM_MODEL_FAST) models.fast = env.SARVAM_MODEL_FAST;
     if (env.SARVAM_MODEL_BALANCED) models.balanced = env.SARVAM_MODEL_BALANCED;
