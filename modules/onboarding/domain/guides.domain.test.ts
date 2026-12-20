@@ -35,8 +35,4 @@ describe('tour stops', () => {
     expect(tourScreen('/settings')).toBeNull();
     expect(stopsForScreen('home').length).toBeGreaterThan(0);
   });
-
-  it('keeps pill labels short', () => {
-    for (const s of TOUR_STOPS) expect(s.label.length).toBeLessThanOrEqual(28);
-  });
 });

@@ -7,7 +7,6 @@ import { ChevronDown, Play, Search } from 'lucide-react';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { buttonVariants } from '@/shared/components/Button';
 import { EmptyState } from '@/shared/components/EmptyState';
-import { IS_BETA } from '@/shared/constants/release';
 import { cn } from '@/shared/utils/cn';
 import { useOnboardingStore } from '@/stores/onboarding.store';
 import { useTourStore } from '@/stores/tour.store';
@@ -23,8 +22,6 @@ export function HowToUse() {
   const [query, setQuery] = useState('');
   const [stage, setStage] = useState<GuideStage | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const style = useTourStore((s) => s.style);
-  const setStyle = useTourStore((s) => s.setStyle);
   const requestReplay = useTourStore((s) => s.requestReplay);
   const setHidden = useOnboardingStore((s) => s.setHidden);
   const hidden = useOnboardingStore((s) => !!workspace && !!s.hiddenByWorkspace[workspace.id]);
@@ -172,30 +169,6 @@ export function HowToUse() {
           </button>
         )}
       </div>
-
-      {IS_BETA && (
-        <div className="rounded-card border border-dashed border-accent-border px-4 py-3 text-[13px] text-fg-secondary">
-          <p className="font-medium text-fg">Beta only: compare the two tour styles</p>
-          <div className="mt-2 flex gap-2" role="group" aria-label="Tour style">
-            {(['pills', 'spotlight'] as const).map((s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={style === s}
-                onClick={() => setStyle(s)}
-                className={cn(
-                  'h-8 rounded-control border px-3 text-[13px] focus-ring',
-                  style === s
-                    ? 'border-accent-border bg-accent-subtle text-accent-text'
-                    : 'border-border text-fg-secondary hover:bg-layer-hover',
-                )}
-              >
-                {s === 'pills' ? 'Version 1: pills' : 'Version 2: spotlight'}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }
