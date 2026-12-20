@@ -184,7 +184,7 @@ export function MarketingShell({ children }: { children: ReactNode }) {
           <div className="space-y-3">
             <Logo height={20} />
             <p className="max-w-xs leading-6">
-              Research you can trace. Built in India, with your data stored in Mumbai.
+              Research you can trace, from every insight back to the person who said it.
             </p>
           </div>
           {FOOTER.map((col) => (
