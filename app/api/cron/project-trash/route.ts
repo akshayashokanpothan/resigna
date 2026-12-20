@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   try {
     const admin = createAdminSupabaseClient();
     const results = await purgeExpiredProjects(admin);
-    // Usage events are kept 180 days (migration 0051).
+    // Usage events are kept 180 days (migration 0052).
     const { data: analyticsPurged } = await admin.rpc('purge_old_analytics');
     return NextResponse.json({ purged: results, analyticsPurged: analyticsPurged ?? 0 });
   } catch (e) {
