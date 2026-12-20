@@ -58,6 +58,16 @@ function describe(target: Element): string {
     return 'field';
   }
   const interactive = target.closest('button, a, [role]') ?? target;
+  // The app's own fixed controls (sidebar, settings menu, page actions) are marked
+  // data-track-text, so their label is safe to record. Everything else stays tag-only.
+  if (interactive.closest('[data-track-text]')) {
+    const label = (interactive.textContent ?? '')
+      .replace(/[^A-Za-z .&-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 40);
+    if (label) return label;
+  }
   const role = interactive.getAttribute('role');
   const name = interactive.tagName.toLowerCase();
   return (role ? `${name}[${role}]` : name).slice(0, 60);

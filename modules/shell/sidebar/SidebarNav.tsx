@@ -21,13 +21,13 @@ export function SidebarNav() {
   const isCollapsed = useSidebarCollapsed();
   if (isCollapsed) {
     return (
-      <nav aria-label="Primary navigation">
+      <nav aria-label="Primary navigation" data-track-text>
         <NavList items={[...primaryNavItems, ...workspaceNavItems]} />
       </nav>
     );
   }
   return (
-    <nav aria-label="Primary navigation">
+    <nav aria-label="Primary navigation" data-track-text>
       <NavList items={primaryNavItems} />
       <SidebarSection title="Workspace">
         <NavList items={workspaceNavItems} />

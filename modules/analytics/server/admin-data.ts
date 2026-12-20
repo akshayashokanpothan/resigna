@@ -56,6 +56,8 @@ export interface UserTimeline {
     kind: string;
     path: string;
     element: string | null;
+    x_pct: number | null;
+    y_px: number | null;
   }[];
 }
 

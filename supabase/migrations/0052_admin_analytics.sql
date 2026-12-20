@@ -277,9 +277,9 @@ begin
             group by session_id order by min(created_at) desc limit 20) s), '[]'::jsonb),
     'events', coalesce((
       select jsonb_agg(t order by t.created_at desc)
-      from (select created_at, session_id, kind, path, element, scroll_pct, name
+      from (select created_at, session_id, kind, path, element, x_pct, y_px, scroll_pct, name
             from public.analytics_events where user_id = p_user and kind <> 'scroll'
-            order by created_at desc limit 300) t), '[]'::jsonb)
+            order by created_at desc limit 1500) t), '[]'::jsonb)
   ) into v_out;
   return v_out;
 end;

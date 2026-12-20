@@ -16,7 +16,7 @@ export function Topbar() {
       <div className="flex min-w-0 items-center">
         <Breadcrumbs />
       </div>
-      <div id={ACTIONS_SLOT_ID} className="flex shrink-0 items-center gap-1" />
+      <div id={ACTIONS_SLOT_ID} data-track-text className="flex shrink-0 items-center gap-1" />
     </header>
   );
 }
