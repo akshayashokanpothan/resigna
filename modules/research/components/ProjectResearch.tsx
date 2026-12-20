@@ -161,6 +161,7 @@ export function ProjectResearch({ projectId, readOnly = false, overview }: Proje
       size="sm"
       variant="ghost"
       leadingIcon={FilePlus2}
+      data-tour="sources-add"
       onClick={() => setSourceOpen(true)}
       disabled={studyList.length === 0}
       title={studyList.length === 0 ? 'Create a study first' : undefined}

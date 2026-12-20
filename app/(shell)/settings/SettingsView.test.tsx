@@ -10,6 +10,7 @@ vi.mock('@/modules/integrations', () => ({ IntegrationsSettings: () => null }));
 vi.mock('@/modules/billing', () => ({ BillingSettings: () => null, UsageSettings: () => null }));
 vi.mock('@/modules/feedback', () => ({ IssueReportsSettings: () => null }));
 vi.mock('@/modules/workspace', () => ({ TeamSettings: () => null }));
+vi.mock('@/modules/onboarding', () => ({ HowToUse: () => null }));
 vi.mock('./AppearanceSettings', () => ({ AppearanceSettings: () => null }));
 vi.mock('./ProfileSettings', () => ({ ProfileSettings: () => null }));
 

@@ -6,6 +6,8 @@ import { Sidebar, Topbar, CommandPalette } from '@/modules/shell';
 import { CreateProjectDialog } from '@/modules/projects';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { TrialOffer } from '@/modules/billing';
+import { TourLayer } from '@/modules/onboarding';
+import { useTourStore } from '@/stores/tour.store';
 import { DeepChoiceHost } from '@/modules/ai';
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary';
 import { AppSplash } from '@/shared/components/AppSplash';
@@ -31,6 +33,7 @@ export default function ShellLayout({ children }: { children: React.ReactNode })
     void useSuggestionViewStore.persist.rehydrate();
     void useFeedbackStore.persist.rehydrate();
     void useOnboardingStore.persist.rehydrate();
+    void useTourStore.persist.rehydrate();
   }, []);
 
   return (
@@ -77,6 +80,7 @@ export default function ShellLayout({ children }: { children: React.ReactNode })
       {/* Global: new-project dialog (sidebar, ⌘K and pages open it) and the command palette */}
       <CreateProjectDialog workspaceId={workspace?.id} />
       <CommandPalette />
+      <TourLayer />
       <ReportIssueDialog />
       <TrialOffer />
       <DeepChoiceHost />
