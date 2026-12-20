@@ -12,6 +12,7 @@ import { IntegrationsSettings } from '@/modules/integrations';
 import { BillingSettings, UsageSettings } from '@/modules/billing';
 import { IssueReportsSettings } from '@/modules/feedback';
 import { TeamSettings } from '@/modules/workspace';
+import { HowToUse } from '@/modules/onboarding';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { AppearanceSettings } from './AppearanceSettings';
 import { ProfileSettings } from './ProfileSettings';
@@ -36,6 +37,8 @@ export function SettingsView() {
         <AppearanceSettings />
       ) : section.id === 'profile' ? (
         <ProfileSettings />
+      ) : section.id === 'howto' ? (
+        <HowToUse />
       ) : section.id === 'about' ? (
         <AboutSettings />
       ) : section.id === 'integrations' ? (
