@@ -3,10 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Check, CircleHelp, X } from 'lucide-react';
+import { CircleHelp, X } from 'lucide-react';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { ROUTES } from '@/shared/constants/routes';
-import { IS_BETA } from '@/shared/constants/release';
 import { cn } from '@/shared/utils/cn';
 import { useTourStore } from '@/stores/tour.store';
 import { stopsForScreen, tourScreen, type TourStop } from '../domain/tour.domain';
@@ -43,24 +42,13 @@ const same = (a: Boxes, b: Boxes) => {
   });
 };
 
-/** Small anchors get the pill beside them; large ones get it on their top edge, near the right. */
-function place(b: Box, vw: number): { top: number; left?: number; right?: number } {
-  if (b.height < 48) {
-    const top = Math.max(8, b.top + b.height / 2 - 14);
-    return b.left + b.width + 8 + 240 <= vw
-      ? { top, left: b.left + b.width + 8 }
-      : { top, right: Math.max(8, vw - b.left + 8) };
-  }
-  return { top: Math.max(8, b.top - 14), right: Math.max(8, vw - (b.left + b.width) + 16) };
-}
-
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max));
 
 /**
- * Guided tour touchpoints for the current screen, in the shell. Two looks while Akshay
- * compares them on BA: numbered pills pinned to each control, or a one-at-a-time spotlight.
+ * Guided tour for the current screen, in the shell: a one-at-a-time spotlight that dims the
+ * page and highlights a real control (Akshay picked it over numbered pills, 20 Dec 2026).
  * Starts by itself on Home once the welcome dialog was closed; anyone can replay it from the
- * help button. Small screens always use the spotlight card.
+ * help button. On small screens the card sits at the bottom.
  */
 export function TourLayer() {
   const pathname = usePathname();
@@ -69,7 +57,6 @@ export function TourLayer() {
   const welcomed = useOnboardingStore((s) => !!workspace && !!s.welcomeSeen[workspace.id]);
   const screen = tourScreen(pathname);
   const key = workspace && screen ? `${workspace.id}:${screen}` : null;
-  const style = useTourStore((s) => s.style);
   const seen = useTourStore((s) => (key ? !!s.seen[key] : true));
   const replay = useTourStore((s) => s.replay);
   const requestReplay = useTourStore((s) => s.requestReplay);
@@ -77,8 +64,6 @@ export function TourLayer() {
   const [active, setActive] = useState(false);
   const [boxes, setBoxes] = useState<Boxes>({});
   const [blocked, setBlocked] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [visited, setVisited] = useState<Set<string>>(new Set());
   const [index, setIndex] = useState(0);
   const [narrow, setNarrow] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -97,10 +82,8 @@ export function TourLayer() {
   const auto = !seen && welcomed && screen === 'home';
 
   const reset = useCallback(() => {
-    setVisited(new Set());
-    setOpenId(null);
     setIndex(0);
-  }, [setVisited, setOpenId, setIndex]);
+  }, [setIndex]);
 
   useEffect(() => {
     if (!key) {
@@ -150,8 +133,7 @@ export function TourLayer() {
   const finish = useCallback(() => {
     if (key) useTourStore.getState().markSeen(key);
     setActive(false);
-    setOpenId(null);
-  }, [key, setActive, setOpenId]);
+  }, [key, setActive]);
 
   useEffect(() => {
     if (!active) return;
@@ -162,26 +144,16 @@ export function TourLayer() {
     return () => window.removeEventListener('keydown', onKey);
   }, [active, finish]);
 
-  // Pills: done once every present stop was opened.
-  useEffect(() => {
-    if (!active || style !== 'pills' || narrow || present.length === 0) return;
-    if (present.every((p) => visited.has(p.stop.id))) {
-      const t = window.setTimeout(finish, 900);
-      return () => window.clearTimeout(t);
-    }
-  }, [active, style, narrow, present, visited, finish]);
-
   const spot = present[Math.min(index, Math.max(present.length - 1, 0))];
   const spotAnchor = spot?.stop.anchor;
   useEffect(() => {
-    if (!active || !spotAnchor || (style !== 'spotlight' && !narrow)) return;
+    if (!active || !spotAnchor) return;
     document
       .querySelector(`[data-tour="${spotAnchor}"]`)
       ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [active, spotAnchor, style, narrow]);
+  }, [active, spotAnchor]);
 
   const showTour = active && !blocked && present.length > 0;
-  const useSpotlight = style === 'spotlight' || narrow;
 
   const launcher = (
     <div className="fixed right-4 bottom-4 z-30 flex flex-col items-end gap-2 max-sm:bottom-20">
@@ -212,20 +184,6 @@ export function TourLayer() {
           >
             How to use Resigna
           </Link>
-          {IS_BETA && (
-            <p className="border-t border-border px-3 py-2 text-xs text-fg-secondary">
-              BA compare:{' '}
-              <button
-                type="button"
-                className="font-medium text-accent-text hover:underline focus-ring"
-                onClick={() =>
-                  useTourStore.getState().setStyle(style === 'pills' ? 'spotlight' : 'pills')
-                }
-              >
-                {style === 'pills' ? 'Pills' : 'Spotlight'} (switch)
-              </button>
-            </p>
-          )}
         </div>
       )}
       <button
@@ -246,19 +204,7 @@ export function TourLayer() {
   return (
     <>
       {launcher}
-      {showTour && !useSpotlight && (
-        <PillsView
-          placed={present}
-          openId={openId}
-          visited={visited}
-          onToggle={(id) => {
-            setOpenId((cur) => (cur === id ? null : id));
-            setVisited((v) => new Set(v).add(id));
-          }}
-          onHide={finish}
-        />
-      )}
-      {showTour && useSpotlight && spot && (
+      {showTour && spot && (
         <SpotlightView
           stop={spot.stop}
           box={spot.box}
@@ -274,84 +220,7 @@ export function TourLayer() {
   );
 }
 
-export function PillsView({
-  placed,
-  openId,
-  visited,
-  onToggle,
-  onHide,
-}: {
-  placed: Placed[];
-  openId: string | null;
-  visited: Set<string>;
-  onToggle: (id: string) => void;
-  onHide: () => void;
-}) {
-  const vw = typeof window === 'undefined' ? 1280 : window.innerWidth;
-  return (
-    <div className="pointer-events-none fixed inset-0 z-40" data-testid="tour-pills">
-      {placed.map(({ stop, box: b }, i) => {
-        const done = visited.has(stop.id);
-        const open = openId === stop.id;
-        const at = place(b, vw);
-        return (
-          <div
-            key={stop.id}
-            className={cn('absolute', at.right !== undefined && 'flex flex-col items-end')}
-            style={at}
-          >
-            <button
-              type="button"
-              aria-expanded={open}
-              onClick={() => onToggle(stop.id)}
-              className={cn(
-                'pointer-events-auto inline-flex h-7 items-center gap-1.5 rounded-full py-0 pr-3 pl-1 text-xs font-semibold whitespace-nowrap shadow-md focus-ring',
-                'ring-4 transition-colors',
-                done
-                  ? 'border border-border-strong bg-surface text-fg ring-transparent'
-                  : 'bg-accent text-on-accent ring-accent-subtle motion-safe:animate-pulse',
-              )}
-            >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'flex size-5 items-center justify-center rounded-full text-[11px]',
-                  done ? 'bg-accent text-on-accent' : 'bg-on-accent text-accent',
-                )}
-              >
-                {done ? <Check size={12} strokeWidth={3} /> : i + 1}
-              </span>
-              {stop.label}
-            </button>
-            {open && (
-              <div
-                role="note"
-                className="pointer-events-auto mt-2 w-[280px] rounded-card border border-accent-border bg-surface-raised p-3 shadow-lg"
-              >
-                <p className="type-label text-fg">{stop.title}</p>
-                <p className="mt-1 text-xs text-fg-secondary">{stop.body}</p>
-              </div>
-            )}
-          </div>
-        );
-      })}
-      <div className="pointer-events-auto absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-full border border-border bg-surface px-4 py-1.5 text-xs text-fg-secondary shadow-md">
-        <span>
-          Tips · {visited.size} of {placed.length} seen
-        </span>
-        <button
-          type="button"
-          onClick={onHide}
-          className="font-medium text-accent-text hover:underline focus-ring"
-        >
-          Hide tips
-        </button>
-      </div>
-    </div>
-  );
-}
-
-export function SpotlightView({
+function SpotlightView({
   stop,
   box,
   index,
