@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createAdminSupabaseClient, hasAdminSupabase } from '@/lib/supabase/admin';
 import { APP_URL } from '@/shared/constants/app.constants';
 import { ROUTES } from '@/shared/constants/routes';
+import { IS_BETA } from '@/shared/constants/release';
 import { claimEmail, releaseEmail } from './log.server';
 import { sendEmail, emailConfigured } from './send.server';
 import {
@@ -25,7 +26,11 @@ function longDate(iso: string): string {
   });
 }
 
-/** Sends once per dedupe key; frees the key again if the send fails. */
+/**
+ * Sends once per dedupe key; frees the key again if the send fails. Only GA sends these
+ * notification emails (Akshay, 20 Dec 2026): BA shares the database, so a BA send would
+ * use up the once-only key and GA would never send it.
+ */
 async function sendOnce(
   admin: SupabaseClient,
   key: string,
@@ -33,7 +38,7 @@ async function sendOnce(
   to: string,
   mail: RenderedEmail,
 ): Promise<boolean> {
-  if (!emailConfigured()) return false;
+  if (IS_BETA || !emailConfigured()) return false;
   if (!(await claimEmail(admin, key, meta))) return false;
   const ok = await sendEmail({ to, subject: mail.subject, html: mail.html });
   if (!ok) await releaseEmail(admin, key);

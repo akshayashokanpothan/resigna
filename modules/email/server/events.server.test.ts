@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.stubEnv('NEXT_PUBLIC_RELEASE_CHANNEL', 'ga');
 vi.mock('server-only', () => ({}));
 vi.mock('next/server', () => ({ after: (fn: () => void) => fn() }));
 vi.mock('@/lib/supabase/admin', () => ({
@@ -110,5 +111,19 @@ describe('templates', () => {
     }
     expect(mails[0]!.html).toContain('Welcome to Resigna, Asha');
     expect(mails[1]!.subject).toContain('tomorrow');
+  });
+});
+
+describe('on BA', () => {
+  it('sends no notification emails and leaves the once-only key unused', async () => {
+    vi.stubEnv('NEXT_PUBLIC_RELEASE_CHANNEL', 'beta');
+    vi.resetModules();
+    const beta = await import('./events.server');
+    const admin = fakeAdmin();
+    const user = { id: 'u9', email: 'a@b.co', created_at: new Date().toISOString() };
+    expect(await beta.sendWelcomeOnce(admin as never, user)).toBe(false);
+    expect(sent).toHaveLength(0);
+    expect(admin.log.size).toBe(0);
+    vi.stubEnv('NEXT_PUBLIC_RELEASE_CHANNEL', 'ga');
   });
 });
