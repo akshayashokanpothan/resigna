@@ -1,15 +1,23 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { loadAISettings, spendThisMonth } from '@/modules/ai/repositories/ai.repository';
 import { useFirstWorkspace } from '@/modules/workspace';
+import { Badge } from '@/shared/components/Badge';
+import { buttonVariants } from '@/shared/components/Button';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { Skeleton } from '@/shared/components/Skeleton';
+import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
+import { PLANS } from '../domain/plans';
 import { useBillingSummary } from '../hooks/use-billing';
 import {
   formatTokens,
+  resetLine,
+  upgradePrompt,
+  type UsageCycle,
   summariseRuns,
   taskLabel,
   usageLevel,
@@ -22,7 +30,7 @@ const FREE_TRANSCRIPTION_MINUTES = 120;
 const FREE_PEOPLE = 3;
 const FREE_PROJECTS = 3;
 
-const monthStart = () => {
+const fallbackStart = () => {
   const d = new Date();
   d.setUTCDate(1);
   d.setUTCHours(0, 0, 0, 0);
@@ -40,6 +48,18 @@ export function UsageSettings() {
     enabled: !!workspaceId,
     queryFn: async () => {
       const supabase = createBrowserSupabaseClient();
+      const cycleRes = await supabase.rpc('workspace_usage_cycle', {
+        p_workspace_id: workspaceId!,
+      });
+      const c = ((cycleRes.data ?? []) as Record<string, unknown>[])[0];
+      const cycle: UsageCycle | null = c
+        ? {
+            start: String(c['cycle_start']),
+            end: String(c['cycle_end']),
+            paid: c['paid_cycle'] === true,
+          }
+        : null;
+      const since = cycle?.start ?? fallbackStart();
       const [ai, spend, runs, minutes] = await Promise.all([
         loadAISettings(supabase, workspaceId!),
         spendThisMonth(supabase, workspaceId!),
@@ -48,15 +68,16 @@ export function UsageSettings() {
           .select('task, model, input_tokens, output_tokens')
           .eq('workspace_id', workspaceId!)
           .eq('status', 'succeeded')
-          .gte('created_at', monthStart())
+          .gte('created_at', since)
           .limit(5000),
         supabase
           .from('transcription_usage')
           .select('minutes')
           .eq('workspace_id', workspaceId!)
-          .gte('created_at', monthStart()),
+          .gte('created_at', since),
       ]);
       return {
+        cycle,
         ai,
         spend,
         runs: summariseRuns((runs.data ?? []) as RunRow[]),
@@ -84,13 +105,38 @@ export function UsageSettings() {
     );
   }
 
-  const { ai, spend, runs, minutes } = usage.data;
+  const { cycle, ai, spend, runs, minutes } = usage.data;
   const isFree = summary.data.effectivePlan === 'free';
-  const aiOn = !isFree || ai.earlyAccessAi;
+  const aiOn = !isFree;
+  const onTrial = summary.data.status === 'trialing' && !isFree;
+  const prompt = upgradePrompt(summary.data.effectivePlan, onTrial);
 
   return (
     <div className="flex flex-col gap-6">
-      <Section title="AI this month" note="Resets on the 1st of each month.">
+      <section
+        aria-labelledby="usage-plan"
+        className="flex flex-wrap items-center justify-between gap-4 rounded-card border border-border bg-surface p-5"
+      >
+        <div>
+          <h2 id="usage-plan" className="flex items-center gap-2 type-heading-sm text-fg">
+            {PLANS[summary.data.effectivePlan].name} plan
+            {onTrial && <Badge tone="accent">Trial</Badge>}
+          </h2>
+          <p className="type-body-sm text-fg-secondary">
+            {prompt?.hint ?? 'You are on our top plan. Everything here is included.'}
+          </p>
+        </div>
+        {prompt && (
+          <Link
+            href={ROUTES.settingsSection('billing')}
+            className={buttonVariants({ variant: 'primary' })}
+          >
+            {prompt.label}
+          </Link>
+        )}
+      </section>
+
+      <Section title="AI this cycle" note={cycle ? resetLine(cycle) : 'Resets every month.'}>
         {aiOn ? (
           <>
             <Bar
@@ -109,7 +155,7 @@ export function UsageSettings() {
             )}
             <p className="type-body-sm text-fg-secondary">
               {runs.runs} AI {runs.runs === 1 ? 'run' : 'runs'} · {formatTokens(runs.tokens)} tokens
-              used. When the allowance is reached, AI stops until next month; nothing is lost.
+              used. When the allowance is reached, AI stops until the next reset; nothing is lost.
             </p>
           </>
         ) : (

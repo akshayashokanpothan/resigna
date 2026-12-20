@@ -50,7 +50,7 @@ test.describe('Transcribe a recording', () => {
     await dialog.getByRole('tab', { name: 'Transcribe a recording' }).click();
     await expect(dialog).toContainText('The recording is never uploaded');
     await expect(dialog.getByTestId('transcription-allowance')).toContainText(
-      'Free plan: 120 of 120 transcription minutes left this month.',
+      'Free plan: 120 of 120 transcription minutes left this cycle',
     );
 
     // Adding before transcribing explains what's missing.
@@ -71,7 +71,7 @@ test.describe('Transcribe a recording', () => {
     await expect(progress).toContainText('Transcribing on this device');
     // The fixture is under a minute, so it counts as one.
     await expect(dialog.getByTestId('transcription-allowance')).toContainText(
-      'Free plan: 119 of 120 transcription minutes left this month.',
+      'Free plan: 119 of 120 transcription minutes left this cycle',
     );
 
     await dialog.getByRole('button', { name: 'Add source' }).click();
@@ -98,14 +98,14 @@ test.describe('Transcribe a recording', () => {
     const dialog = page.getByRole('dialog', { name: 'Add source' });
     await dialog.getByRole('tab', { name: 'Transcribe a recording' }).click();
     await expect(dialog.getByTestId('transcription-allowance')).toContainText(
-      'Free plan: 0 of 120 transcription minutes left this month.',
+      'Free plan: 0 of 120 transcription minutes left this cycle',
     );
     await attach(dialog);
     await dialog.getByRole('button', { name: 'Transcribe on this device' }).click();
 
     const progress = dialog.getByRole('region', { name: 'Transcription progress' });
     await expect(progress).toContainText(
-      'Your workspace has used its 120 free transcription minutes this month.',
+      'Your workspace has used its 120 free transcription minutes this cycle.',
     );
     await expect(progress).toContainText('The paid plan has no limit.');
     // Nothing else ran.

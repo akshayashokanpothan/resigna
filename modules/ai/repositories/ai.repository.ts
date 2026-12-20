@@ -170,7 +170,6 @@ export function mapAISettings(
     monthlyCapUsd: Number(row['monthly_cap_usd']),
     inferenceRegion: row['inference_region'] as WorkspaceAISettings['inferenceRegion'],
     enabledAt: (row['enabled_at'] as string | null) ?? null,
-    earlyAccessAi: Boolean(row['early_access_ai']),
     plan,
     deepMode: row['deep_mode'] === 'auto' ? 'auto' : 'ask',
     deepRunsLimit: null,
@@ -178,9 +177,16 @@ export function mapAISettings(
   };
 }
 
+function monthStartUtc(): Date {
+  const d = new Date();
+  d.setUTCDate(1);
+  d.setUTCHours(0, 0, 0, 0);
+  return d;
+}
+
 /**
- * Deep (Chorus) runs the plan includes this month and how many are used. Counted from the run
- * log: succeeded runs on a Claude model this month. Unavailable (null limit) when the plan has
+ * Deep (Chorus) runs the plan includes this cycle and how many are used. Counted from the run
+ * log: succeeded runs on a Claude model this cycle. Unavailable (null limit) when the plan has
  * none or the reads fail, which simply means everything runs on the everyday engine.
  */
 export async function loadDeepAllowance(
@@ -195,9 +201,9 @@ export async function loadDeepAllowance(
     if (error || !r) return { limit: null, used: 0 };
     const limit = deepRunsLimit(String(r['effective_plan']), Number(r['billable_seats']) || 1);
     if (limit === null) return { limit: null, used: 0 };
-    const start = new Date();
-    start.setUTCDate(1);
-    start.setUTCHours(0, 0, 0, 0);
+    const cycle = await supabase.rpc('workspace_usage_cycle', { p_workspace_id: workspaceId });
+    const cycleStart = ((cycle.data ?? []) as Row[])[0]?.['cycle_start'];
+    const start = cycleStart ? new Date(String(cycleStart)) : monthStartUtc();
     const { count } = await supabase
       .from('ai_runs')
       .select('id', { count: 'exact', head: true })
@@ -247,10 +253,7 @@ export async function loadAISettings(
 
 export async function saveAISettings(
   supabase: SupabaseClient,
-  settings: Pick<
-    WorkspaceAISettings,
-    'workspaceId' | 'aiEnabled' | 'monthlyCapUsd' | 'earlyAccessAi' | 'deepMode'
-  >,
+  settings: Pick<WorkspaceAISettings, 'workspaceId' | 'aiEnabled' | 'monthlyCapUsd' | 'deepMode'>,
   userId: string,
 ): Promise<WorkspaceAISettings> {
   const { data, error } = await supabase
@@ -260,10 +263,7 @@ export async function saveAISettings(
       ai_enabled: settings.aiEnabled,
       monthly_cap_usd: settings.monthlyCapUsd,
       enabled_at: settings.aiEnabled ? new Date().toISOString() : null,
-      early_access_ai: settings.earlyAccessAi,
       deep_mode: settings.deepMode,
-      early_access_consented_at: settings.earlyAccessAi ? new Date().toISOString() : null,
-      early_access_consented_by: settings.earlyAccessAi ? userId : null,
       updated_by: userId,
     })
     .select('*')

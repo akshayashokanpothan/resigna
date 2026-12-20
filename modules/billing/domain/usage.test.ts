@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { formatTokens, summariseRuns, taskLabel, usageLevel, usagePercent } from './usage';
+import {
+  formatTokens,
+  resetLine,
+  summariseRuns,
+  taskLabel,
+  upgradePrompt,
+  usageLevel,
+  usagePercent,
+} from './usage';
 
 describe('usage helpers', () => {
   it('levels: amber from 80%, red at the limit', () => {
@@ -28,5 +36,26 @@ describe('usage helpers', () => {
     expect(formatTokens(48300)).toBe('48.3K');
     expect(formatTokens(1_200_000)).toBe('1.2M');
     expect(taskLabel('draft-persona')).toBe('Draft persona');
+  });
+});
+
+describe('usage cycle copy', () => {
+  it('explains a paid cycle by the purchase day', () => {
+    expect(
+      resetLine({ start: '2026-12-14T10:00:00Z', end: '2027-01-14T10:00:00Z', paid: true }),
+    ).toBe('Resets on 14 Jan 2027, then every month on the day you bought your plan.');
+  });
+
+  it('explains a free cycle by the workspace age', () => {
+    expect(
+      resetLine({ start: '2026-12-01T00:00:00Z', end: '2026-12-31T00:00:00Z', paid: false }),
+    ).toBe('Resets on 31 Dec 2026, then every 30 days from the day this workspace was created.');
+  });
+
+  it('nudges Free and Pro up, and leaves Atlas alone', () => {
+    expect(upgradePrompt('free', false)?.label).toBe('Upgrade your plan');
+    expect(upgradePrompt('pro', false)?.label).toBe('Upgrade to Atlas');
+    expect(upgradePrompt('pro', true)?.label).toBe('Choose a plan');
+    expect(upgradePrompt('atlas', false)).toBeNull();
   });
 });
