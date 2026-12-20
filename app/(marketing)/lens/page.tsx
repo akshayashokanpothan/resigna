@@ -19,7 +19,7 @@ export default function LensPage() {
             Lens <span className="text-fg-muted">from Resigna</span>
           </h1>
           <p className="mt-3 max-w-md text-sm leading-6 text-fg-secondary">
-            Design quality intelligence for the products you ship.
+            See what your users see, before they do.
           </p>
           <p className="mt-6 inline-flex items-center gap-2 rounded-pill border border-accent-border bg-accent-subtle px-4 py-1.5 text-sm text-accent-text">
             <span aria-hidden="true" className="size-1.5 rounded-pill bg-accent" />
