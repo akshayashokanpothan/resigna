@@ -117,8 +117,8 @@ export const MARKETING_FAQ = [
     a: 'No. Quotes keep their original words and their source. Themes and insights link back to them, so you can always open the evidence.',
   },
   {
-    q: 'Where is my data stored?',
-    a: 'In Mumbai. Audio is transcribed on your own device, so recordings are not uploaded for transcription.',
+    q: 'How is my data protected?',
+    a: 'Your research is private to your workspace. Quotes keep their source, consent is tracked per participant, and audio is transcribed on your own device, so recordings are not uploaded for transcription.',
   },
   {
     q: 'What happens when the AI is unsure?',
