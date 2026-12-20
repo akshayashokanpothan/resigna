@@ -5,8 +5,7 @@ import { PricingTable } from '../_components/PricingTable';
 
 export const metadata: Metadata = {
   title: 'Pricing',
-  description:
-    'Resigna plans in rupees, GST included. Free, Pro and Atlas, with viewers free on every plan.',
+  description: 'Resigna plans: Free, Pro and Atlas, with viewers free on every plan.',
 };
 
 export default function PricingPage() {
@@ -17,19 +16,20 @@ export default function PricingPage() {
           <Glow className="top-0 h-[440px] w-[1100px]" />
           <div className="relative mx-auto max-w-[1920px] px-6 lg:px-12 xl:px-16 pb-12 pt-20">
             <h1 className="text-4xl font-semibold leading-[1.05] tracking-[-0.04em] sm:text-6xl">
-              Simple pricing, in rupees.
+              Simple, per-seat pricing.
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-8 text-fg-secondary">
-              Per seat per month, GST included. Yearly billing gives two months free. Viewers are
-              free on every plan, and every person gets a 7-day Pro trial with no card.
+              Start free and upgrade when your team needs more. Viewers are free on every plan, and
+              every person gets a 7-day Pro trial with no card.
             </p>
           </div>
         </section>
         <div className="mx-auto max-w-[1920px] px-6 lg:px-12 xl:px-16">
           <PricingTable />
           <p className="mt-4 text-sm text-fg-secondary">
-            Evidence is never locked: quotes, themes, insights and exports work on every plan. Plans
-            differ in AI engine, scale and team controls.
+            Prices are per seat per month and include applicable taxes. Evidence is never locked:
+            quotes, themes, insights and exports work on every plan. Plans differ in AI engine,
+            scale and team controls.
           </p>
         </div>
         <section className="mx-auto max-w-3xl px-6 py-28">

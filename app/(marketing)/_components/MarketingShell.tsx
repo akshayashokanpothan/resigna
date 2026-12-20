@@ -13,6 +13,7 @@ interface NavLink {
   label: string;
   path: string;
   hint?: string;
+  badge?: string;
 }
 export interface NavGroup {
   label: string;
@@ -31,6 +32,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         hint: 'FigJam, Miro, Meet, Zoom, Teams',
       },
       { label: 'Resigna Agent', path: ROUTES.agentInfo, hint: 'Ask your research, with citations' },
+      { label: 'Lens', path: ROUTES.lens, hint: 'Design quality agent', badge: 'Coming soon' },
     ],
   },
   {
@@ -62,6 +64,7 @@ const FOOTER = [
       { label: 'Features', path: ROUTES.features },
       { label: 'Integrations', path: ROUTES.integrationsInfo },
       { label: 'Resigna Agent', path: ROUTES.agentInfo },
+      { label: 'Lens (coming soon)', path: ROUTES.lens },
       { label: 'Pricing', path: ROUTES.pricing },
     ],
   },
@@ -128,7 +131,14 @@ export function MarketingShell({ children }: { children: ReactNode }) {
                           href={landing(l.path)}
                           className="focus-ring block rounded-control px-3 py-2.5 transition-colors hover:bg-layer-hover"
                         >
-                          <span className="block text-sm font-medium text-fg">{l.label}</span>
+                          <span className="flex items-center gap-2 text-sm font-medium text-fg">
+                            {l.label}
+                            {l.badge ? (
+                              <span className="rounded-pill border border-accent-border px-2 py-0.5 text-[11px] font-medium text-accent-text">
+                                {l.badge}
+                              </span>
+                            ) : null}
+                          </span>
                           {l.hint ? (
                             <span className="mt-0.5 block text-xs text-fg-secondary">{l.hint}</span>
                           ) : null}

@@ -15,6 +15,48 @@ export interface ReleaseNote {
 
 export const releaseNotes: ReleaseNote[] = [
   {
+    id: '2026-12-20-motif-on-paid-plans',
+    date: '2026-12-20',
+    title: 'Motif on every paid plan, and AI on by default',
+    summary: 'Paid workspaces now get Motif automatically, with no switch to turn on.',
+    highlights: [
+      'Pro and Atlas workspaces, and trials, run on Motif automatically. Free stays on Resigna Basic.',
+      'Allow AI in this workspace is now on by default for new workspaces. You can turn it off any time in Settings > AI.',
+    ],
+  },
+  {
+    id: '2026-12-15-meet-and-recording',
+    date: '2026-12-15',
+    title: 'Schedule on Google Meet and record in the browser',
+    summary: 'Plan a session, schedule it, and capture it without leaving Resigna.',
+    highlights: [
+      'Schedule a session on Google Meet from a study, with themed date and time pickers.',
+      'Record a session in the browser and transcribe it on your device.',
+    ],
+  },
+  {
+    id: '2026-12-14-guests-and-calendar',
+    date: '2026-12-14',
+    title: 'Project guests and upcoming Google meetings',
+    summary: 'Share one project with people outside your workspace, for a set period.',
+    highlights: [
+      'Invite guests to a single project, with an access end date.',
+      'Notes and edits now show who made them.',
+      'Upcoming Google meetings appear from your calendar once you share it.',
+    ],
+  },
+  {
+    id: '2026-12-13-planner-and-deeper-thinking',
+    date: '2026-12-13',
+    title: 'Study planner, interview guide and deeper thinking',
+    summary: 'Plan a study before you collect anything, and choose when the AI thinks harder.',
+    highlights: [
+      'A study planner that drafts an interview guide, test script or survey from your brief.',
+      'Deeper thinking: heavier tasks can switch to Chorus, either asking you first or automatically.',
+      'A Usage page in Settings shows your allowance this month.',
+    ],
+  },
+  {
     id: '2026-12-09-light-theme-ask-trial',
     date: '2026-12-09',
     title: 'Light theme, Ask your research and a 7-day Pro trial',

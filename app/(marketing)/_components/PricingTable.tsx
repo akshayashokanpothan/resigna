@@ -40,15 +40,15 @@ export function PricingTable() {
           </button>
         ))}
       </div>
-      <div className="grid overflow-hidden rounded-card border border-border md:grid-cols-3">
+      <div className="grid gap-5 md:grid-cols-3">
         {MARKETING_PLANS.map((plan) => {
           const price = yearly && YEARLY_MONTHLY[plan.id] ? YEARLY_MONTHLY[plan.id] : plan.price;
           return (
             <Spotlight
               key={plan.id}
               className={cn(
-                'flex flex-col border-b border-border p-7 last:border-b-0 md:border-b-0 md:border-r md:last:border-r-0',
-                plan.highlight ? 'bg-accent-subtle' : 'bg-surface',
+                'flex flex-col rounded-card border p-7',
+                plan.highlight ? 'border-accent bg-accent-subtle' : 'border-border bg-surface',
               )}
             >
               <p className="text-sm font-medium">{plan.name}</p>
@@ -58,7 +58,7 @@ export function PricingTable() {
                 <p
                   className={cn('mt-1 text-xs', yearly ? 'text-accent-text' : 'text-fg-secondary')}
                 >
-                  {yearly ? `Billed yearly: ${plan.yearly}` : plan.yearly}
+                  {plan.yearly}
                 </p>
               ) : null}
               <p className="mt-5 text-sm leading-6 text-fg-secondary">{plan.blurb}</p>
