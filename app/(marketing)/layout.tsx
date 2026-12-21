@@ -1,6 +1,7 @@
 import './marketing.css';
 import type { ReactNode } from 'react';
 import { Inter } from 'next/font/google';
+import { ConsentBanner } from '@/modules/analytics';
 
 /**
  * Marketing pages use Inter with its optical-size axis: body text gets the text cut and big
@@ -26,6 +27,7 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
       }}
     >
       {children}
+      <ConsentBanner />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveHostRoute } from './host-routing';
+import { resolveAdminHost, resolveHostRoute } from './host-routing';
 
 const prod = {
   appUrl: 'https://app.resigna.space',
@@ -133,5 +133,28 @@ describe('resolveHostRoute', () => {
         search: '',
       }),
     ).toEqual({ kind: 'landing', rewriteTo: null });
+  });
+});
+
+describe('resolveAdminHost', () => {
+  const adminUrl = 'https://admin.resigna.space';
+  it('sends the root and app pages on the admin host to /admin', () => {
+    expect(resolveAdminHost({ host: 'admin.resigna.space', pathname: '/', adminUrl })).toBe(
+      'https://admin.resigna.space/admin',
+    );
+    expect(resolveAdminHost({ host: 'admin.resigna.space', pathname: '/overview', adminUrl })).toBe(
+      'https://admin.resigna.space/admin',
+    );
+  });
+  it('lets the panel, sign-in and api through', () => {
+    for (const pathname of ['/admin', '/admin/users', '/login', '/api/analytics/collect']) {
+      expect(resolveAdminHost({ host: 'admin.resigna.space', pathname, adminUrl })).toBeNull();
+    }
+  });
+  it('ignores other hosts and an unset admin url', () => {
+    expect(resolveAdminHost({ host: 'app.resigna.space', pathname: '/', adminUrl })).toBeNull();
+    expect(
+      resolveAdminHost({ host: 'admin.resigna.space', pathname: '/', adminUrl: undefined }),
+    ).toBeNull();
   });
 });

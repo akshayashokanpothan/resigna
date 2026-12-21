@@ -132,7 +132,7 @@ export function SettingsSidebarNav() {
         </div>
       )}
 
-      <nav aria-label="Settings" className="mt-3 flex w-full flex-col gap-4">
+      <nav aria-label="Settings" data-track-text className="mt-3 flex w-full flex-col gap-4">
         {groups.map((group) => (
           <div key={group.id}>
             {!isCollapsed && (
