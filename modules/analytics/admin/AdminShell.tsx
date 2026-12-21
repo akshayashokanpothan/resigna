@@ -11,6 +11,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { env } from '@/config/env';
 import { LogoSymbol } from '@/shared/components/Logo';
 import { ThemeSync } from '@/shared/theme/ThemeSync';
 import { cn } from '@/shared/utils/cn';
@@ -58,7 +59,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
         <Link
-          href="/overview"
+          href={`${env.NEXT_PUBLIC_APP_URL}/overview`}
           className="mt-3 flex h-7 items-center gap-2 rounded-sm px-2 text-[13px] text-fg-secondary hover:bg-layer-hover hover:text-fg focus-ring"
         >
           <ArrowLeft size={15} aria-hidden="true" />

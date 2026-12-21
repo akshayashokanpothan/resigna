@@ -95,3 +95,24 @@ export function resolveHostRoute({
     ? { kind: 'landing', rewriteTo: null }
     : { kind: 'app' };
 }
+
+/** Paths that open on the admin host: the panel itself plus sign-in. Everything else is the app. */
+const ADMIN_HOST_ALLOWED = ['/admin', '/login', '/forgot-password', '/reset-password', '/api/'];
+
+/**
+ * The admin host (NEXT_PUBLIC_ADMIN_URL, e.g. admin.resigna.space) serves only the admin panel.
+ * Returns where to send the request, or null to serve it as it is (not the admin host, or an
+ * allowed path). The panel's own checks (sign-in, platform_admins) still apply.
+ */
+export function resolveAdminHost(input: {
+  host: string | null;
+  pathname: string;
+  adminUrl: string | undefined;
+}): string | null {
+  const { host, pathname, adminUrl } = input;
+  if (!adminUrl || (host ?? '').toLowerCase() !== hostOf(adminUrl)) return null;
+  if (ADMIN_HOST_ALLOWED.some((p) => pathname === p.replace(/\/$/, '') || pathname.startsWith(p))) {
+    return null;
+  }
+  return new URL('/admin', adminUrl).href;
+}
