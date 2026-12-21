@@ -2,7 +2,7 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import type { JWK } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
 import { env } from '@/config/env';
-import { resolveHostRoute } from '@/shared/utils/host-routing';
+import { resolveAdminHost, resolveHostRoute } from '@/shared/utils/host-routing';
 import { SIGNED_IN_FLAG, signedInCookieDomain } from '@/shared/utils/signed-in-flag';
 
 /** /reset-password is not listed: it needs the session the reset link creates. */
@@ -35,6 +35,14 @@ const AUTH_ONLY_ROUTES = ['/login', '/signup'];
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+
+  // The admin host shows only the admin panel (and sign-in).
+  const adminRedirect = resolveAdminHost({
+    host: request.headers.get('host'),
+    pathname,
+    adminUrl: env.NEXT_PUBLIC_ADMIN_URL,
+  });
+  if (adminRedirect) return NextResponse.redirect(adminRedirect, 307);
 
   // Landing page and app live on separate hosts (see shared/utils/host-routing.ts).
   // The landing page is public, so it skips the Supabase session check entirely.
