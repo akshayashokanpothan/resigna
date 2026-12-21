@@ -15,7 +15,7 @@ export const metadata: Metadata = {
  */
 export default function PrivacyPage() {
   return (
-    <PublicPage title="Privacy policy" updated="Last updated 20 December 2026">
+    <PublicPage title="Privacy policy" updated="Last updated 21 December 2026">
       <p>
         {APP_NAME} helps UX researchers turn interviews, notes and other research into evidence,
         themes and design outputs. This page explains what we store, why, who helps us run the
@@ -84,9 +84,9 @@ export default function PrivacyPage() {
           Not Track is also respected.
         </li>
         <li>
-          <strong>Who sees it:</strong> only the {APP_NAME} owner, in a private admin panel. Events
-          are deleted after 180 days, and when you delete your account its events are deleted with
-          it.
+          <strong>Who sees it:</strong> only the {APP_NAME} owner, in a private admin panel. We keep
+          usage events for as long as the service runs, and when you delete your account its events
+          are deleted with it.
         </li>
       </ul>
 
