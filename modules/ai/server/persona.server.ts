@@ -8,6 +8,7 @@ import {
   personaQuoteIds,
   type DraftPersonaInput,
 } from '../tasks/draft-persona.v1';
+import type { EligibleEvidence } from '../types';
 import { AIRunError } from './pipeline';
 import { runAITask } from './run-task.server';
 import { stepper, type OnStep } from './suggestions.server';
@@ -114,7 +115,7 @@ export async function runPersonaDraft(
               .map((l) => l['evidence_id'] as string)
               .filter((id) => accepted.has(id)),
           ),
-        ],
+        ].sort((a, b) => inReadingOrder(accepted.get(a)!, accepted.get(b)!)),
       }));
       const evidence = [...new Set(picked.flatMap((i) => i.evidenceIds))]
         .slice(0, MAX_EVIDENCE)
@@ -201,6 +202,15 @@ export async function runPersonaDraft(
   );
 
   return { runId: run.runId, costUsd: run.usage.costUsd, dropped, draft };
+}
+
+/** Links come back in no fixed order; quotes follow their interview, so a draft is repeatable. */
+function inReadingOrder(a: EligibleEvidence, b: EligibleEvidence): number {
+  return (
+    a.sourceId.localeCompare(b.sourceId) ||
+    (a.startOffset ?? Infinity) - (b.startOffset ?? Infinity) ||
+    a.evidenceId.localeCompare(b.evidenceId)
+  );
 }
 
 async function select(query: PromiseLike<{ data: unknown; error: { message: string } | null }>) {

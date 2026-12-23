@@ -125,7 +125,7 @@ test.describe('Export and share', () => {
     );
     await expect(shared.getByRole('region', { name: 'Quotes' })).toContainText('P01');
     await expect(shared.getByRole('link')).toHaveCount(0);
-    await expect(anon.getByText('Shared read-only from Resigna')).toBeVisible();
+    await expect(anon.getByRole('banner').getByText('Shared read-only from Resigna')).toBeVisible();
 
     // Turned off: the link stops working.
     await share.getByRole('button', { name: 'Turn off share link 1' }).click();
