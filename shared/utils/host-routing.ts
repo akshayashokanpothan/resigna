@@ -119,3 +119,22 @@ export function resolveAdminHost(input: {
   }
   return new URL('/admin', adminUrl).href;
 }
+
+/**
+ * The Evidence host (NEXT_PUBLIC_DESIGN_URL, e.g. evidence.resigna.space) serves only the public
+ * design-system site, which lives under /design. `/` shows it; anything else goes to the site's home
+ * (static assets never reach this check, see the proxy matcher). Returns null when this is not the Evidence host.
+ */
+export function resolveDesignHost(input: {
+  host: string | null;
+  pathname: string;
+  designUrl: string | undefined;
+}): { kind: 'rewrite'; to: string } | { kind: 'redirect'; to: string } | { kind: 'next' } | null {
+  const { host, pathname, designUrl } = input;
+  if (!designUrl || (host ?? '').toLowerCase() !== hostOf(designUrl)) return null;
+  if (pathname === '/') return { kind: 'rewrite', to: ROUTES.design };
+  if (pathname === ROUTES.design || pathname.startsWith(`${ROUTES.design}/`)) {
+    return { kind: 'next' };
+  }
+  return { kind: 'redirect', to: '/' };
+}
