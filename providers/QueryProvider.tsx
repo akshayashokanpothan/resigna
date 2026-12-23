@@ -23,9 +23,14 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
             gcTime: 30 * 60 * 1000,
             retry: 1,
             refetchOnWindowFocus: false,
+            // The default ('online') pauses a request, with its button left spinning, whenever
+            // the browser believes it is offline (sleep/wake, Wi-Fi or VPN switch, captive
+            // portals), and nothing tells the person. Always try; a real failure shows an error.
+            networkMode: 'always',
           },
           mutations: {
             retry: 0,
+            networkMode: 'always',
           },
         },
       }),

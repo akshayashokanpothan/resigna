@@ -7,6 +7,12 @@ import { ErrorPage } from './ErrorPage';
 interface Props {
   children: ReactNode;
   fallback?: ReactNode;
+  /**
+   * When this value changes (for example the pathname), a boundary that has caught an error
+   * clears it and renders its children again. Without it, one failed page leaves the whole
+   * area on the error screen after the person clicks to another page, until a full refresh.
+   */
+  resetKey?: string;
 }
 
 interface State {
@@ -26,6 +32,12 @@ export class ErrorBoundary extends Component<Props, State> {
 
   static getDerivedStateFromError(error: Error): State {
     return { hasError: true, error };
+  }
+
+  componentDidUpdate(prev: Props) {
+    if (this.state.hasError && prev.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, error: null });
+    }
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
