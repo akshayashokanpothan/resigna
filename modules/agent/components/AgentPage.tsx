@@ -3,14 +3,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { SquarePen } from 'lucide-react';
-import { useFirstWorkspace } from '@/modules/workspace';
+import { useFirstWorkspace, useWorkspaceAccess } from '@/modules/workspace';
 import { useWorkspaceOverview } from '@/modules/knowledge';
 import { IconButton } from '@/shared/components/IconButton';
 import { LogoSymbol } from '@/shared/components/Logo';
 import { ROUTES } from '@/shared/constants/routes';
 import { useAgentStore, useAskAgent } from '../hooks/use-agent';
+import { useAgentRuns } from '../hooks/use-runs';
 import { AgentAnswer } from './AgentAnswer';
 import { AskBox } from './AskBox';
+import { RunRow } from './runs/RunRow';
+import { RunStarter } from './runs/RunStarter';
 import { examplesFor } from './examples';
 
 /**
@@ -22,6 +25,8 @@ export function AgentPage() {
   const { workspace } = useFirstWorkspace();
   const overview = useWorkspaceOverview(workspace?.id);
   const projects = overview.data?.projects ?? [];
+  const { canEdit } = useWorkspaceAccess();
+  const runs = useAgentRuns(workspace?.id).data ?? [];
   const ask = useAskAgent(workspace?.id);
   const { turns, clear } = useAgentStore();
   const [draft, setDraft] = useState('');
@@ -51,8 +56,8 @@ export function AgentPage() {
 
   if (!turns.length)
     return (
-      <div className="flex flex-1 flex-col items-center overflow-y-auto px-4 pt-[14vh] pb-10">
-        <div className="flex w-full max-w-[640px] flex-col items-center gap-6">
+      <div className="flex flex-1 flex-col items-center overflow-y-auto px-4 pt-[10vh] pb-10">
+        <div className="flex w-full max-w-[720px] flex-col items-center gap-6">
           <div className="flex flex-col items-center gap-2 text-center">
             <LogoSymbol size={36} title="" />
             <h2 className="type-heading-md text-fg">Ask R-Agent</h2>
@@ -85,6 +90,25 @@ export function AgentPage() {
           <p className="text-xs text-fg-secondary">
             Resigna Basic answers with keyword search, no AI model. Open it anywhere with ⌘J.
           </p>
+          {canEdit && projects.length > 0 && (
+            <section aria-label="Goals" className="w-full">
+              <h2 className="mb-2 text-xs font-medium text-fg-secondary">Or give it a goal</h2>
+              <RunStarter projects={projects} />
+            </section>
+          )}
+          {runs.length > 0 && (
+            <section aria-label="Runs" className="w-full">
+              <h2 className="mb-2 text-xs font-medium text-fg-secondary">Runs</h2>
+              <ul
+                role="list"
+                className="divide-y divide-border overflow-hidden rounded-card border border-border"
+              >
+                {runs.slice(0, 8).map((r) => (
+                  <RunRow key={r.id} run={r} />
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       </div>
     );

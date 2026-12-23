@@ -9,6 +9,8 @@ import { Tooltip } from '@/shared/components/Tooltip';
 
 interface SidebarNavItemProps {
   item: NavItem;
+  /** Things there that wait for this person. */
+  count?: number;
 }
 
 const rowClass = cn(
@@ -16,7 +18,7 @@ const rowClass = cn(
   'transition-colors duration-fast ease-standard',
 );
 
-export function SidebarNavItem({ item }: SidebarNavItemProps) {
+export function SidebarNavItem({ item, count = 0 }: SidebarNavItemProps) {
   const pathname = usePathname();
   const isCollapsed = useSidebarCollapsed();
   const isActive = item.href === '/' ? pathname === item.href : pathname.startsWith(item.href);
@@ -32,7 +34,9 @@ export function SidebarNavItem({ item }: SidebarNavItemProps) {
       <Link
         href={item.href}
         aria-current={isActive ? 'page' : undefined}
-        aria-label={isCollapsed ? item.label : undefined}
+        aria-label={
+          isCollapsed ? (count ? `${item.label}, ${count} waiting for you` : item.label) : undefined
+        }
         className={cn(
           rowClass,
           'focus-ring',
@@ -48,6 +52,18 @@ export function SidebarNavItem({ item }: SidebarNavItemProps) {
           aria-hidden="true"
         />
         {!isCollapsed && <span className="truncate">{item.label}</span>}
+        {count > 0 &&
+          (isCollapsed ? (
+            <span
+              aria-hidden="true"
+              className="absolute top-1 right-1 size-1.5 rounded-full bg-accent"
+            />
+          ) : (
+            <span className="ml-auto inline-flex h-4 min-w-4 items-center justify-center rounded-pill bg-accent-subtle px-1 text-2xs text-accent-text">
+              {count}
+              <span className="sr-only"> waiting for you</span>
+            </span>
+          ))}
       </Link>
     </Tooltip>
   );

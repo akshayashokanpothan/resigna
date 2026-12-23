@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
  * Test users are created with the local Supabase stack's admin API, so tests never
  * touch the live project. `npm run db:start` (or CI) provides these values.
  */
-function adminClient() {
+export function adminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const secret = process.env.SUPABASE_SECRET_KEY;
   if (!url || !secret) {

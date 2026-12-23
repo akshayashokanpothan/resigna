@@ -31,6 +31,7 @@ import { Button, buttonVariants } from '@/shared/components/Button';
 import { Card } from '@/shared/components/Card';
 import { Kbd } from '@/shared/components/Kbd';
 import { Notification } from '@/shared/components/Notification';
+import { PlanList, ReviewBar, RunMeter, RunStatus, RunSteps } from '@/shared/components/Run';
 import { SignalTrace } from '@/shared/components/SignalTrace';
 import { cn } from '@/shared/utils/cn';
 import { Block, Frame, State, StateRow } from '../shared-bits';
@@ -634,6 +635,113 @@ export function ProductSpecimens() {
                 </span>
               </span>
             </div>
+          </Frame>
+        </div>
+      </Block>
+
+      {/* ── Runs ── */}
+      <Block
+        id="runs"
+        title="R-Agent runs"
+        text="Work R-Agent does over several steps. A hand always marks a stop where a person decides; nothing is kept before that."
+      >
+        <Frame title="Run status" note="The state is always in words, never colour alone.">
+          <StateRow>
+            {(['working', 'waiting', 'paused', 'finished', 'stopped', 'failed'] as const).map(
+              (state) => (
+                <State key={state} label={state}>
+                  <RunStatus state={state} />
+                </State>
+              ),
+            )}
+          </StateRow>
+        </Frame>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Frame title="Run steps">
+            <RunSteps
+              currentId="group"
+              steps={[
+                {
+                  id: 'read',
+                  title: 'Read new interviews',
+                  state: 'done',
+                  detail: '16 quotes, 14 observations',
+                  by: 'Motif',
+                },
+                {
+                  id: 'group',
+                  title: 'Group observations into themes',
+                  state: 'running',
+                  by: 'Motif',
+                },
+                {
+                  id: 'review',
+                  title: 'You review evidence and themes',
+                  state: 'todo',
+                  by: 'You',
+                  person: true,
+                },
+                { id: 'draft', title: 'Draft insights', state: 'todo', by: 'Motif' },
+              ]}
+            />
+          </Frame>
+          <Frame title="Step states">
+            <RunSteps
+              label="Step states"
+              steps={[
+                {
+                  id: 'waiting',
+                  title: 'Waiting',
+                  state: 'waiting',
+                  detail: 'Waiting for you',
+                  person: true,
+                },
+                { id: 'done', title: 'Done', state: 'done' },
+                {
+                  id: 'skipped',
+                  title: 'Skipped',
+                  state: 'skipped',
+                  detail: 'Nothing new to review',
+                },
+                { id: 'failed', title: 'Failed', state: 'failed', detail: 'No usable answer' },
+              ]}
+            />
+          </Frame>
+        </div>
+        <Frame title="Plan" note="The same steps before a run starts, with who does each one.">
+          <PlanList
+            items={[
+              {
+                id: 'read',
+                title: 'Read new interviews',
+                note: '2 interviews to read',
+                by: 'Motif',
+              },
+              {
+                id: 'review',
+                title: 'You review evidence',
+                note: 'Nothing is kept until you tick it',
+                by: 'You',
+                person: true,
+              },
+              {
+                id: 'check',
+                title: 'Check its own work',
+                note: 'Evidence and counts',
+                by: 'Rules',
+              },
+            ]}
+          />
+        </Frame>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Frame title="Review bar" className="overflow-hidden p-0">
+            <ReviewBar summary="3 of 4 selected">
+              <Button trailingIcon={ArrowRight}>Accept 3 and continue</Button>
+            </ReviewBar>
+          </Frame>
+          <Frame title="Run limits">
+            <RunMeter label="Spent" value={0.12} max={0.6} text="$0.12 of $0.60" />
+            <RunMeter label="Steps" value={3} max={8} text="3 of 8" />
           </Frame>
         </div>
       </Block>

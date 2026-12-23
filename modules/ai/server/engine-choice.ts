@@ -9,6 +9,8 @@ export type EngineChoice = 'chorus' | 'standard';
 export interface EngineContext {
   /** What the person chose for this run, if they were asked. */
   choice: EngineChoice | null;
+  /** The R-Agent run this AI call is part of, recorded on its ai_runs row. */
+  agentRunId?: string;
   /** Adds a progress step to the run's stream (set by streamRun). */
   onStep?: (step: {
     id: string;
