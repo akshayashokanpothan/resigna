@@ -126,6 +126,7 @@ export const COLOR_GROUPS: {
       { name: 'surface-raised', value: '#181D26', role: 'Menus, popovers, raised cards' },
       { name: 'layer-hover', value: '#1C222C', role: 'Hover on any layer' },
       { name: 'layer-selected', value: '#222936', role: 'Selected / pressed' },
+      { name: 'overlay', value: '#050609', role: 'Scrim behind dialogs' },
     ],
   },
   {
@@ -154,6 +155,10 @@ export const COLOR_GROUPS: {
         role: 'Primary hover / pressed',
         ratio: 'white 6.0:1',
       },
+      { name: 'accent-active', value: '#5E4DE8', role: 'Primary pressed' },
+      { name: 'accent-subtle', value: '#6E5CF6', role: 'Selected tint, AI suggestion tint' },
+      { name: 'accent-border', value: '#7C6CFF', role: 'Dashed AI frames, chips' },
+      { name: 'on-accent', value: '#FFFFFF', role: 'Text and icons on accent' },
       { name: 'focus', value: '#8B7CFF', role: 'Focus ring', ratio: '6.0:1' },
     ],
   },
@@ -161,12 +166,19 @@ export const COLOR_GROUPS: {
     title: 'Status',
     tokens: [
       { name: 'success', value: '#22C55E', role: 'Success', ratio: '8.5:1' },
+      { name: 'success-text', value: '#22C55E', role: 'Success copy' },
+      { name: 'success-subtle', value: '#22C55E', role: 'Success tint (badges)' },
       { name: 'warning', value: '#F59E0B', role: 'Warning', ratio: '9.1:1' },
+      { name: 'warning-text', value: '#F59E0B', role: 'Warning copy' },
+      { name: 'warning-subtle', value: '#F59E0B', role: 'Warning tint (badges)' },
       { name: 'danger', value: '#EF4444', role: 'Error icon / border', ratio: '5.2:1' },
       { name: 'danger-text', value: '#F87171', role: 'Error copy', ratio: '7.0:1' },
       { name: 'danger-solid', value: '#DC2626', role: 'Danger button', ratio: 'white 4.8:1' },
+      { name: 'danger-solid-hover', value: '#B91C1C', role: 'Danger button hover' },
+      { name: 'danger-subtle', value: '#EF4444', role: 'Danger tint (badges)' },
       { name: 'info', value: '#3B82F6', role: 'Info icon / border', ratio: '5.3:1' },
       { name: 'info-text', value: '#60A5FA', role: 'Info copy', ratio: '7.6:1' },
+      { name: 'info-subtle', value: '#3B82F6', role: 'Info tint (badges)' },
     ],
   },
 ];
@@ -186,15 +198,16 @@ export const TYPE_ROLES = [
 
 /** Reads a token's live value so swatches follow the active theme. */
 function toHex(rgb: string): string {
-  const m = /rgba?\((\d+)[ ,]+(\d+)[ ,]+(\d+)/.exec(rgb);
+  const m = /rgba?\((\d+)[ ,]+(\d+)[ ,]+(\d+)(?:[ ,/]+([\d.]+%?))?/.exec(rgb);
   if (!m) return rgb;
-  return (
+  const hex =
     '#' +
     [m[1], m[2], m[3]]
       .map((n) => Number(n).toString(16).padStart(2, '0'))
       .join('')
-      .toUpperCase()
-  );
+      .toUpperCase();
+  const a = m[4] === undefined ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : Number(m[4]);
+  return a < 1 ? `${hex} ${Math.round(a * 100)}%` : hex;
 }
 function luminance(hex: string): number {
   const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);

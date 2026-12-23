@@ -1,5 +1,14 @@
 import Link from 'next/link';
-import { ArrowRight, Contrast, Layers, Palette, PanelsTopLeft, Shapes, Type } from 'lucide-react';
+import {
+  ArrowRight,
+  Boxes,
+  Contrast,
+  Layers,
+  Palette,
+  PanelsTopLeft,
+  Shapes,
+  Type,
+} from 'lucide-react';
 import { LogoSymbol } from '@/shared/components/Logo';
 
 const PRINCIPLES = [
