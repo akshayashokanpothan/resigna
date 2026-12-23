@@ -25,7 +25,8 @@ export default function ShellLayout({ children }: { children: React.ReactNode })
   const layout = useAppearanceStore((s) => s.layout);
   const compact = layout === 'compact';
   // Settings has its own sidebar and a large page title, so no header bar (Linear pattern).
-  const inSettings = usePathname().startsWith(ROUTES.settings);
+  const pathname = usePathname();
+  const inSettings = pathname.startsWith(ROUTES.settings);
 
   // Restore the saved layout before the first paint after hydration.
   useLayoutEffect(() => {
@@ -67,11 +68,11 @@ export default function ShellLayout({ children }: { children: React.ReactNode })
               {compact ? (
                 <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-8 py-6 max-sm:px-4">
                   <div className="flex flex-col overflow-hidden rounded-card border border-border bg-surface">
-                    <ErrorBoundary>{children}</ErrorBoundary>
+                    <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>
                   </div>
                 </div>
               ) : (
-                <ErrorBoundary>{children}</ErrorBoundary>
+                <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>
               )}
             </main>
           </div>
