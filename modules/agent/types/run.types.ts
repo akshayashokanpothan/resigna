@@ -126,6 +126,8 @@ export interface ReviewObservation {
   text: string;
   why: string | null;
   quotes: ReviewQuote[];
+  /** Accepted before this review: only its place in a theme is new. */
+  accepted: boolean;
 }
 
 /** New observations, grouped the way the run suggests. */

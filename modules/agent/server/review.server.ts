@@ -73,18 +73,19 @@ async function allowedQuotes(supabase: SupabaseClient, projectId: string) {
   return { eligible, quotesOf };
 }
 
+const observationFields = (places: string) =>
+  `id, content, ai_rationale, evidence_links(evidence_id, stance, validation_status), theme_observations${places}(validation_status, themes(id, name, validation_status, ai_rationale))`;
+
 async function loadEvidenceReview(
   supabase: SupabaseClient,
   run: RunRef,
 ): Promise<EvidenceReviewData> {
-  const [{ quotesOf }, observations] = await Promise.all([
+  const [{ quotesOf }, waiting, unplaced] = await Promise.all([
     allowedQuotes(supabase, run.projectId),
     rows(
       supabase
         .from('observations')
-        .select(
-          'id, content, ai_rationale, evidence_links(evidence_id, stance, validation_status), theme_observations(validation_status, themes(id, name, validation_status, ai_rationale))',
-        )
+        .select(observationFields(''))
         .eq('project_id', run.projectId)
         .eq('study_id', run.studyId)
         .eq('origin', 'ai')
@@ -93,11 +94,24 @@ async function loadEvidenceReview(
         .limit(500),
       'load observations to review',
     ),
+    // Accepted earlier, but a theme is suggested for them now. Themes group the whole project.
+    rows(
+      supabase
+        .from('observations')
+        .select(observationFields('!inner'))
+        .eq('project_id', run.projectId)
+        .eq('validation_status', 'accepted')
+        .eq('theme_observations.validation_status', 'suggested')
+        .order('created_at')
+        .limit(500),
+      'load observations to place in themes',
+    ),
   ]);
+  const placing = new Set(unplaced.map((o) => o['id'] as string));
 
   const groups = new Map<string, ReviewGroup>();
   const loose: ReviewObservation[] = [];
-  for (const o of observations) {
+  for (const o of [...waiting, ...unplaced]) {
     const quotes = quotesOf((o['evidence_links'] as Row[] | null) ?? [], 'supports');
     if (quotes.length === 0) continue;
     const item: ReviewObservation = {
@@ -105,13 +119,14 @@ async function loadEvidenceReview(
       text: o['content'] as string,
       why: (o['ai_rationale'] as string | null) ?? null,
       quotes,
+      accepted: placing.has(o['id'] as string),
     };
     const theme = ((o['theme_observations'] as Row[] | null) ?? [])
       .filter((m) => m['validation_status'] === 'suggested')
       .map((m) => m['themes'] as Row | null)
       .find((t) => t && t['validation_status'] !== 'rejected');
     if (!theme) {
-      loose.push(item);
+      if (!item.accepted) loose.push(item);
       continue;
     }
     const id = theme['id'] as string;
@@ -354,11 +369,23 @@ async function keepEvidence(
     }
   }
 
-  const left = all.length - kept.length;
+  // Ones accepted earlier were only placed in a theme here, so they don't count as kept again.
+  const placed = kept.filter((o) => o.accepted).length;
+  const fresh = kept.length - placed;
+  const left = all.filter((o) => !o.accepted).length - fresh;
+  const newQuotes = new Set(
+    kept.filter((o) => !o.accepted).flatMap((o) => o.quotes.map((q) => q.id)),
+  ).size;
   return {
-    detail: `${kept.length} kept${left ? `, ${left} left` : ''}`,
-    log: `Kept ${plural(kept.length, 'observation')}, ${plural(quoteIds.length, 'quote')} and ${plural(themes, 'new theme')}.${left ? ` ${left} stay as suggestions.` : ''}`,
-    summary: { keptObservations: kept.length, leftObservations: left },
+    detail: [
+      fresh || !placed ? `${fresh} kept` : null,
+      placed ? `${placed} placed in themes` : null,
+      left ? `${left} left` : null,
+    ]
+      .filter(Boolean)
+      .join(', '),
+    log: `Kept ${plural(fresh, 'observation')}, ${plural(newQuotes, 'quote')} and ${plural(themes, 'new theme')}.${placed ? ` Placed ${plural(placed, 'observation')} you had already accepted.` : ''}${left ? ` ${left} stay as suggestions.` : ''}`,
+    summary: { keptObservations: fresh, leftObservations: left },
   };
 }
 
