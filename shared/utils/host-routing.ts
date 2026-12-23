@@ -65,7 +65,10 @@ export function resolveHostRoute({
 }: ResolveHostRouteInput): HostRoute {
   const requestHost = host?.toLowerCase() ?? '';
 
-  const isPublicPage = PUBLIC_PAGES.includes(pathname);
+  const isPublicPage =
+    PUBLIC_PAGES.includes(pathname) ||
+    pathname === ROUTES.design ||
+    pathname.startsWith(`${ROUTES.design}/`);
 
   // No split configured, or both URLs point at the same host.
   if (!landingUrl || hostOf(landingUrl) === hostOf(appUrl)) {
