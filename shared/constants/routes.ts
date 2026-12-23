@@ -42,6 +42,7 @@ export const ROUTES = {
       | 'studies'
       | 'sources'
       | 'participants'
+      | 'panel'
       | 'observations'
       | 'themes'
       | 'insights'
