@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   BarChart3,
   Filter,
+  FileText,
   Globe,
   MousePointerClick,
   Users,
@@ -18,6 +19,7 @@ import { cn } from '@/shared/utils/cn';
 
 const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: '/admin', label: 'Overview', icon: BarChart3 },
+  { href: '/admin/pages', label: 'Pages', icon: FileText },
   { href: '/admin/heatmaps', label: 'Heatmaps', icon: MousePointerClick },
   { href: '/admin/users', label: 'Users', icon: Users },
   { href: '/admin/funnels', label: 'Pages & funnels', icon: Filter },

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { delta, formatDuration, getOverview, type Surface } from '../server/admin-data';
 import {
   AdminBody,
@@ -105,7 +106,14 @@ export async function OverviewView({ surface, days }: { surface: Surface; days: 
                   <tbody>
                     {o.top_pages.map((p) => (
                       <tr key={p.path}>
-                        <td className={`${td} font-mono text-xs text-fg`}>{p.path}</td>
+                        <td className={`${td} font-mono text-xs text-fg`}>
+                          <Link
+                            href={`/admin/pages?surface=${surface}&path=${encodeURIComponent(p.path)}`}
+                            className="hover:underline focus-ring"
+                          >
+                            {p.path}
+                          </Link>
+                        </td>
                         <td className={td}>{p.views.toLocaleString()}</td>
                         <td className={td}>{p.visitors.toLocaleString()}</td>
                       </tr>

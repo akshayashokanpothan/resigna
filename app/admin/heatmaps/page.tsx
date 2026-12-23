@@ -10,6 +10,7 @@ import {
   Panel,
   RangePills,
 } from '@/modules/analytics/admin/parts';
+import { HeatmapCanvas } from '@/modules/analytics/admin/HeatmapCanvas';
 import { getHeatmap, getHeatmapPaths, parseDays } from '@/modules/analytics/server/admin-data';
 
 type Device = 'desktop' | 'mobile';
@@ -26,11 +27,6 @@ export default async function AdminHeatmapsPage({
   const path = sp.path && paths.some((p) => p.path === sp.path) ? sp.path : paths[0]?.path;
   const heat = path ? await getHeatmap(path, days, device) : null;
 
-  // Drawn at the panel's width: x is a share of the width, y is real pixels from the top (a
-  // 40px row), so the shape follows the viewport the clicks came from.
-  const vw = device === 'mobile' ? 390 : 1280;
-  const max = Math.max(1, ...(heat?.cells.map((c) => c.n) ?? [1]));
-  const rows = Math.max(8, ...(heat?.cells.map((c) => c.cy + 1) ?? [8]));
   const href = (over: Record<string, string>) =>
     `/admin/heatmaps?${new URLSearchParams({ days: String(days), path: path ?? '', device, ...over })}`;
 
@@ -91,38 +87,7 @@ export default async function AdminHeatmapsPage({
                 hint="darker = more clicks · research content is never captured"
                 className="min-w-0 flex-1 overflow-x-auto"
               >
-                <div
-                  className="relative mx-auto overflow-hidden rounded-card border border-border bg-canvas"
-                  style={{
-                    width: device === 'mobile' ? 390 : '100%',
-                    aspectRatio: `${vw} / ${rows * 40}`,
-                  }}
-                  role="img"
-                  aria-label={`Click heatmap for ${path}`}
-                >
-                  <div
-                    className="absolute inset-0 opacity-60"
-                    style={{
-                      backgroundImage: 'linear-gradient(var(--color-border) 1px, transparent 1px)',
-                      backgroundSize: `100% ${100 / (rows / 2.5)}%`,
-                    }}
-                  />
-                  <div className="absolute inset-0" style={{ filter: 'blur(5px)' }}>
-                    {heat.cells.map((c) => (
-                      <span
-                        key={`${c.cx}-${c.cy}`}
-                        className="absolute rounded-xs"
-                        style={{
-                          left: `${c.cx * 2.5}%`,
-                          top: `${(c.cy / rows) * 100}%`,
-                          width: '2.5%',
-                          height: `${100 / rows}%`,
-                          background: `color-mix(in srgb, var(--color-warning) ${Math.round(20 + 80 * Math.sqrt(c.n / max))}%, transparent)`,
-                        }}
-                      />
-                    ))}
-                  </div>
-                </div>
+                <HeatmapCanvas heat={heat} device={device} path={path ?? ''} />
               </Panel>
               <div className="flex w-72 shrink-0 flex-col gap-3 max-lg:w-auto">
                 <Panel title="This page" hint={path}>
