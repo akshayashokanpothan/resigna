@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { DesignSystemReference } from '@/app/(shell)/design-system/DesignSystemReference';
 import { DocHeader } from '../DocHeader';
 import { MoreComponents } from './MoreComponents';
+import { ButtonPlayground } from '../_home/ButtonPlayground';
 
 export const metadata: Metadata = { title: 'Components' };
 
@@ -15,6 +16,7 @@ export default function ComponentsPage() {
           at a glance.
         </p>
       </DocHeader>
+      <ButtonPlayground />
       <DesignSystemReference parts={['components']} showHeader={false} />
       <MoreComponents />
     </>
