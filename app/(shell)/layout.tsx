@@ -4,7 +4,7 @@ import { useLayoutEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { Sidebar, Topbar, CommandPalette } from '@/modules/shell';
 import { CreateProjectDialog } from '@/modules/projects';
-import { useFirstWorkspace, WorkspaceLockGate } from '@/modules/workspace';
+import { AnnouncementBanner, useFirstWorkspace, WorkspaceLockGate } from '@/modules/workspace';
 import { TrialOffer } from '@/modules/billing';
 import { TourLayer } from '@/modules/onboarding';
 import { useTourStore } from '@/stores/tour.store';
@@ -40,6 +40,7 @@ export default function ShellLayout({ children }: { children: React.ReactNode })
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-canvas" data-layout={layout}>
       <ThemeSync />
       <EarlyAccessBanner />
+      <AnnouncementBanner />
       <WorkspaceLockGate />
       <div className="flex min-h-0 flex-1">
         <Sidebar />

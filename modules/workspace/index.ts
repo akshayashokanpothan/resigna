@@ -13,6 +13,7 @@ export type {
 export type { WorkspaceRepository } from './repositories/workspace.repository';
 export { workspaceService } from './services/workspace.service';
 export { useTeam, useTeamActions } from './hooks/use-team';
+export { AnnouncementBanner } from './components/AnnouncementBanner';
 export { useWorkspaces, useFirstWorkspace, useWorkspaceAccess } from './hooks/use-workspace';
 export { deriveWorkspaceName, generateWorkspaceSlug } from './domain/workspace.domain';
 export {

@@ -22,7 +22,9 @@ import { deepRunsLeft } from '../deep';
  */
 export function getAIProvider(
   settings: Pick<WorkspaceAISettings, 'inferenceRegion' | 'plan'> &
-    Partial<Pick<WorkspaceAISettings, 'deepMode' | 'deepRunsLimit' | 'deepRunsUsed'>>,
+    Partial<
+      Pick<WorkspaceAISettings, 'deepMode' | 'deepRunsLimit' | 'deepRunsUsed' | 'disabledEngines'>
+    >,
   env: Record<string, string | undefined> = process.env,
 ): AIProvider {
   const standard = standardProvider(settings, env);
@@ -36,12 +38,16 @@ export function getAIProvider(
  */
 function withChorus(
   standard: AIProvider,
-  settings: Partial<Pick<WorkspaceAISettings, 'deepMode' | 'deepRunsLimit' | 'deepRunsUsed'>> &
+  settings: Partial<
+    Pick<WorkspaceAISettings, 'deepMode' | 'deepRunsLimit' | 'deepRunsUsed' | 'disabledEngines'>
+  > &
     Pick<WorkspaceAISettings, 'inferenceRegion'>,
   env: Record<string, string | undefined>,
 ): AIProvider {
   const key = env.ANTHROPIC_API_KEY?.trim();
   const limit = settings.deepRunsLimit;
+  // Switched off by the Resigna team (admin panel): no deep runs are offered or started.
+  if (settings.disabledEngines?.includes('chorus')) return standard;
   if (!key || !limit || standard.id === 'anthropic' || standard.free) return standard;
   const chorus = new AnthropicProvider(key, {
     models: chorusModels(env),
@@ -55,7 +61,8 @@ function withChorus(
 }
 
 function standardProvider(
-  settings: Pick<WorkspaceAISettings, 'inferenceRegion' | 'plan'>,
+  settings: Pick<WorkspaceAISettings, 'inferenceRegion' | 'plan'> &
+    Partial<Pick<WorkspaceAISettings, 'disabledEngines'>>,
   env: Record<string, string | undefined>,
 ): AIProvider {
   const beta = betaEngineOf(env);
@@ -74,6 +81,10 @@ function standardProvider(
     const preset = { sarvam: SARVAM_PRESET, openai: OPENAI_PRESET, gemini: GEMINI_PRESET }[beta];
     return new OpenAICompatibleProvider(preset, env[`${upper}_API_KEY`]!.trim(), { models });
   }
+
+  // Motif switched off by the Resigna team (admin panel): paid workspaces use Resigna Basic
+  // until it is switched back on, rather than falling through to a costlier engine.
+  if (settings.disabledEngines?.includes('motif')) return new RulesProvider();
 
   const sarvamKey = env.SARVAM_API_KEY?.trim();
   if (settings.plan === 'paid' && sarvamKey) {
