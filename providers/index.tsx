@@ -1,3 +1,4 @@
+import { StaleBundleRecovery } from '@/shared/components/StaleBundleRecovery';
 import { MotionProvider } from './MotionProvider';
 import { QueryProvider } from './QueryProvider';
 import { ThemeProvider } from './ThemeProvider';
@@ -13,7 +14,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <QueryProvider>
       <ThemeProvider>
         <MotionProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider>
+            <StaleBundleRecovery />
+            {children}
+          </ToastProvider>
         </MotionProvider>
       </ThemeProvider>
     </QueryProvider>
