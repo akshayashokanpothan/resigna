@@ -9,7 +9,7 @@ import {
   Shapes,
   Type,
 } from 'lucide-react';
-import { LogoSymbol } from '@/shared/components/Logo';
+import { TraceGraph, TraceGraphList } from './_home/TraceGraph';
 
 const PRINCIPLES = [
   [
@@ -51,6 +51,12 @@ const SECTIONS = [
     Icon: Layers,
   },
   {
+    href: '/design/product',
+    title: 'Product components',
+    text: 'Navigation, AI suggestions, evidence, knowledge, Ask, onboarding and billing.',
+    Icon: Boxes,
+  },
+  {
     href: '/design/patterns',
     title: 'Patterns',
     text: 'Page layout, list rows, AI suggestions, evidence, and how we write.',
@@ -74,34 +80,32 @@ const STATS = [
 export default function DesignOverviewPage() {
   return (
     <>
-      <div className="mb-12 flex flex-col gap-6 rounded-dialog border border-border bg-surface p-8 md:flex-row md:items-center md:justify-between">
-        <div className="max-w-xl">
-          <p className="type-overline text-accent-text">Resigna Trace · design system v1.0</p>
-          <h1 className="mt-3 text-[40px] font-semibold leading-[1.1] tracking-[-0.03em]">
-            One system for turning research into signal.
-          </h1>
-          <p className="mt-4 type-body text-fg-secondary">
-            The tokens, components and patterns behind every Resigna screen. Built to the quality
-            bar of IBM Carbon: semantic tokens, every state covered, keyboard and screen reader
-            support, and documentation that matches the code.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link
-              href="/design/components"
-              className="inline-flex h-9 items-center gap-2 rounded-control bg-accent px-4 text-sm font-medium text-white transition-colors duration-fast hover:bg-accent-hover focus-ring"
-            >
-              Browse components <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-            <Link
-              href="/design/foundations"
-              className="inline-flex h-9 items-center rounded-control border border-border-strong px-4 text-sm font-medium transition-colors duration-fast hover:bg-layer-hover focus-ring"
-            >
-              See the tokens
-            </Link>
-          </div>
+      <div className="relative mb-12">
+        <p className="type-overline text-accent-text">Resigna Trace · design system v1.0</p>
+        <h1 className="mt-3 max-w-3xl text-[44px] font-semibold leading-[1.08] tracking-[-0.03em] md:text-[56px]">
+          Every pixel traces back to evidence.
+        </h1>
+        <p className="mt-4 max-w-xl type-body text-fg-secondary">
+          Like Resigna turns quotes into themes and insights, Trace turns tokens into components and
+          screens. Hover or focus any node to follow the trace.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link
+            href="/design/foundations"
+            className="inline-flex h-9 items-center gap-2 rounded-control bg-accent px-4 text-sm font-medium text-on-accent transition-colors duration-fast hover:bg-accent-hover focus-ring"
+          >
+            Start with foundations <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+          <Link
+            href="/design/components"
+            className="inline-flex h-9 items-center rounded-control border border-border-strong px-4 text-sm font-medium transition-colors duration-fast hover:bg-layer-hover focus-ring"
+          >
+            Browse all components
+          </Link>
         </div>
-        <div className="grid size-40 shrink-0 place-items-center self-center rounded-card border border-border bg-canvas">
-          <LogoSymbol size={88} />
+        <div className="mt-10">
+          <TraceGraph />
+          <TraceGraphList />
         </div>
       </div>
 
