@@ -71,8 +71,15 @@ export function hasApiSigningKey(): boolean {
 
 const b64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 
-/** A JWT for `userId` with the authenticated role, good for five minutes. */
-export function mintUserJwt(userId: string, now: number = Date.now()): string {
+/**
+ * A JWT for `userId` with the authenticated role, good for five minutes. `actor: 'agent'` marks it
+ * as R-Agent's own token: the database (migration 0059) refuses to let it accept, publish or share.
+ */
+export function mintUserJwt(
+  userId: string,
+  now: number = Date.now(),
+  options: { actor?: 'agent' } = {},
+): string {
   const s = signer();
   if (!s) throw new Error('RESIGNA_API_JWT_KEY is not set');
   const iat = Math.floor(now / 1000);
@@ -83,6 +90,7 @@ export function mintUserJwt(userId: string, now: number = Date.now()): string {
     aud: 'authenticated',
     iat,
     exp: iat + API_JWT_TTL_SECONDS,
+    ...(options.actor ? { resigna_actor: options.actor } : {}),
   });
   return `${header}.${payload}.${s.sign(`${header}.${payload}`)}`;
 }

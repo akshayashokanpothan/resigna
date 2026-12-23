@@ -44,7 +44,13 @@ const MAX_OBSERVATIONS = 300;
 
 export async function runThemeSuggestions(
   supabase: SupabaseClient,
-  args: { projectId: string; userId: string; onStep?: OnStep },
+  args: {
+    projectId: string;
+    userId: string;
+    onStep?: OnStep;
+    /** R-Agent runs only: also group this study's AI observations that wait for review. */
+    unreviewedOfStudy?: string;
+  },
 ): Promise<ThemeSuggestionResult> {
   const { data: project, error: projectError } = await supabase
     .from('projects')
@@ -68,12 +74,21 @@ export async function runThemeSuggestions(
           supabase
             .from('observations')
             .select(
-              'id, kind, content, created_at, evidence_links(evidence_id, validation_status), tag_assignments(validation_status, tags(name))',
+              'id, kind, content, created_at, origin, validation_status, study_id, evidence_links(evidence_id, validation_status), tag_assignments(validation_status, tags(name))',
             )
             .eq('project_id', args.projectId)
-            .eq('validation_status', 'accepted')
+            .in(
+              'validation_status',
+              args.unreviewedOfStudy ? ['accepted', 'suggested'] : ['accepted'],
+            )
             .order('created_at')
             .limit(1000),
+        ).then((rows) =>
+          rows.filter(
+            (o) =>
+              o['validation_status'] === 'accepted' ||
+              (o['origin'] === 'ai' && o['study_id'] === args.unreviewedOfStudy),
+          ),
         ),
         select(
           supabase

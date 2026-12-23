@@ -6,6 +6,7 @@ import { ChevronRight } from 'lucide-react';
 import { useProject } from '@/modules/projects';
 import { useArtifact } from '@/modules/artifacts';
 import { useFindingsPage } from '@/modules/findings';
+import { useAgentRun } from '@/modules/agent';
 import { useParticipants, useSource, useStudy } from '@/modules/research';
 import { ROUTES } from '@/shared/constants/routes';
 
@@ -46,12 +47,20 @@ export function Breadcrumbs() {
     child === 'findings' ? (childId ?? '') : '',
   );
 
+  // /agent/runs/new and /agent/runs/[runId]
+  const runId = segments[0] === 'agent' && segments[1] === 'runs' ? segments[2] : undefined;
+  const isPlan = runId === 'new';
+  const { data: run } = useAgentRun(runId && !isPlan ? runId : undefined);
+
   if (pathname === ROUTES.home) {
     return null;
   }
 
   const crumbs: { href: string; label: string }[] = [];
-  if (projectId && child === 'participants' && childId) {
+  if (runId) {
+    crumbs.push({ href: ROUTES.agent(), label: 'R-Agent' });
+    crumbs.push({ href: pathname, label: isPlan ? 'New run' : (run?.studyTitle ?? 'Run') });
+  } else if (projectId && child === 'participants' && childId) {
     crumbs.push({ href: ROUTES.projects, label: 'Projects' });
     crumbs.push({ href: ROUTES.project(projectId), label: project?.name ?? 'Project' });
     crumbs.push({ href: ROUTES.project(projectId, 'participants'), label: 'Participants' });

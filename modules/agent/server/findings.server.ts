@@ -1,0 +1,250 @@
+import 'server-only';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { FindingsBlock, RenderedPage } from '@/modules/findings';
+import {
+  draftBlocks,
+  orderInsights,
+  pageNumbers,
+  personalDataCheck,
+  readableTexts,
+  repairDisagreement,
+  type DraftInsight,
+} from '../domain/findings-draft.domain';
+import { findingsIntro, plural } from '../domain/run.domain';
+import type { RunSummary, SelfCheck } from '../types/run.types';
+import { must, rows, type Row } from './db.server';
+
+interface RunRef {
+  id: string;
+  projectId: string;
+  studyId: string;
+  findingsPageId: string | null;
+}
+
+type PageNumbers = NonNullable<RunSummary['page']>;
+
+/** Findings on one page; the rest stay on the Insights tab. */
+const MAX_INSIGHTS = 30;
+
+/**
+ * The study's accepted insights with the numbers behind them. Counts only quotes the findings
+ * page itself may show (accepted, consent granted, interview not sensitive), the same rule as
+ * findings_insight_support() in migration 0038.
+ */
+async function acceptedInsights(
+  supabase: SupabaseClient,
+  run: RunRef,
+  onlyIds?: string[],
+): Promise<DraftInsight[]> {
+  const evidence =
+    'stance, validation_status, evidence(id, validation_status, participants(label, consent_status), research_sources(id, study_id, is_sensitive, participants(label, consent_status)))';
+  let query = supabase
+    .from('insights')
+    .select(
+      `id, confidence, evidence_links(${evidence}), insight_themes(themes(theme_observations(validation_status, observations(evidence_links(${evidence})))))`,
+    )
+    .eq('project_id', run.projectId)
+    .eq('validation_status', 'accepted')
+    .order('created_at')
+    .limit(200);
+  if (onlyIds) query = query.in('id', onlyIds);
+
+  const list = (r: unknown): Row[] => (r as Row[] | null) ?? [];
+  const found: DraftInsight[] = [];
+  for (const i of await rows(query, 'load accepted insights')) {
+    const links = [
+      ...list(i['evidence_links']),
+      ...list(i['insight_themes'])
+        .flatMap((t) => list((t['themes'] as Row | null)?.['theme_observations']))
+        .filter((m) => m['validation_status'] === 'accepted')
+        .flatMap((m) => list((m['observations'] as Row | null)?.['evidence_links'])),
+    ].filter((l) => l['validation_status'] === 'accepted');
+
+    const supports = new Map<string, { person: string | null; source: string }>();
+    const against = new Set<string>();
+    let inStudy = false;
+    for (const l of links) {
+      const e = l['evidence'] as Row | null;
+      const source = e?.['research_sources'] as Row | null | undefined;
+      if (!e || !source || e['validation_status'] === 'rejected') continue;
+      if (l['stance'] === 'supports' && source['study_id'] === run.studyId) inStudy = true;
+      const person = (e['participants'] ?? source['participants']) as Row | null;
+      if (source['is_sensitive'] || (person && person['consent_status'] !== 'granted')) continue;
+      const id = e['id'] as string;
+      if (l['stance'] === 'supports') {
+        supports.set(id, {
+          person: (person?.['label'] as string | undefined) ?? null,
+          source: source['id'] as string,
+        });
+      } else if (l['stance'] === 'contradicts') against.add(id);
+    }
+    if (!inStudy) continue;
+    const shown = [...supports.values()];
+    found.push({
+      id: i['id'] as string,
+      confidence: (i['confidence'] as string | null) ?? null,
+      people: [...new Set(shown.map((s) => s.person).filter((p): p is string => !!p))],
+      interviews: [...new Set(shown.map((s) => s.source))],
+      quotes: shown.length,
+      contradicting: [...against].filter((id) => !supports.has(id)).length,
+    });
+  }
+  return found;
+}
+
+async function studyTitle(supabase: SupabaseClient, studyId: string): Promise<string> {
+  const [study] = await rows(
+    supabase.from('studies').select('title').eq('id', studyId),
+    'load the study',
+  );
+  return (study?.['title'] as string | undefined) ?? 'this study';
+}
+
+/** Makes (or, on a retry, rewrites) the run's draft page. Null when there is nothing to write up. */
+export async function draftFindings(
+  supabase: SupabaseClient,
+  run: RunRef,
+  userId: string,
+): Promise<{ id: string; numbers: PageNumbers } | null> {
+  const insights = orderInsights(await acceptedInsights(supabase, run)).slice(0, MAX_INSIGHTS);
+  if (insights.length === 0) return null;
+  const study = await studyTitle(supabase, run.studyId);
+  const numbers = pageNumbers(insights);
+  const fields = {
+    title: `${study.slice(0, 180)}: what we found`,
+    intro: findingsIntro({ ...numbers, study }),
+    draft_blocks: draftBlocks(insights, () => crypto.randomUUID()),
+  };
+
+  let id = run.findingsPageId;
+  if (id) {
+    await must(supabase.from('findings_pages').update(fields).eq('id', id), 'save the page');
+  } else {
+    const [page] = await rows(
+      supabase
+        .from('findings_pages')
+        .insert({ ...fields, project_id: run.projectId, created_by: userId })
+        .select('id'),
+      'create the page',
+    );
+    id = page!['id'] as string;
+    await must(
+      supabase.from('agent_runs').update({ findings_page_id: id }).eq('id', run.id),
+      'link the page',
+    );
+  }
+  return { id, numbers: { title: fields.title, ...numbers } };
+}
+
+/**
+ * Looks at the finished page the way a reader would, with rules, and fixes what it safely can:
+ * counts and the note on disagreement. Anything about someone's words is only pointed out.
+ */
+export async function checkFindings(supabase: SupabaseClient, run: RunRef): Promise<SelfCheck[]> {
+  const pageId = run.findingsPageId;
+  if (!pageId) return [];
+  const [page] = await rows(
+    supabase.from('findings_pages').select('intro, draft_blocks, status').eq('id', pageId),
+    'load the page',
+  );
+  const view = await readPage(supabase, pageId);
+  if (!page || !view) {
+    return [
+      { id: 'evidence', result: 'attention', detail: 'The page was deleted before the check' },
+    ];
+  }
+
+  const blocks = page['draft_blocks'] as FindingsBlock[];
+  const findings = view.blocks.filter((b) => b.kind === 'insight');
+  const refs = blocks.flatMap((b) => (b.kind === 'insight' && b.ref ? [b.ref] : []));
+  const now = refs.length ? await acceptedInsights(supabase, run, refs) : [];
+
+  // 1. Every finding still stands, on quotes a reader may see.
+  const bare = findings.filter((b) => b.support.quotes === 0).length;
+  const gone = refs.length - findings.length;
+  const evidence: SelfCheck = {
+    id: 'evidence',
+    result: bare || gone ? 'attention' : 'ok',
+    detail:
+      bare || gone
+        ? [
+            bare
+              ? `${plural(bare, 'finding has', 'findings have')} no quote that may be shown`
+              : '',
+            gone ? `${plural(gone, 'finding is', 'findings are')} no longer accepted` : '',
+          ]
+            .filter(Boolean)
+            .join('; ')
+        : `${findings.length} of ${findings.length} findings`,
+  };
+
+  // 2. The numbers in the intro match the data as it is now.
+  const numbers = pageNumbers(now);
+  const study = await studyTitle(supabase, run.studyId);
+  const intro = findingsIntro({ ...numbers, study });
+  const introWrong = page['intro'] !== intro;
+
+  // 3. Disagreement is on the page, next to the finding it is about.
+  const disagreement = repairDisagreement(
+    blocks,
+    new Map(findings.map((b) => [b.id, b.support.contradicting])),
+    () => crypto.randomUUID(),
+  );
+
+  const canFix = page['status'] === 'draft' && (introWrong || disagreement.changed > 0);
+  if (canFix) {
+    await must(
+      supabase
+        .from('findings_pages')
+        .update({ intro, draft_blocks: disagreement.blocks })
+        .eq('id', pageId),
+      'fix the page',
+    );
+  }
+  const against = findings.filter((b) => b.support.contradicting > 0).length;
+
+  // 4. No names or contact details, in anything a reader would see.
+  const [after, flags] = await Promise.all([
+    readPage(supabase, pageId),
+    rows(
+      supabase
+        .from('pii_flags')
+        .select('content')
+        .eq('project_id', run.projectId)
+        .neq('validation_status', 'rejected')
+        .limit(1000),
+      'load flagged personal details',
+    ),
+  ]);
+
+  return [
+    evidence,
+    {
+      id: 'counts',
+      result: introWrong ? 'fixed' : 'ok',
+      detail: `${introWrong ? 'Corrected: ' : ''}${plural(numbers.people, 'person', 'people')}, ${plural(numbers.interviews, 'interview')}`,
+    },
+    {
+      id: 'disagreement',
+      result: disagreement.changed ? 'fixed' : 'ok',
+      detail: disagreement.changed
+        ? `Corrected under ${plural(disagreement.changed, 'finding')}`
+        : against
+          ? `Noted under ${plural(against, 'finding')}`
+          : 'No quotes push back',
+    },
+    personalDataCheck(
+      readableTexts(after ?? view),
+      flags.map((f) => f['content'] as string),
+    ),
+  ];
+}
+
+async function readPage(supabase: SupabaseClient, pageId: string): Promise<RenderedPage | null> {
+  const { data, error } = await supabase.rpc('findings_page_view', {
+    p_page_id: pageId,
+    p_draft: true,
+  });
+  if (error) throw new Error(`read the page: ${error.message}`);
+  return (data as RenderedPage | null) ?? null;
+}

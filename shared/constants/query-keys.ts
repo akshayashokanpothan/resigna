@@ -7,6 +7,12 @@ export const queryKeys = {
     session: () => ['auth', 'session'] as const,
     user: () => ['auth', 'user'] as const,
   },
+  agent: {
+    runs: (workspaceId: string) => ['agent', 'runs', workspaceId] as const,
+    run: (runId: string) => ['agent', 'run', runId] as const,
+    review: (runId: string, step: string) => ['agent', 'run', runId, 'review', step] as const,
+    plan: (studyId: string) => ['agent', 'plan', studyId] as const,
+  },
   feedback: {
     reports: () => ['feedback', 'reports'] as const,
   },

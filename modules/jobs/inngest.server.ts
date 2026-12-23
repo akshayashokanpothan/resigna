@@ -14,6 +14,7 @@ export const inngest = new Inngest({ id: 'resigna' });
 
 export const EVENTS = {
   extractSource: 'research/source.extract',
+  advanceAgentRun: 'agent/run.advance',
 } as const;
 
 /** True when jobs should go to Inngest rather than run inline in the request. */

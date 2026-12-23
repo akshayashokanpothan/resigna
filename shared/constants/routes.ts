@@ -8,6 +8,11 @@ export const ROUTES = {
   overview: '/overview',
   /** R-Agent: ask about your research (Basic: keyword search with cited quotes). */
   agent: (question?: string) => (question ? `/agent?q=${encodeURIComponent(question)}` : '/agent'),
+  /** One R-Agent run: its steps, log, reviews and result (10a). */
+  agentRun: (runId: string) => `/agent/runs/${runId}`,
+  /** The plan for a study, read before a run starts. */
+  agentPlan: (projectId: string, studyId: string) =>
+    `/agent/runs/new?project=${projectId}&study=${studyId}`,
   login: '/login',
   signup: '/signup',
   /** Ask for a password reset email. */

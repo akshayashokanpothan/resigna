@@ -8,6 +8,7 @@ import {
   spendThisMonth,
 } from '../repositories/ai.repository';
 import type { AIProvider, AITask } from '../types';
+import { engineContext } from './engine-choice';
 import { runTaskPipeline, type AIRunRecorder } from './pipeline';
 
 /**
@@ -43,6 +44,7 @@ export async function runAITask<I, O>(
 
   const recorder: AIRunRecorder = {
     async start(run) {
+      const agentRunId = engineContext()?.agentRunId;
       const { data, error: insertError } = await supabase
         .from('ai_runs')
         .insert({
@@ -57,6 +59,7 @@ export async function runAITask<I, O>(
           input_segment_ids: run.segmentIds,
           input_sha256: createHash('sha256').update(run.prompt).digest('hex'),
           triggered_by: args.userId,
+          ...(agentRunId ? { agent_run_id: agentRunId } : {}),
           started_at: new Date().toISOString(),
         })
         .select('id')

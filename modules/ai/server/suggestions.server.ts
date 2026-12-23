@@ -123,7 +123,17 @@ async function providerFor(supabase: SupabaseClient, workspaceId: string) {
 
 export async function runSuggestions(
   supabase: SupabaseClient,
-  args: { sourceId: string; userId: string; kind: SuggestionKind; onStep?: OnStep },
+  args: {
+    sourceId: string;
+    userId: string;
+    kind: SuggestionKind;
+    onStep?: OnStep;
+    /**
+     * R-Agent runs only: also read this source's quotes that wait for review, because the run
+     * stops for one review of quotes, observations and themes together.
+     */
+    includeUnreviewed?: boolean;
+  },
 ): Promise<SuggestionResult> {
   const source = await loadSource(supabase, args.sourceId);
   const provider = await providerFor(supabase, source.workspaceId);
@@ -142,6 +152,7 @@ export async function runSuggestions(
     result,
     step: stepper(args.onStep),
     engine: provider.name,
+    includeUnreviewed: args.includeUnreviewed ?? false,
   };
   if (args.kind === 'evidence') await suggestEvidence(ctx);
   else if (args.kind === 'observations') await suggestObservations(ctx);
@@ -158,6 +169,7 @@ interface RunContext {
   step: ReturnType<typeof stepper>;
   /** The engine's name, for step labels. */
   engine: string;
+  includeUnreviewed: boolean;
 }
 
 // Evidence and personal data ---------------------------------------------------------
@@ -501,14 +513,18 @@ function stripLabel(quote: string, speaker: string | null): string {
 
 // Observations -------------------------------------------------------------------------
 
-/** Accepted evidence of this source that AI may read, with its participant label. */
-async function acceptedEvidence(supabase: SupabaseClient, source: SourceContext) {
+/** Accepted evidence of this source that AI may read (for an R-Agent run, waiting ones too). */
+async function acceptedEvidence(
+  supabase: SupabaseClient,
+  source: SourceContext,
+  includeUnreviewed = false,
+) {
   const eligible = await loadEligibleEvidence(supabase, source.projectId, source.studyId);
   const { data, error } = await supabase
     .from('evidence')
-    .select('id, validation_status')
+    .select('id')
     .eq('source_id', source.id)
-    .eq('validation_status', 'accepted');
+    .in('validation_status', includeUnreviewed ? ['accepted', 'suggested'] : ['accepted']);
   if (error) throw new Error(error.message);
   const accepted = new Set((data ?? []).map((r) => r.id as string));
   return eligible
@@ -517,22 +533,29 @@ async function acceptedEvidence(supabase: SupabaseClient, source: SourceContext)
 }
 
 async function suggestObservations(ctx: RunContext) {
-  const { supabase, source, provider, userId, result, step, engine } = ctx;
+  const { supabase, source, provider, userId, result, step, engine, includeUnreviewed } = ctx;
 
   const input = await step(
     'access',
     'Collecting the evidence you accepted',
     async () => {
-      const evidence = await acceptedEvidence(supabase, source);
+      const evidence = await acceptedEvidence(supabase, source, includeUnreviewed);
       if (evidence.length === 0) {
         throw new AIRunError(
           'invalid_input',
           'Accept some evidence from this source first. Observations are suggested from accepted evidence.',
         );
       }
-      const { data: existingRows } = await supabase
-        .from('observations')
-        .select('content')
+      // A run reads interview after interview: the same point from another person has to come up
+      // again, because that is what makes a pattern. So only this source's own ones are skipped.
+      const { data: existingRows } = await (
+        includeUnreviewed
+          ? supabase
+              .from('observations')
+              .select('content, evidence_links!inner(evidence!inner(source_id))')
+              .eq('evidence_links.evidence.source_id', source.id)
+          : supabase.from('observations').select('content')
+      )
         .eq('project_id', source.projectId)
         .eq('study_id', source.studyId)
         .neq('validation_status', 'rejected')

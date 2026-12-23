@@ -1,9 +1,9 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, BotMessageSquare, Sparkles } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { nextSteps, overviewTotals, useWorkspaceOverview } from '@/modules/knowledge';
@@ -17,7 +17,10 @@ import { FirstRunChecklist, NextStepChip, WelcomeDialog, useFirstRun } from '@/m
 import { useProjectDialogStore } from '@/stores/project-dialog.store';
 import { useOnboardingStore } from '@/stores/onboarding.store';
 import { useAskAgent } from '../hooks/use-agent';
+import { runsForHome, waitingCount } from '../domain/run.domain';
+import { useAgentRuns } from '../hooks/use-runs';
 import { AskBox } from './AskBox';
+import { RunRow } from './runs/RunRow';
 
 const KIND: Record<WorkspaceSignal['kind'], { label: string; tone: 'accent' | 'warning' }> = {
   pattern: { label: 'Pattern', tone: 'accent' },
@@ -45,6 +48,8 @@ function greeting(hour: number) {
 export function HomeScreen() {
   const { workspace, isLoading: loadingWorkspace } = useFirstWorkspace();
   const overview = useWorkspaceOverview(workspace?.id);
+  const [openedAt] = useState(() => Date.now());
+  const runs = runsForHome(useAgentRuns(workspace?.id).data ?? [], openedAt);
   const { user } = useCurrentUser();
   const ask = useAskAgent(workspace?.id);
   const router = useRouter();
@@ -152,11 +157,14 @@ export function HomeScreen() {
   const totals = overviewTotals(projects);
   const steps = nextSteps(projects);
   const waiting = projects.filter((p) => p.openPatterns + p.openGaps + p.openContradictions > 0);
-  const status = totals.cards
-    ? `${n(totals.cards, 'card')} ${totals.cards === 1 ? 'waits' : 'wait'} for review across ${n(waiting.length, 'project')}.`
-    : steps.length
-      ? `${n(steps.length, 'next step')} across your projects.`
-      : 'Nothing waiting. Add another interview when you have one.';
+  const reviews = waitingCount(runs);
+  const status = reviews
+    ? `R-Agent is waiting for ${n(reviews, 'review')}.`
+    : totals.cards
+      ? `${n(totals.cards, 'card')} ${totals.cards === 1 ? 'waits' : 'wait'} for review across ${n(waiting.length, 'project')}.`
+      : steps.length
+        ? `${n(steps.length, 'next step')} across your projects.`
+        : 'Nothing waiting. Add another interview when you have one.';
 
   const askAndOpen = (q: string, scope: string | null = null) => {
     void ask(q, scope);
@@ -200,6 +208,22 @@ export function HomeScreen() {
           className="overflow-hidden rounded-card border border-border bg-surface"
           data-tour="home-needs"
         >
+          {runs.length > 0 && (
+            <section aria-label="R-Agent runs" className="border-b border-border">
+              <h3 className={sectionTitle}>
+                <BotMessageSquare size={14} className="text-accent-text" aria-hidden="true" />
+                R-Agent runs
+                <span className="font-mono text-xs font-normal text-fg-secondary">
+                  {runs.length}
+                </span>
+              </h3>
+              <ul role="list" className="divide-y divide-border">
+                {runs.map((r) => (
+                  <RunRow key={r.id} run={r} />
+                ))}
+              </ul>
+            </section>
+          )}
           <section aria-label="Suggested next steps">
             <h3 className={sectionTitle}>
               Needs you
