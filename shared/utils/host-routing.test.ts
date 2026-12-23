@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveAdminHost, resolveHostRoute } from './host-routing';
+import { resolveAdminHost, resolveDesignHost, resolveHostRoute } from './host-routing';
 
 const prod = {
   appUrl: 'https://app.resigna.space',
@@ -156,5 +156,27 @@ describe('resolveAdminHost', () => {
     expect(
       resolveAdminHost({ host: 'admin.resigna.space', pathname: '/', adminUrl: undefined }),
     ).toBeNull();
+  });
+});
+
+describe('resolveDesignHost', () => {
+  const designUrl = 'https://trace.resigna.space';
+  const base = { designUrl, host: 'trace.resigna.space' };
+  it('ignores other hosts and an unset URL', () => {
+    expect(resolveDesignHost({ ...base, host: 'resigna.space', pathname: '/' })).toBeNull();
+    expect(resolveDesignHost({ ...base, designUrl: undefined, pathname: '/' })).toBeNull();
+  });
+  it('shows the site at / and serves /design pages', () => {
+    expect(resolveDesignHost({ ...base, pathname: '/' })).toEqual({
+      kind: 'rewrite',
+      to: '/design',
+    });
+    expect(resolveDesignHost({ ...base, pathname: '/design/themes' })).toEqual({ kind: 'next' });
+  });
+  it('sends everything else home', () => {
+    expect(resolveDesignHost({ ...base, pathname: '/projects' })).toEqual({
+      kind: 'redirect',
+      to: '/',
+    });
   });
 });
