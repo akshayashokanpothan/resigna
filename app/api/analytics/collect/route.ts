@@ -32,16 +32,34 @@ const EVENT = z.object({
   sc: z.number().int().min(0).max(100).optional(),
   n: z.string().max(60).optional(),
 });
-const BODY = z.object({
-  aid: z.string().min(8).max(40),
-  sid: z.string().min(8).max(40),
-  dev: z.enum(['desktop', 'tablet', 'mobile']),
-  vw: z.number().int().min(100).max(10000),
-  vh: z.number().int().min(100).max(10000),
-  ref: z.string().max(100),
-  consent: z.boolean(),
-  events: z.array(EVENT).min(1).max(40),
+// Layout skeleton: [x%, y px, w%, h px, kind] per box. Positions only, never text.
+const LAYOUT = z.object({
+  p: PATH,
+  boxes: z
+    .array(
+      z.tuple([
+        z.number().int().min(0).max(100),
+        z.number().int().min(0).max(20000),
+        z.number().int().min(1).max(100),
+        z.number().int().min(1).max(20000),
+        z.number().int().min(0).max(4),
+      ]),
+    )
+    .max(160),
 });
+const BODY = z
+  .object({
+    aid: z.string().min(8).max(40),
+    sid: z.string().min(8).max(40),
+    dev: z.enum(['desktop', 'tablet', 'mobile']),
+    vw: z.number().int().min(100).max(10000),
+    vh: z.number().int().min(100).max(10000),
+    ref: z.string().max(100),
+    consent: z.boolean(),
+    events: z.array(EVENT).max(40),
+    layout: LAYOUT.optional(),
+  })
+  .refine((b) => b.events.length > 0 || b.layout);
 
 const done = () => new NextResponse(null, { status: 204 });
 
@@ -95,9 +113,36 @@ export async function POST(request: Request) {
       name: e.n ?? null,
       referrer: surface === 'website' ? parsed.ref || null : null,
     }));
+  const db = createAdminSupabaseClient();
+
+  const lay = parsed.layout;
+  if (lay && isTrackedPath((lay.p.split('?')[0] ?? '').replace(/\[id\]|\[token\]/g, 'x'))) {
+    // Keep the first skeleton for a day before replacing it, so the table stays small.
+    const { data: old } = await db
+      .from('analytics_layouts')
+      .select('updated_at')
+      .eq('surface', surface)
+      .eq('path', lay.p)
+      .eq('device', parsed.dev)
+      .maybeSingle();
+    if (!old || Date.now() - new Date(old.updated_at).getTime() > 24 * 3600 * 1000) {
+      await db.from('analytics_layouts').upsert(
+        {
+          surface,
+          path: lay.p,
+          device: parsed.dev,
+          vw: parsed.vw,
+          vh: parsed.vh,
+          boxes: lay.boxes,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'surface,path,device' },
+      );
+    }
+  }
   if (rows.length === 0) return done();
 
-  const { error } = await createAdminSupabaseClient().from('analytics_events').insert(rows);
+  const { error } = await db.from('analytics_events').insert(rows);
   if (error) return NextResponse.json({ error: 'Could not save.' }, { status: 500 });
   return done();
 }

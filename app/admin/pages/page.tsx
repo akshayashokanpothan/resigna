@@ -17,6 +17,8 @@ import {
 import {
   delta,
   getPageHeatmap,
+  getPageLayout,
+  getPageScreen,
   getPageDetail,
   getPages,
   parseDays,
@@ -101,9 +103,11 @@ export default async function AdminPagesPage({
 
   if (sp.path) {
     const path = sp.path;
-    const [d, heat] = await Promise.all([
+    const [d, heat, layout, screen] = await Promise.all([
       getPageDetail(path, surface, days),
       getPageHeatmap(path, surface, days, device, user ?? null),
+      getPageLayout(path, surface, device),
+      getPageScreen(path, surface, device),
     ]);
     const maxRef = d.referrers[0]?.n ?? 1;
     return (
@@ -187,7 +191,13 @@ export default async function AdminPagesPage({
               {heat.clicks === 0 ? (
                 <NoData>No clicks on this page for this device yet.</NoData>
               ) : (
-                <HeatmapCanvas heat={heat} device={device} path={path} />
+                <HeatmapCanvas
+                  heat={heat}
+                  device={device}
+                  path={path}
+                  layout={layout}
+                  screen={screen}
+                />
               )}
             </Panel>
             <div className="flex w-72 shrink-0 flex-col gap-3 max-lg:w-auto">
