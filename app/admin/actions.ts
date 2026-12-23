@@ -32,10 +32,14 @@ async function run(
   const path = safePath(text(form, 'return'));
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.rpc(fn, args);
-  if (error) back(path, 'error', error.message);
+  if (error) back(path, 'error', friendly(error.message));
   revalidatePath('/admin', 'layout');
   back(path, 'done', okMessage);
 }
+
+/** A database "not allowed" means the admin's role cannot make this change. */
+const friendly = (message: string) =>
+  /not allowed/i.test(message) ? "Your admin role can't make this change" : message;
 
 export async function lockWorkspace(form: FormData) {
   const lock = text(form, 'lock') === '1';
@@ -144,8 +148,8 @@ export async function setAccountDisabled(form: FormData) {
   const reason = text(form, 'reason');
   if (reason.length < 3) back(path, 'error', 'A reason is required');
   const supabase = await createServerSupabaseClient();
-  const { data: ok } = await supabase.rpc('is_platform_admin');
-  if (ok !== true) back(path, 'error', 'Not allowed');
+  const { data: role } = await supabase.rpc('admin_role');
+  if (role !== 'owner') back(path, 'error', "Your admin role can't make this change");
   const { data: self } = await supabase.auth.getClaims();
   if (self?.claims?.sub === user) back(path, 'error', 'You cannot disable your own account');
   if (!hasAdminSupabase()) back(path, 'error', 'The service key is not set');
@@ -163,4 +167,94 @@ export async function setAccountDisabled(form: FormData) {
   });
   revalidatePath('/admin', 'layout');
   back(path, 'done', disable ? 'Account disabled' : 'Account enabled');
+}
+
+const optionalDate = (f: FormData, k: string) => {
+  const v = text(f, k);
+  const d = v ? new Date(v) : null;
+  return d && !Number.isNaN(d.getTime()) ? d.toISOString() : null;
+};
+
+export async function saveAnnouncement(form: FormData) {
+  const id = text(form, 'id');
+  await run(
+    form,
+    'admin_save_announcement',
+    {
+      p_id: id || null,
+      p_kind: text(form, 'kind'),
+      p_title: text(form, 'title'),
+      p_body: text(form, 'body'),
+      p_starts: optionalDate(form, 'starts'),
+      p_ends: optionalDate(form, 'ends'),
+      p_active: text(form, 'active') !== '0',
+      p_reason: text(form, 'reason'),
+    },
+    id ? 'Announcement saved' : 'Announcement published',
+  );
+}
+
+export async function saveFeatureFlag(form: FormData) {
+  await run(
+    form,
+    'admin_save_feature_flag',
+    {
+      p_key: text(form, 'key').toLowerCase(),
+      p_description: text(form, 'description'),
+      p_enabled: text(form, 'enabled') === '1',
+      p_reason: text(form, 'reason'),
+    },
+    'Flag saved',
+  );
+}
+
+export async function setEngineSwitch(form: FormData) {
+  const on = text(form, 'enabled') === '1';
+  await run(
+    form,
+    'admin_set_engine_switch',
+    { p_engine: text(form, 'engine'), p_enabled: on, p_reason: text(form, 'reason') },
+    on ? 'Engine switched on' : 'Engine switched off',
+  );
+}
+
+export async function createDataRequest(form: FormData) {
+  await run(
+    form,
+    'admin_create_data_request',
+    {
+      p_kind: text(form, 'kind'),
+      p_email: text(form, 'email'),
+      p_workspace: text(form, 'workspace') || null,
+      p_note: text(form, 'note'),
+    },
+    'Request logged',
+  );
+}
+
+export async function updateDataRequest(form: FormData) {
+  await run(
+    form,
+    'admin_update_data_request',
+    { p_id: text(form, 'id'), p_status: text(form, 'status'), p_note: text(form, 'note') },
+    'Request updated',
+  );
+}
+
+export async function setAdminRole(form: FormData) {
+  await run(
+    form,
+    'admin_set_admin',
+    { p_email: text(form, 'email'), p_role: text(form, 'role'), p_reason: text(form, 'reason') },
+    'Admin saved',
+  );
+}
+
+export async function removeAdmin(form: FormData) {
+  await run(
+    form,
+    'admin_remove_admin',
+    { p_user: text(form, 'user'), p_reason: text(form, 'reason') },
+    'Admin removed',
+  );
 }

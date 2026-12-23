@@ -144,6 +144,8 @@ export interface WorkspaceAISettings {
   deepRunsLimit: number | null;
   /** Deep runs used so far this month. */
   deepRunsUsed: number;
+  /** Engines the Resigna team has switched off platform-wide (admin panel > Controls). */
+  disabledEngines?: ('motif' | 'chorus')[];
 }
 
 export type DeepMode = 'ask' | 'auto';

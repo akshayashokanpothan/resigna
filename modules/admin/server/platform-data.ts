@@ -182,3 +182,85 @@ export const getAccounts = (search: string) =>
 export const getSystemHealth = () => rpc<SystemHealth>('admin_system_health');
 export const getAuditLog = (limit: number) =>
   rpc<AuditRow[]>('admin_audit_list', { p_limit: limit });
+
+export type AdminRole = 'owner' | 'support' | 'analyst';
+
+export interface TeamMember {
+  user_id: string;
+  email: string;
+  role: AdminRole;
+  created_at: string;
+}
+export interface Announcement {
+  id: string;
+  kind: 'info' | 'maintenance' | 'release';
+  title: string;
+  body: string;
+  starts_at: string;
+  ends_at: string | null;
+  active: boolean;
+  created_at: string;
+}
+export interface FeatureFlag {
+  key: string;
+  description: string;
+  enabled: boolean;
+  updated_at: string;
+}
+export interface EngineSwitch {
+  engine: 'motif' | 'chorus';
+  enabled: boolean;
+  reason: string | null;
+  updated_at: string;
+}
+export interface DataRequest {
+  id: string;
+  created_at: string;
+  kind: 'export' | 'delete' | 'correction' | 'other';
+  requester_email: string;
+  workspace_id: string | null;
+  workspace_name: string | null;
+  status: 'received' | 'in_progress' | 'done' | 'rejected';
+  due_at: string;
+  note: string;
+  completed_at: string | null;
+}
+export interface ConsentOverview {
+  totals: Record<string, number>;
+  workspaces: {
+    workspace_id: string;
+    name: string;
+    participants: number;
+    pending: number;
+    withdrawn: number;
+    limited: number;
+  }[];
+}
+export interface AlertRow {
+  severity: 'high' | 'medium';
+  kind: string;
+  title: string;
+  detail: string;
+  workspace_id: string | null;
+  workspace_name: string | null;
+  at: string | null;
+}
+
+async function table<T>(name: string, order: string): Promise<T[]> {
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from(name)
+    .select('*')
+    .order(order, { ascending: order === 'key' || order === 'engine' });
+  if (error) throw new Error(`${name}: ${error.message}`);
+  return (data ?? []) as T[];
+}
+
+export const getAdminRole = () => rpc<AdminRole>('admin_role');
+export const getTeam = () => rpc<TeamMember[]>('admin_team');
+export const getAnnouncements = () => rpc<Announcement[]>('admin_announcements');
+export const getFeatureFlags = () => table<FeatureFlag>('platform_feature_flags', 'key');
+export const getEngineSwitches = () => table<EngineSwitch>('platform_engine_switches', 'engine');
+export const getDataRequests = () => rpc<DataRequest[]>('admin_data_requests');
+export const getConsentOverview = () => rpc<ConsentOverview>('admin_consent_overview');
+export const getAlerts = () => rpc<AlertRow[]>('admin_alerts');
