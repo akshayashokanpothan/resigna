@@ -130,6 +130,17 @@ export const getPageHeatmap = (
     p_device: device,
     p_user: user,
   });
+export interface PageLayout {
+  vw: number;
+  vh: number;
+  boxes: [number, number, number, number, number][];
+}
+export const getPageLayout = (path: string, surface: Surface, device: string) =>
+  rpc<PageLayout | null>('admin_page_layout', {
+    p_path: path,
+    p_surface: surface,
+    p_device: device,
+  });
 export const getPageDetail = (path: string, surface: Surface, days: number) =>
   rpc<PageDetail>('admin_page_detail', { p_path: path, p_surface: surface, p_days: days });
 

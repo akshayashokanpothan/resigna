@@ -1,4 +1,4 @@
-import type { Heatmap } from '../server/admin-data';
+import type { Heatmap, PageLayout } from '../server/admin-data';
 
 /**
  * Drawn at the container's width: x is a share of the width, y is real pixels from the top
@@ -8,14 +8,20 @@ export function HeatmapCanvas({
   heat,
   device,
   path,
+  layout,
 }: {
   heat: Heatmap;
   device: 'desktop' | 'mobile';
   path: string;
+  layout?: PageLayout | null;
 }) {
   const vw = device === 'mobile' ? 390 : 1280;
   const max = Math.max(1, ...heat.cells.map((c) => c.n));
-  const rows = Math.max(8, ...heat.cells.map((c) => c.cy + 1));
+  const rows = Math.max(
+    8,
+    ...heat.cells.map((c) => c.cy + 1),
+    layout ? Math.ceil(layout.vh / 40) : 0,
+  );
   return (
     <div
       className="relative mx-auto overflow-hidden rounded-card border border-border bg-canvas"
@@ -30,6 +36,32 @@ export function HeatmapCanvas({
           backgroundSize: `100% ${100 / (rows / 2.5)}%`,
         }}
       />
+      {layout && (
+        <div className="absolute inset-0" aria-hidden="true">
+          {layout.boxes.map(([x, y, w, h, k], i) => (
+            <span
+              key={i}
+              className="absolute"
+              style={{
+                left: `${x}%`,
+                top: `${(y / (rows * 40)) * 100}%`,
+                width: `${w}%`,
+                height: `${(h / (rows * 40)) * 100}%`,
+                border: '1px solid color-mix(in srgb, var(--color-fg-secondary) 45%, transparent)',
+                borderRadius: k === 1 ? 6 : k === 0 ? 8 : 3,
+                background:
+                  k === 1
+                    ? 'color-mix(in srgb, var(--color-fg-secondary) 24%, transparent)'
+                    : k === 3
+                      ? 'color-mix(in srgb, var(--color-fg-secondary) 34%, transparent)'
+                      : k === 2 || k === 4
+                        ? 'color-mix(in srgb, var(--color-fg-secondary) 14%, transparent)'
+                        : 'transparent',
+              }}
+            />
+          ))}
+        </div>
+      )}
       <div className="absolute inset-0">
         {heat.cells.map((c) => {
           const t = Math.sqrt(c.n / max);
@@ -47,7 +79,7 @@ export function HeatmapCanvas({
                 aspectRatio: '1',
                 transform: 'translate(-50%, -50%)',
                 background: `radial-gradient(circle, ${color} 0%, color-mix(in srgb, ${color} 55%, transparent) 40%, transparent 70%)`,
-                opacity: 0.55 + 0.4 * t,
+                opacity: 0.4 + 0.45 * t,
               }}
             />
           );
