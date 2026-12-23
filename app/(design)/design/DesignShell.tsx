@@ -10,7 +10,7 @@ import { Logo } from '@/shared/components/Logo';
 import { cn } from '@/shared/utils/cn';
 
 export const DESIGN_NAV = [
-  { href: '/design', label: 'Overview' },
+  { href: '/design', label: 'Home' },
   { href: '/design/foundations', label: 'Foundations' },
   { href: '/design/themes', label: 'Themes' },
   { href: '/design/components', label: 'Components' },

@@ -14,6 +14,7 @@ const DOWNLOADS = [
   ['Symbol, black', '/brand/logo/symbol-black.svg'],
   ['Stacked', '/brand/logo/primary-stacked-full-color.svg'],
   ['Wordmark only', '/brand/logo/wordmark-only.svg'],
+  ['Trace favicon', '/brand/icons/trace/favicon.svg'],
 ] as const;
 
 const RULES = [
