@@ -230,11 +230,26 @@ export async function loadPlan(
   return typeof data === 'string' && data !== 'free' ? 'paid' : 'free';
 }
 
+/** Engines the Resigna team switched off platform-wide. A read error means none are off. */
+async function loadDisabledEngines(supabase: SupabaseClient): Promise<('motif' | 'chorus')[]> {
+  try {
+    const { data } = await supabase
+      .from('platform_engine_switches')
+      .select('engine')
+      .eq('enabled', false);
+    return ((data ?? []) as { engine: string }[])
+      .map((r) => r.engine)
+      .filter((e): e is 'motif' | 'chorus' => e === 'motif' || e === 'chorus');
+  } catch {
+    return [];
+  }
+}
+
 export async function loadAISettings(
   supabase: SupabaseClient,
   workspaceId: string,
 ): Promise<WorkspaceAISettings> {
-  const [{ data, error }, plan, deep] = await Promise.all([
+  const [{ data, error }, plan, deep, disabledEngines] = await Promise.all([
     supabase
       .from('workspace_ai_settings')
       .select('*')
@@ -242,12 +257,14 @@ export async function loadAISettings(
       .maybeSingle(),
     loadPlan(supabase, workspaceId),
     loadDeepAllowance(supabase, workspaceId),
+    loadDisabledEngines(supabase),
   ]);
   if (error) throw new Error(`could not load AI settings: ${error.message}`);
   return {
     ...mapAISettings(workspaceId, data as Row | null, plan),
     deepRunsLimit: deep.limit,
     deepRunsUsed: deep.used,
+    disabledEngines,
   };
 }
 
