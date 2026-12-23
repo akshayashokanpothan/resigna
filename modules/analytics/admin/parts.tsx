@@ -95,11 +95,14 @@ export function Kpi({
   value,
   delta,
   series,
+  plain,
 }: {
   label: string;
   value: string;
   delta?: { text: string; up: boolean } | null;
   series?: number[];
+  /** No comparison text when there is no earlier period to compare with. */
+  plain?: boolean;
 }) {
   return (
     <div className="rounded-card border border-border bg-surface px-4 py-3">
@@ -112,7 +115,7 @@ export function Kpi({
             delta ? (delta.up ? 'text-success-text' : 'text-danger-text') : 'text-fg-secondary',
           )}
         >
-          {delta?.text ?? 'No earlier period yet'}
+          {delta?.text ?? (plain ? '' : 'No earlier period yet')}
         </span>
         {series && series.length > 1 && <Sparkline values={series} />}
       </div>

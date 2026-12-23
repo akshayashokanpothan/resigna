@@ -25,3 +25,4 @@ export {
 } from './domain/roles';
 export { TeamSettings } from './components/TeamSettings';
 export { InviteAccept } from './components/InviteAccept';
+export { WorkspaceLockGate } from './components/WorkspaceLockGate';
