@@ -10,10 +10,12 @@ import {
   MoreHorizontal,
   Pencil,
   Sparkles,
+  Ticket,
   Trash2,
   X,
 } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
+import { CreateTicketDialog, InsightTickets } from '@/modules/actions';
 import { AuthorChip, useProjectPeople } from '@/modules/collaboration';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
 import {
@@ -281,6 +283,7 @@ function InsightCard({
 }) {
   const isDraft = i.validationStatus === 'suggested';
   const view = useSuggestionView();
+  const [ticketOpen, setTicketOpen] = useState(false);
   const people = new Set(i.supports.map((q) => q.participantId).filter(Boolean));
   const supportTitle = `Supported by ${i.supports.length} ${i.supports.length === 1 ? 'quote' : 'quotes'}${
     people.size ? ` from ${people.size} ${people.size === 1 ? 'participant' : 'participants'}` : ''
@@ -407,6 +410,12 @@ function InsightCard({
             items={[
               { id: 'edit', label: 'Edit', icon: Pencil, onSelect: onEdit },
               {
+                id: 'ticket',
+                label: 'Create ticket',
+                icon: Ticket,
+                onSelect: () => setTicketOpen(true),
+              },
+              {
                 id: 'delete',
                 label: 'Delete',
                 icon: Trash2,
@@ -494,7 +503,17 @@ function InsightCard({
       )}
 
       <InsightTrace insight={i} projectId={projectId} participantLabels={participantLabels} />
+      {!isDraft && <InsightTickets projectId={projectId} insightId={i.id} />}
       {!isDraft && <RelatedDisclosure kind="insight" id={i.id} projectId={projectId} />}
+      {!isDraft && ticketOpen && (
+        <CreateTicketDialog
+          open
+          onClose={() => setTicketOpen(false)}
+          projectId={projectId}
+          insightId={i.id}
+          statement={i.statement}
+        />
+      )}
 
       {!readOnly && isDraft && (
         <div className="flex flex-wrap gap-2">

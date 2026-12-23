@@ -30,6 +30,7 @@ const DESCRIPTIONS: Record<IntegrationId, string> = {
   zoom: 'Import Zoom transcripts',
   microsoft: 'Import Teams transcripts',
   miro: 'Import board stickies',
+  linear: 'Create tickets from insights',
 };
 
 function accountsLabel(list: MeetingConnection[]): string | null {

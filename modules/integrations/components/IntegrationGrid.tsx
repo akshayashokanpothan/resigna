@@ -9,6 +9,7 @@ import { connectUrl } from '../meetings/client';
 import {
   FigJamLogo,
   GoogleMeetLogo,
+  LinearLogo,
   MicrosoftTeamsLogo,
   MiroLogo,
   ZoomLogo,
@@ -20,6 +21,7 @@ const LOGOS: Record<IntegrationId, (p: { className?: string }) => React.ReactEle
   zoom: ZoomLogo,
   microsoft: MicrosoftTeamsLogo,
   miro: MiroLogo,
+  linear: LinearLogo,
 };
 
 const STATUS: Record<
