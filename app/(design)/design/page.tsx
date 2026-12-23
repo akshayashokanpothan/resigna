@@ -67,7 +67,7 @@ export default function DesignOverviewPage() {
     <>
       <div className="mb-12 flex flex-col gap-6 rounded-dialog border border-border bg-surface p-8 md:flex-row md:items-center md:justify-between">
         <div className="max-w-xl">
-          <p className="type-overline text-accent-text">Resigna design system · v1.0</p>
+          <p className="type-overline text-accent-text">Resigna Evidence · design system v1.0</p>
           <h1 className="mt-3 text-[40px] font-semibold leading-[1.1] tracking-[-0.03em]">
             One system for turning research into signal.
           </h1>

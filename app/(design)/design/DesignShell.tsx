@@ -68,15 +68,11 @@ export function DesignShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-canvas text-fg">
       <header className="sticky top-0 z-30 border-b border-border bg-canvas/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-4 px-5">
-          <Link
-            href="/design"
-            aria-label="Resigna design system home"
-            className="focus-ring rounded-sm"
-          >
+          <Link href="/design" aria-label="Resigna Evidence home" className="focus-ring rounded-sm">
             <Logo height={22} />
           </Link>
           <span className="hidden h-4 w-px bg-border sm:block" aria-hidden="true" />
-          <span className="hidden type-label text-fg-secondary sm:block">Design system</span>
+          <span className="hidden type-label text-fg-secondary sm:block">Evidence</span>
           <Badge tone="accent">v1.0</Badge>
           <div className="ml-auto flex items-center gap-3">
             <ThemeSwitch />
@@ -86,7 +82,7 @@ export function DesignShell({ children }: { children: ReactNode }) {
 
       <div className="mx-auto flex max-w-[1280px] gap-10 px-5">
         <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-52 shrink-0 py-8 md:block">
-          <nav aria-label="Design system">
+          <nav aria-label="Evidence design system">
             <ul className="flex flex-col gap-0.5">
               {DESIGN_NAV.map((item) => {
                 const active = pathname === item.href;
@@ -136,7 +132,7 @@ export function DesignShell({ children }: { children: ReactNode }) {
             {children}
           </main>
           <footer className="border-t border-border py-6 type-caption text-fg-secondary">
-            Resigna design system v1.0 · Tokens live in{' '}
+            Resigna Evidence, the design system, v1.0 · Tokens live in{' '}
             <span className="type-code">app/globals.css</span>, components in{' '}
             <span className="type-code">shared/components</span>.
           </footer>
