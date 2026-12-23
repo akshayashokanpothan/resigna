@@ -13,6 +13,7 @@ import {
   themeObservationIds,
   type SuggestThemesInput,
 } from '../tasks/suggest-themes.v1';
+import { hasWords } from '../tasks/meaningful';
 import { AIRunError } from './pipeline';
 import { stepper, type OnStep } from './suggestions.server';
 import { runAITask } from './run-task.server';
@@ -175,7 +176,8 @@ export async function runThemeSuggestions(
       const unsorted: SuggestThemesInput['observations'] = [];
       for (const o of observations) {
         const id = o['id'] as string;
-        if (grouped.has(id)) continue;
+        // Older runs could save "..." as an observation; grouping those only makes a "..." theme.
+        if (grouped.has(id) || !hasWords(o['content'] as string)) continue;
         const evidenceIds = evidenceIdsOf(o);
         const evidence = evidenceIds.map((e) => evidenceById.get(e));
         if (evidence.length === 0 || evidence.some((e) => !e)) {

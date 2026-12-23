@@ -383,10 +383,28 @@
   ::picker(select) {
     appearance: base-select;
   }
-  /* Keep the chosen label centred in the control, like text inputs. */
+  /* Keep the chosen label centred on one line, like text inputs. Without this a long one wraps
+   * out of the control and shifts the field's label. */
   select {
     display: inline-flex;
     align-items: center;
+    vertical-align: top;
+    white-space: nowrap;
+    overflow: clip;
+    overflow-clip-margin: content-box;
+  }
+  /* The shared Select also ends a long label with an ellipsis. text-overflow can't reach the
+   * label inside a customisable select, a one-line clamp can; it needs the exact block padding. */
+  select.select-control {
+    display: -webkit-inline-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    padding-block: 5px;
+    white-space: normal;
+    word-break: break-all;
+  }
+  select.select-control-lg {
+    padding-block: 9px;
   }
   /* Controls draw their own chevron. */
   select::picker-icon {

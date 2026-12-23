@@ -1,3 +1,4 @@
+import { MEANINGFUL_MESSAGE, placeholderPaths } from '../tasks/meaningful';
 import type { AIProvider, AITask, AIUsage, WorkspaceAISettings } from '../types';
 
 /** Why an AI run did not happen or was not accepted. */
@@ -66,6 +67,21 @@ function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
     );
   });
   return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * A reply checked against the task's schema. Weaker engines sometimes copy "..." from the
+ * schema instead of writing words: that is never an answer, in any task.
+ */
+function readReply<I, O>(
+  task: AITask<I, O>,
+  reply: unknown,
+): { success: true; data: O } | { success: false; problem: string } {
+  const parsed = task.output.safeParse(reply);
+  if (!parsed.success) return { success: false, problem: parsed.error.message };
+  const dots = placeholderPaths(parsed.data);
+  if (dots.length === 0) return { success: true, data: parsed.data };
+  return { success: false, problem: `${MEANINGFUL_MESSAGE} See ${dots.slice(0, 5).join(', ')}.` };
 }
 
 /**
@@ -149,7 +165,7 @@ export async function runTaskPipeline<I, O>(args: {
     throw new AIRunError('provider_failed', message, runId);
   }
 
-  let parsedOutput = task.output.safeParse(result.output);
+  let parsedOutput = readReply(task, result.output);
   // Weaker (non-Claude) engines often miss the schema by a field. Show one retry
   // its own reply and the validator's error, as Claude rarely needs it.
   const emptyFirst = parsedOutput.success && !!task.isEmpty?.(parsedOutput.data);
@@ -158,12 +174,12 @@ export async function runTaskPipeline<I, O>(args: {
       const retry = await withDeadline(
         provider.runTask(task, input, {
           previous: result.output,
-          error: parsedOutput.success ? 'empty' : parsedOutput.error.message.slice(0, 600),
+          error: parsedOutput.success ? 'empty' : parsedOutput.problem.slice(0, 600),
           ...(emptyFirst ? { empty: true } : {}),
         }),
         args.deadlineMs ?? PROVIDER_DEADLINE_MS,
       );
-      const again = task.output.safeParse(retry.output);
+      const again = readReply(task, retry.output);
       if (again.success) {
         parsedOutput = again;
         result = {
@@ -186,7 +202,11 @@ export async function runTaskPipeline<I, O>(args: {
       usage: result.usage,
       error: 'output did not match the task schema',
     });
-    throw new AIRunError('invalid_output', parsedOutput.error.message, runId);
+    throw new AIRunError(
+      'invalid_output',
+      'The answer came back incomplete, so nothing from it was saved. Try again.',
+      runId,
+    );
   }
 
   const sent = new Set(evidenceIds);

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { FakeAIProvider } from '../providers/fake.provider';
-import { analyzeSourceV1, extractObservationsV1, extractObservationsV2 } from '../tasks';
+import {
+  analyzeSourceV1,
+  extractObservationsV1,
+  extractObservationsV2,
+  suggestThemesV1,
+} from '../tasks';
 import { DEFAULT_AI_SETTINGS } from '../types';
 import { AIRunError, runTaskPipeline, type AIRunRecorder } from './pipeline';
 
@@ -260,6 +265,45 @@ describe('runTaskPipeline with source segments', () => {
       const { result, repairs } = run([junk, good]);
       expect((await result).output.observations[0]!.content).toMatch(/Patients call/);
       expect(repairs).toHaveLength(2);
+    });
+
+    it('refuses "..." as a theme name, asks again, and never saves it', async () => {
+      const themes = (name: string) => ({
+        themes: [{ name, why: 'Both are about booking.', observations: ['O1', 'O2'] }],
+        additions: [],
+      });
+      const runThemes = (replies: unknown[]) => {
+        let call = 0;
+        const provider = new FakeAIProvider(() => replies[Math.min(call++, replies.length - 1)]);
+        Object.assign(provider, { repairs: true });
+        return runTaskPipeline({
+          task: suggestThemesV1,
+          input: {
+            studyGoal: null,
+            researchQuestions: [],
+            existingThemes: [],
+            themes: [],
+            observations: [E1, E2].map((id) => ({
+              id,
+              kind: null,
+              text: 'Patients call again.',
+              tags: [],
+              participants: [],
+              evidence: [{ id, text: 'I called again.' }],
+            })),
+          },
+          provider,
+          recorder: { start: async () => 'r', finish: async () => undefined },
+          guards: {
+            settings: async () => ({ workspaceId: 'w', ...DEFAULT_AI_SETTINGS, aiEnabled: true }),
+            spend: async () => 0,
+            eligibleEvidenceIds: async () => new Set([E1, E2]),
+          },
+        });
+      };
+      const fixed = await runThemes([themes('...'), themes('Fees')]);
+      expect(fixed.output.themes[0]!.name).toBe('Fees');
+      expect(await codeOf(runThemes([themes('…')]))).toBe('invalid_output');
     });
   });
 });
