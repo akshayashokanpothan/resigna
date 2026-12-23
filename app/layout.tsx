@@ -4,7 +4,7 @@ import { env } from '@/config/env';
 import { IBM_Plex_Mono, Inter } from 'next/font/google';
 import { Suspense } from 'react';
 import { Providers } from '@/providers';
-import { AnalyticsTracker } from '@/modules/analytics';
+import { AnalyticsTracker, ScreenCaptureButton } from '@/modules/analytics';
 import { siteConfig } from '@/config/site';
 import { brandPalette } from '@/shared/theme/colors';
 import { IS_BETA } from '@/shared/constants/release';
@@ -85,6 +85,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Providers>{children}</Providers>
         <Suspense fallback={null}>
           <AnalyticsTracker />
+          <ScreenCaptureButton />
         </Suspense>
       </body>
     </html>

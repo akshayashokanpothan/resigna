@@ -50,6 +50,56 @@ function deviceOf(): 'desktop' | 'tablet' | 'mobile' {
   return w < 640 ? 'mobile' : w < 1024 ? 'tablet' : 'desktop';
 }
 
+type Box = [number, number, number, number, number];
+
+/**
+ * A skeleton of the visible page for the admin heatmap background: only where boxes are and
+ * what kind they are (0 container, 1 button/link, 2 field, 3 heading, 4 image). No text, no
+ * values, no attributes. Positions are in the same viewport coordinates as click positions.
+ */
+function captureLayout(): Box[] {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const out: Box[] = [];
+  const nodes = document.querySelectorAll(
+    'aside,nav,header,main,section,article,table,[role=dialog],[role=tab],button,a[href],input,textarea,select,img,h1,h2,h3,div',
+  );
+  let divs = 0;
+  for (const el of Array.from(nodes)) {
+    if (out.length >= 160) break;
+    if (el.closest('[data-analytics-ignore]')) continue;
+    const tag = el.tagName.toLowerCase();
+    if (tag === 'div') {
+      // only bordered cards; scanning every div would be slow and noisy
+      if (++divs > 500) continue;
+      const cs = getComputedStyle(el);
+      if (parseFloat(cs.borderTopWidth) === 0 && cs.backgroundColor === 'rgba(0, 0, 0, 0)')
+        continue;
+    }
+    const r = el.getBoundingClientRect();
+    if (r.width < 12 || r.height < 8 || r.bottom < 0 || r.top > vh || r.left > vw) continue;
+    const kind =
+      tag === 'button' || tag === 'a' || el.getAttribute('role') === 'tab'
+        ? 1
+        : ['input', 'textarea', 'select'].includes(tag)
+          ? 2
+          : /^h[1-3]$/.test(tag)
+            ? 3
+            : tag === 'img'
+              ? 4
+              : 0;
+    if (kind === 0 && r.width > vw * 0.98 && r.height > vh * 0.9) continue; // whole-page wrapper
+    out.push([
+      Math.max(0, Math.min(100, Math.round((r.left / vw) * 100))),
+      Math.max(0, Math.round(r.top)),
+      Math.max(1, Math.min(100, Math.round((r.width / vw) * 100))),
+      Math.max(1, Math.round(r.height)),
+      kind,
+    ]);
+  }
+  return out;
+}
+
 function describe(target: Element): string {
   const tracked = target.closest('[data-track]')?.getAttribute('data-track');
   if (tracked) return tracked.slice(0, 60);
@@ -80,6 +130,7 @@ export function AnalyticsTracker() {
   const queue = useRef<QueuedEvent[]>([]);
   const maxScroll = useRef(0);
   const ready = useRef(false);
+  const layout = useRef<{ p: string; boxes: Box[] } | null>(null);
 
   // One-time setup: listeners and the flush timer.
   useEffect(() => {
@@ -90,10 +141,14 @@ export function AnalyticsTracker() {
     ready.current = true;
 
     const flush = () => {
-      if (queue.current.length === 0 || !trackingAllowed(surface)) {
+      if (!trackingAllowed(surface)) {
         queue.current = [];
+        layout.current = null;
         return;
       }
+      if (queue.current.length === 0 && !layout.current) return;
+      const lay = layout.current;
+      layout.current = null;
       const body = JSON.stringify({
         aid,
         sid,
@@ -103,6 +158,7 @@ export function AnalyticsTracker() {
         ref: document.referrer ? new URL(document.referrer).host : '',
         consent: true,
         events: queue.current.splice(0, 40),
+        ...(lay ? { layout: lay } : {}),
       });
       const blob = new Blob([body], { type: 'application/json' });
       if (!navigator.sendBeacon?.(ENDPOINT, blob)) {
@@ -195,6 +251,28 @@ export function AnalyticsTracker() {
     if (next === page.current) return;
     page.current = next;
     if (trackingAllowed(surface)) queue.current.push({ k: 'pageview', p: next });
+
+    // Once a week per page and device, send a text-free layout skeleton once the page settled.
+    const key = `resigna-lay:${next}:${deviceOf()}`;
+    let due = true;
+    try {
+      due = Date.now() - Number(window.localStorage.getItem(key) ?? 0) > 7 * 24 * 3600 * 1000;
+    } catch {
+      due = false;
+    }
+    if (!due) return;
+    const t = window.setTimeout(() => {
+      if (page.current !== next || !trackingAllowed(surface)) return;
+      const boxes = captureLayout();
+      if (boxes.length < 3) return;
+      layout.current = { p: next, boxes };
+      try {
+        window.localStorage.setItem(key, String(Date.now()));
+      } catch {
+        /* ignore */
+      }
+    }, 2000);
+    return () => window.clearTimeout(t);
   }, [pathname, tab]);
 
   return null;
