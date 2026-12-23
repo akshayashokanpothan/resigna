@@ -14,6 +14,7 @@ export const DESIGN_NAV = [
   { href: '/design/foundations', label: 'Foundations' },
   { href: '/design/themes', label: 'Themes' },
   { href: '/design/components', label: 'Components' },
+  { href: '/design/product', label: 'Product components' },
   { href: '/design/patterns', label: 'Patterns' },
   { href: '/design/brand', label: 'Brand assets' },
 ] as const;
