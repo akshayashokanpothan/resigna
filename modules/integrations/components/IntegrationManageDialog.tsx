@@ -46,9 +46,11 @@ export function IntegrationManageDialog({
       description={
         id === 'figjam'
           ? 'The Resigna plugin keeps a FigJam board and your project’s themes in step, both ways. Each sign-in acts as you and sees only what you can see.'
-          : id === 'miro'
-            ? 'Only you can use these accounts. Resigna only reads boards you pick to import, and what you imported stays if you disconnect.'
-            : 'Only you can use these accounts. Resigna only reads meeting transcripts, and imported sources stay if you disconnect.'
+          : id === 'linear'
+            ? 'Only you can use this account. Resigna creates the tickets you ask for from insights and reads their status. Tickets stay in Linear if you disconnect.'
+            : id === 'miro'
+              ? 'Only you can use these accounts. Resigna only reads boards you pick to import, and what you imported stays if you disconnect.'
+              : 'Only you can use these accounts. Resigna only reads meeting transcripts, and imported sources stay if you disconnect.'
       }
     >
       {id === 'figjam' ? (
@@ -132,7 +134,7 @@ export function IntegrationManageDialog({
                           Reconnect
                         </a>
                       )}
-                      {c.provider !== 'miro' && (
+                      {c.provider !== 'miro' && c.provider !== 'linear' && (
                         <Button
                           size="sm"
                           variant="ghost"
