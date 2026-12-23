@@ -66,6 +66,32 @@ export interface Funnel {
   pages: { path: string; views: number; visitors: number; rage: number }[];
 }
 
+export interface PageRow {
+  path: string;
+  views: number;
+  visitors: number;
+  clicks: number;
+  rage: number;
+  avg_scroll: number;
+}
+
+export interface PageDetail {
+  views: number;
+  views_prev: number;
+  visitors: number;
+  clicks: number;
+  rage: number;
+  daily: { d: string; views: number }[];
+  referrers: { source: string; n: number }[];
+  people: {
+    user_id: string | null;
+    who: string;
+    views: number;
+    clicks: number;
+    last_seen: string;
+  }[];
+}
+
 /** Admin reads go through SQL functions that check is_platform_admin() themselves. */
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const supabase = await createServerSupabaseClient();
@@ -87,6 +113,25 @@ export const getUsers = (days: number, search: string) =>
 export const getUserTimeline = (id: string) =>
   rpc<UserTimeline>('admin_user_timeline', { p_user: id });
 export const getFunnel = (days: number) => rpc<Funnel>('admin_funnel', { p_days: days });
+
+export const getPages = (surface: Surface, days: number) =>
+  rpc<PageRow[]>('admin_pages', { p_surface: surface, p_days: days });
+export const getPageHeatmap = (
+  path: string,
+  surface: Surface,
+  days: number,
+  device: string,
+  user: string | null,
+) =>
+  rpc<Heatmap>('admin_page_heatmap', {
+    p_path: path,
+    p_surface: surface,
+    p_days: days,
+    p_device: device,
+    p_user: user,
+  });
+export const getPageDetail = (path: string, surface: Surface, days: number) =>
+  rpc<PageDetail>('admin_page_detail', { p_path: path, p_surface: surface, p_days: days });
 
 export function parseDays(raw: string | undefined): 7 | 30 | 90 {
   return raw === '7' ? 7 : raw === '90' ? 90 : 30;
