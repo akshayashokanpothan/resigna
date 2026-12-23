@@ -30,20 +30,28 @@ export function HeatmapCanvas({
           backgroundSize: `100% ${100 / (rows / 2.5)}%`,
         }}
       />
-      <div className="absolute inset-0" style={{ filter: 'blur(5px)' }}>
-        {heat.cells.map((c) => (
-          <span
-            key={`${c.cx}-${c.cy}`}
-            className="absolute rounded-xs"
-            style={{
-              left: `${c.cx * 2.5}%`,
-              top: `${(c.cy / rows) * 100}%`,
-              width: '2.5%',
-              height: `${100 / rows}%`,
-              background: `color-mix(in srgb, var(--color-warning) ${Math.round(20 + 80 * Math.sqrt(c.n / max))}%, transparent)`,
-            }}
-          />
-        ))}
+      <div className="absolute inset-0">
+        {heat.cells.map((c) => {
+          const t = Math.sqrt(c.n / max);
+          // blue (few) -> green -> yellow -> red (many), like a thermal map
+          const hue = Math.round(230 - 230 * t);
+          const color = `hsl(${hue} 90% 52%)`;
+          return (
+            <span
+              key={`${c.cx}-${c.cy}`}
+              className="absolute"
+              style={{
+                left: `${c.cx * 2.5 + 1.25}%`,
+                top: `${((c.cy + 0.5) / rows) * 100}%`,
+                width: `${7 + 5 * t}%`,
+                aspectRatio: '1',
+                transform: 'translate(-50%, -50%)',
+                background: `radial-gradient(circle, ${color} 0%, color-mix(in srgb, ${color} 55%, transparent) 40%, transparent 70%)`,
+                opacity: 0.55 + 0.4 * t,
+              }}
+            />
+          );
+        })}
       </div>
     </div>
   );

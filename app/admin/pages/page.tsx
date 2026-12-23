@@ -16,7 +16,7 @@ import {
 } from '@/modules/analytics/admin/parts';
 import {
   delta,
-  getHeatmap,
+  getPageHeatmap,
   getPageDetail,
   getPages,
   parseDays,
@@ -72,6 +72,7 @@ export default async function AdminPagesPage({
     sort?: string;
     path?: string;
     device?: string;
+    user?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -79,6 +80,7 @@ export default async function AdminPagesPage({
   const surface: Surface = sp.surface === 'website' ? 'website' : 'app';
   const sort: Sort = SORTS.some((s) => s.id === sp.sort) ? (sp.sort as Sort) : 'views';
   const device = sp.device === 'mobile' ? 'mobile' : 'desktop';
+  const user = sp.user && /^[0-9a-f-]{36}$/i.test(sp.user) ? sp.user : undefined;
   const qs = (over: Record<string, string | undefined>) =>
     `/admin/pages?${new URLSearchParams(
       Object.entries({
@@ -87,6 +89,7 @@ export default async function AdminPagesPage({
         sort,
         path: sp.path,
         device,
+        user,
         ...over,
       }).filter(([, v]) => v) as [string, string][],
     )}`;
@@ -100,14 +103,14 @@ export default async function AdminPagesPage({
     const path = sp.path;
     const [d, heat] = await Promise.all([
       getPageDetail(path, surface, days),
-      getHeatmap(path, days, device),
+      getPageHeatmap(path, surface, days, device, user ?? null),
     ]);
     const maxRef = d.referrers[0]?.n ?? 1;
     return (
       <>
         <AdminHeader title="Pages">
           <GaChip />
-          <RangePills base="/admin/pages" days={days} params={{ surface, path, device }} />
+          <RangePills base="/admin/pages" days={days} params={{ surface, path, device, user }} />
         </AdminHeader>
         <AdminBody>
           <div className="flex flex-wrap items-center gap-2">
@@ -131,8 +134,40 @@ export default async function AdminPagesPage({
             <Kpi label="Clicks" value={d.clicks.toLocaleString()} />
             <Kpi label="Rage clicks" value={d.rage.toLocaleString()} />
           </div>
-          <div className="flex items-center justify-between">
-            <h2 className="text-[13px] font-semibold text-fg">Where people click</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="mr-2 text-[13px] font-semibold text-fg">Where people click</h2>
+            <nav aria-label="Person" className="flex max-w-[60%] flex-wrap gap-1">
+              <Link
+                href={qs({ user: undefined })}
+                aria-current={!user ? 'true' : undefined}
+                className={cn(
+                  'rounded-pill px-2.5 py-1 text-xs focus-ring',
+                  !user
+                    ? 'bg-layer-selected font-medium text-fg'
+                    : 'text-fg-secondary hover:bg-layer-hover hover:text-fg',
+                )}
+              >
+                Everyone
+              </Link>
+              {d.people
+                .filter((p) => p.user_id)
+                .map((p) => (
+                  <Link
+                    key={p.user_id}
+                    href={qs({ user: p.user_id ?? undefined })}
+                    aria-current={p.user_id === user ? 'true' : undefined}
+                    className={cn(
+                      'rounded-pill px-2.5 py-1 text-xs focus-ring',
+                      p.user_id === user
+                        ? 'bg-layer-selected font-medium text-fg'
+                        : 'text-fg-secondary hover:bg-layer-hover hover:text-fg',
+                    )}
+                  >
+                    {p.who}
+                  </Link>
+                ))}
+            </nav>
+            <span className="flex-1" />
             <Pills
               label="Device"
               items={[
@@ -146,7 +181,7 @@ export default async function AdminPagesPage({
           <div className="flex gap-3 max-lg:flex-col">
             <Panel
               title="Click heatmap"
-              hint="darker = more clicks · research content is never captured"
+              hint="blue = few, red = many · research content is never captured"
               className="min-w-0 flex-1 overflow-x-auto"
             >
               {heat.clicks === 0 ? (
@@ -211,7 +246,7 @@ export default async function AdminPagesPage({
                         <td className={`${td} text-fg`}>
                           {p.user_id ? (
                             <Link
-                              href={`/admin/users/${p.user_id}`}
+                              href={qs({ user: p.user_id })}
                               className="hover:underline focus-ring"
                             >
                               {p.who}

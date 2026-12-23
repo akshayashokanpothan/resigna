@@ -116,6 +116,20 @@ export const getFunnel = (days: number) => rpc<Funnel>('admin_funnel', { p_days:
 
 export const getPages = (surface: Surface, days: number) =>
   rpc<PageRow[]>('admin_pages', { p_surface: surface, p_days: days });
+export const getPageHeatmap = (
+  path: string,
+  surface: Surface,
+  days: number,
+  device: string,
+  user: string | null,
+) =>
+  rpc<Heatmap>('admin_page_heatmap', {
+    p_path: path,
+    p_surface: surface,
+    p_days: days,
+    p_device: device,
+    p_user: user,
+  });
 export const getPageDetail = (path: string, surface: Surface, days: number) =>
   rpc<PageDetail>('admin_page_detail', { p_path: path, p_surface: surface, p_days: days });
 

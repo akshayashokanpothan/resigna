@@ -96,3 +96,55 @@ revoke all on function public.admin_pages(text, integer) from public, anon;
 revoke all on function public.admin_page_detail(text, text, integer) from public, anon;
 grant execute on function public.admin_pages(text, integer) to authenticated;
 grant execute on function public.admin_page_detail(text, text, integer) to authenticated;
+
+-- Heatmap for one page, optionally for one person (p_user null = everyone).
+create or replace function public.admin_page_heatmap(
+  p_path text, p_surface text, p_days integer, p_device text, p_user uuid
+)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_from timestamptz := now() - make_interval(days => p_days);
+  v_out jsonb;
+begin
+  if not public.is_platform_admin() then
+    raise exception 'not allowed' using errcode = '42501';
+  end if;
+  with ev as (
+    select * from public.analytics_events
+    where path = p_path and surface = p_surface and created_at >= v_from
+      and coalesce(device, 'desktop') = p_device
+      and (p_user is null or user_id = p_user)
+  )
+  select jsonb_build_object(
+    'clicks',   (select count(*) from ev where kind in ('click', 'rage_click')),
+    'sessions', (select count(distinct session_id) from ev),
+    'rage',     (select count(*) from ev where kind = 'rage_click'),
+    'cells', coalesce((
+      select jsonb_agg(jsonb_build_object('cx', c.cx, 'cy', c.cy, 'n', c.n))
+      from (select least(39, (x_pct / 2.5)::int) as cx, (y_px / 40) as cy, count(*) as n
+            from ev where kind in ('click', 'rage_click') and x_pct is not null and y_px is not null
+            group by 1, 2) c), '[]'::jsonb),
+    'elements', coalesce((
+      select jsonb_agg(t order by t.n desc)
+      from (select element, count(*) as n from ev
+            where kind in ('click', 'rage_click') and element is not null
+            group by element order by count(*) desc limit 8) t), '[]'::jsonb),
+    'scroll', coalesce((
+      select jsonb_agg(jsonb_build_object('depth', s.depth, 'share', s.share) order by s.depth)
+      from (select b.depth,
+                   round(100.0 * count(*) filter (where m.max_scroll >= b.depth) / nullif(count(*), 0)) as share
+            from (select session_id, max(scroll_pct) as max_scroll from ev where kind = 'scroll' group by session_id) m
+            cross join (values (25), (50), (75), (100)) as b (depth)
+            group by b.depth) s), '[]'::jsonb)
+  ) into v_out;
+  return v_out;
+end;
+$$;
+
+revoke all on function public.admin_page_heatmap(text, text, integer, text, uuid) from public, anon;
+grant execute on function public.admin_page_heatmap(text, text, integer, text, uuid) to authenticated;
