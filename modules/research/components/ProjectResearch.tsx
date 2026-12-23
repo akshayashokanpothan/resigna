@@ -34,12 +34,14 @@ import { PurgeParticipantDialog } from './PurgeParticipantDialog';
 import { SourceList } from './SourceList';
 import { StudyFormDialog } from './StudyFormDialog';
 import { StudyList } from './StudyList';
+import { PanelTab } from '@/modules/panel';
 
 const TAB_IDS = [
   'overview',
   'studies',
   'sources',
   'participants',
+  'panel',
   'observations',
   'themes',
   'insights',
@@ -204,6 +206,7 @@ export function ProjectResearch({ projectId, readOnly = false, overview }: Proje
           { id: 'studies', label: 'Studies', count: studies.data?.length },
           { id: 'sources', label: 'Sources', count: sources.data?.length },
           { id: 'participants', label: 'Participants', count: participants.data?.length },
+          ...(readOnly ? [] : [{ id: 'panel', label: 'Panel' }]),
           { id: 'observations', label: 'Observations', count: observations.data?.length },
           {
             id: 'themes',
@@ -329,6 +332,8 @@ export function ProjectResearch({ projectId, readOnly = false, overview }: Proje
                 )}
               </>
             )}
+
+            {selected === 'panel' && !readOnly && <PanelTab projectId={projectId} />}
 
             {selected === 'observations' && (
               <>
