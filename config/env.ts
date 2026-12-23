@@ -10,6 +10,8 @@ const envSchema = z.object({
   NEXT_PUBLIC_LANDING_URL: z.string().url().optional(),
   /** Admin panel host (e.g. https://admin.resigna.space). Optional: the panel is always also at /admin. */
   NEXT_PUBLIC_ADMIN_URL: z.string().url().optional(),
+  /** Trace design-system host (e.g. https://trace.resigna.space). Optional: the site is always also at /design. */
+  NEXT_PUBLIC_DESIGN_URL: z.string().url().optional(),
   /**
    * Social sign-in buttons to show, comma separated: google, azure (Microsoft), github.
    * List a provider only after it is switched on in Supabase → Authentication → Providers.
@@ -30,6 +32,7 @@ function validateEnv() {
     NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL || undefined,
     NEXT_PUBLIC_LANDING_URL: process.env.NEXT_PUBLIC_LANDING_URL || undefined,
     NEXT_PUBLIC_ADMIN_URL: process.env.NEXT_PUBLIC_ADMIN_URL || undefined,
+    NEXT_PUBLIC_DESIGN_URL: process.env.NEXT_PUBLIC_DESIGN_URL || undefined,
     NEXT_PUBLIC_AUTH_PROVIDERS: process.env.NEXT_PUBLIC_AUTH_PROVIDERS || undefined,
   });
 

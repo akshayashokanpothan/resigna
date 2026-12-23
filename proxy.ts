@@ -2,7 +2,7 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import type { JWK } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
 import { env } from '@/config/env';
-import { resolveAdminHost, resolveHostRoute } from '@/shared/utils/host-routing';
+import { resolveAdminHost, resolveDesignHost, resolveHostRoute } from '@/shared/utils/host-routing';
 import { SIGNED_IN_FLAG, signedInCookieDomain } from '@/shared/utils/signed-in-flag';
 
 /** /reset-password is not listed: it needs the session the reset link creates. */
@@ -43,6 +43,22 @@ export async function proxy(request: NextRequest) {
     adminUrl: env.NEXT_PUBLIC_ADMIN_URL,
   });
   if (adminRedirect) return NextResponse.redirect(adminRedirect, 307);
+
+  // The Trace host shows only the public design-system site (no session check).
+  const design = resolveDesignHost({
+    host: request.headers.get('host'),
+    pathname,
+    designUrl: env.NEXT_PUBLIC_DESIGN_URL,
+  });
+  if (design) {
+    if (design.kind === 'redirect') {
+      return NextResponse.redirect(new URL(design.to, request.url), 308);
+    }
+    if (design.kind === 'rewrite') {
+      return NextResponse.rewrite(new URL(design.to + search, request.url));
+    }
+    return NextResponse.next();
+  }
 
   // Landing page and app live on separate hosts (see shared/utils/host-routing.ts).
   // The landing page is public, so it skips the Supabase session check entirely.

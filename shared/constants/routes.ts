@@ -30,6 +30,8 @@ export const ROUTES = {
   forStudents: '/for-students',
   support: '/support',
   lens: '/lens',
+  /** Public design-system site (landing host). */
+  design: '/design',
   projects: '/projects',
   /** Projects deleted in the last 30 days (migration 0028). */
   projectsTrash: '/projects?view=trash',
