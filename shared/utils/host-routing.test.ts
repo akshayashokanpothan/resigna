@@ -160,8 +160,8 @@ describe('resolveAdminHost', () => {
 });
 
 describe('resolveDesignHost', () => {
-  const designUrl = 'https://evidence.resigna.space';
-  const base = { designUrl, host: 'evidence.resigna.space' };
+  const designUrl = 'https://trace.resigna.space';
+  const base = { designUrl, host: 'trace.resigna.space' };
   it('ignores other hosts and an unset URL', () => {
     expect(resolveDesignHost({ ...base, host: 'resigna.space', pathname: '/' })).toBeNull();
     expect(resolveDesignHost({ ...base, designUrl: undefined, pathname: '/' })).toBeNull();

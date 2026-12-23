@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { DesignShell } from './DesignShell';
 
 export const metadata: Metadata = {
-  title: { default: 'Resigna Evidence design system', template: '%s · Resigna Evidence' },
+  title: { default: 'Resigna Trace design system', template: '%s · Resigna Trace' },
   description:
     'Tokens, components, patterns and brand assets behind Resigna. Light and dark, built to WCAG 2.2 AA.',
 };

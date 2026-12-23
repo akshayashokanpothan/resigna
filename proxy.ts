@@ -44,7 +44,7 @@ export async function proxy(request: NextRequest) {
   });
   if (adminRedirect) return NextResponse.redirect(adminRedirect, 307);
 
-  // The Evidence host shows only the public design-system site (no session check).
+  // The Trace host shows only the public design-system site (no session check).
   const design = resolveDesignHost({
     host: request.headers.get('host'),
     pathname,

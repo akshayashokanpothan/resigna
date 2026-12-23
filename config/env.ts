@@ -10,7 +10,7 @@ const envSchema = z.object({
   NEXT_PUBLIC_LANDING_URL: z.string().url().optional(),
   /** Admin panel host (e.g. https://admin.resigna.space). Optional: the panel is always also at /admin. */
   NEXT_PUBLIC_ADMIN_URL: z.string().url().optional(),
-  /** Evidence design-system host (e.g. https://evidence.resigna.space). Optional: the site is always also at /design. */
+  /** Trace design-system host (e.g. https://trace.resigna.space). Optional: the site is always also at /design. */
   NEXT_PUBLIC_DESIGN_URL: z.string().url().optional(),
   /**
    * Social sign-in buttons to show, comma separated: google, azure (Microsoft), github.
