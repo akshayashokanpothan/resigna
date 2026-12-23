@@ -102,6 +102,8 @@ export const queryKeys = {
     plan: (projectId: string, studyId: string) => ['research', projectId, 'plan', studyId] as const,
     sessions: (projectId: string, studyId: string) =>
       ['research', projectId, 'sessions', studyId] as const,
+    insightTickets: (projectId: string, insightId: string) =>
+      ['research', projectId, 'insight-tickets', insightId] as const,
     signals: (projectId: string) => ['research', projectId, 'signals'] as const,
     related: (kind: string, id: string) => ['research', 'related', kind, id] as const,
     overview: (workspaceId: string) => ['research', 'overview', workspaceId] as const,

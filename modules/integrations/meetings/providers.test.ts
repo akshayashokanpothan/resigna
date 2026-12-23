@@ -52,6 +52,14 @@ describe('sign-in', () => {
   });
 });
 
+describe('Linear sign-in', () => {
+  it('asks for the scopes comma-separated, as Linear expects', () => {
+    const url = new URL(authorizeUrl('linear', { clientId: 'id', redirectUri: 'r', state: 's' }));
+    expect(url.origin + url.pathname).toBe('https://linear.app/oauth/authorize');
+    expect(url.searchParams.get('scope')).toBe('read,issues:create');
+  });
+});
+
 describe('tokens', () => {
   it('keeps the old refresh token when a refresh does not send one', () => {
     const first = tokensFromResponse(

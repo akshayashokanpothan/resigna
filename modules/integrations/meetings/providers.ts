@@ -18,12 +18,12 @@ export function isMeetingProvider(value: unknown): value is MeetingProvider {
  * Every app people sign in to the same way: the meeting providers, plus Miro
  * (Phase 7f), whose sign-in is kept like a meeting account (0027).
  */
-export type AccountProvider = MeetingProvider | 'miro';
+export type AccountProvider = MeetingProvider | 'miro' | 'linear';
 
-export const ACCOUNT_PROVIDERS: AccountProvider[] = [...MEETING_PROVIDERS, 'miro'];
+export const ACCOUNT_PROVIDERS: AccountProvider[] = [...MEETING_PROVIDERS, 'miro', 'linear'];
 
 export function isAccountProvider(value: unknown): value is AccountProvider {
-  return isMeetingProvider(value) || value === 'miro';
+  return isMeetingProvider(value) || value === 'miro' || value === 'linear';
 }
 
 /** Lets Resigna list the Meet calls on your calendar that haven't happened yet. */
@@ -34,7 +34,7 @@ interface ProviderInfo {
   label: string;
   meetingLabel: string;
   /** research_sources.external_provider for its imports. */
-  sourceProvider: 'google_meet' | 'zoom' | 'microsoft_teams' | 'miro';
+  sourceProvider: 'google_meet' | 'zoom' | 'microsoft_teams' | 'miro' | 'linear';
   authorizeUrl: string;
   tokenUrl: string;
   /** Requested at sign-in (Zoom's are set on the Zoom app instead). */
@@ -97,6 +97,16 @@ export const PROVIDERS: Record<AccountProvider, ProviderInfo> = {
     scopes: [],
     env: { id: 'MIRO_CLIENT_ID', secret: 'MIRO_CLIENT_SECRET' },
   },
+  linear: {
+    label: 'Linear',
+    meetingLabel: 'Linear',
+    sourceProvider: 'linear',
+    authorizeUrl: 'https://linear.app/oauth/authorize',
+    tokenUrl: 'https://api.linear.app/oauth/token',
+    // Read the teams and ticket status; create tickets. Linear wants them comma-separated.
+    scopes: ['read', 'issues:create'],
+    env: { id: 'LINEAR_CLIENT_ID', secret: 'LINEAR_CLIENT_SECRET' },
+  },
 };
 
 /** How far back the picker and the daily check look (Google keeps transcripts 30 days). */
@@ -117,7 +127,7 @@ export function authorizeUrl(
     response_type: 'code',
     state: input.state,
   });
-  if (info.scopes.length) params.set('scope', info.scopes.join(' '));
+  if (info.scopes.length) params.set('scope', info.scopes.join(provider === 'linear' ? ',' : ' '));
   if (provider === 'google') {
     // A refresh token, so imports keep working after the first hour.
     params.set('access_type', 'offline');

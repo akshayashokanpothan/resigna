@@ -143,6 +143,25 @@ export async function fetchAccount(
       name: (j.name as string) ?? null,
     };
   }
+  if (provider === 'linear') {
+    const res = await fetch('https://api.linear.app/graphql', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        query: '{ viewer { id name email organization { name } } }',
+      }),
+    });
+    if (res.status === 401) throw new ReconnectError('Linear sign-in expired.');
+    if (!res.ok) throw new Error(`Linear answered ${res.status}.`);
+    const viewer = (((await res.json()) as Json).data as Json | undefined)?.viewer as
+      Json | undefined;
+    const org = (viewer?.organization as Json | undefined)?.name;
+    return {
+      id: String(viewer?.id ?? ''),
+      email: (viewer?.email as string) ?? null,
+      name: [viewer?.name, org].filter((v) => typeof v === 'string' && v).join(' · ') || null,
+    };
+  }
   if (provider === 'miro') {
     // The token's own details: who signed in, and the Miro team it is for.
     const j = await getJson('https://api.miro.com/v1/oauth-token', token, provider);
