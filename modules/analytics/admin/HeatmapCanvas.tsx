@@ -1,4 +1,4 @@
-import type { Heatmap, PageLayout } from '../server/admin-data';
+import type { Heatmap, PageLayout, PageScreen } from '../server/admin-data';
 
 /**
  * Drawn at the container's width: x is a share of the width, y is real pixels from the top
@@ -9,11 +9,13 @@ export function HeatmapCanvas({
   device,
   path,
   layout,
+  screen,
 }: {
   heat: Heatmap;
   device: 'desktop' | 'mobile';
   path: string;
   layout?: PageLayout | null;
+  screen?: PageScreen | null;
 }) {
   const vw = device === 'mobile' ? 390 : 1280;
   const max = Math.max(1, ...heat.cells.map((c) => c.n));
@@ -36,7 +38,16 @@ export function HeatmapCanvas({
           backgroundSize: `100% ${100 / (rows / 2.5)}%`,
         }}
       />
-      {layout && (
+      {screen && (
+        // eslint-disable-next-line @next/next/no-img-element -- signed private image, not optimisable
+        <img
+          src={screen.url}
+          alt=""
+          className="absolute left-0 top-0 w-full"
+          style={{ height: `${(screen.vh / (rows * 40)) * 100}%`, objectFit: 'fill' }}
+        />
+      )}
+      {!screen && layout && (
         <div className="absolute inset-0" aria-hidden="true">
           {layout.boxes.map(([x, y, w, h, k], i) => (
             <span
@@ -79,7 +90,7 @@ export function HeatmapCanvas({
                 aspectRatio: '1',
                 transform: 'translate(-50%, -50%)',
                 background: `radial-gradient(circle, ${color} 0%, color-mix(in srgb, ${color} 55%, transparent) 40%, transparent 70%)`,
-                opacity: 0.4 + 0.45 * t,
+                opacity: screen ? 0.28 + 0.4 * t : 0.4 + 0.45 * t,
               }}
             />
           );

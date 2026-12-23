@@ -1,4 +1,5 @@
 import 'server-only';
+import { createAdminSupabaseClient, hasAdminSupabase } from '@/lib/supabase/admin';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export type Surface = 'app' | 'website';
@@ -141,6 +142,27 @@ export const getPageLayout = (path: string, surface: Surface, device: string) =>
     p_surface: surface,
     p_device: device,
   });
+export interface PageScreen {
+  vw: number;
+  vh: number;
+  url: string;
+}
+/** The captured screen for a page, as a one-hour signed link, or null if none was captured. */
+export async function getPageScreen(
+  path: string,
+  surface: Surface,
+  device: string,
+): Promise<PageScreen | null> {
+  const row = await rpc<{ vw: number; vh: number; storage_path: string } | null>(
+    'admin_page_screen',
+    { p_path: path, p_surface: surface, p_device: device },
+  );
+  if (!row || !hasAdminSupabase()) return null;
+  const { data } = await createAdminSupabaseClient()
+    .storage.from('analytics-screens')
+    .createSignedUrl(row.storage_path, 3600);
+  return data?.signedUrl ? { vw: row.vw, vh: row.vh, url: data.signedUrl } : null;
+}
 export const getPageDetail = (path: string, surface: Surface, days: number) =>
   rpc<PageDetail>('admin_page_detail', { p_path: path, p_surface: surface, p_days: days });
 
