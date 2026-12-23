@@ -2,7 +2,18 @@ import { notFound } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { AdminShell } from '@/modules/analytics/admin/AdminShell';
 
-export const metadata = { title: 'Admin', robots: { index: false, follow: false } };
+export const metadata = {
+  title: 'Admin',
+  robots: { index: false, follow: false },
+  // A red favicon so admin tabs stand apart from GA (purple) and BA (amber) tabs.
+  icons: {
+    icon: [
+      { url: '/brand/icons/favicon-admin.ico', sizes: 'any' },
+      { url: '/brand/icons/icon-32-admin.png', type: 'image/png', sizes: '32x32' },
+    ],
+    apple: '/brand/icons/apple-icon-180-admin.png',
+  },
+};
 export const dynamic = 'force-dynamic';
 
 /**
