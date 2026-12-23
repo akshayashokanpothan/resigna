@@ -115,7 +115,12 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
         ref={ref}
         {...props}
         {...control}
-        className={cn(controlVariants({ size }), 'cursor-pointer appearance-none pr-8', className)}
+        className={cn(
+          controlVariants({ size }),
+          'select-control cursor-pointer appearance-none truncate pr-8',
+          size === 'lg' && 'select-control-lg',
+          className,
+        )}
       >
         {children}
       </select>

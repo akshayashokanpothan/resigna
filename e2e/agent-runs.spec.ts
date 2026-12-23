@@ -107,6 +107,22 @@ test.describe('R-Agent runs', () => {
     await expect(page.getByText(/Every finding links to the quotes behind it/)).toBeVisible();
   });
 
+  test('keeps a long project name on one line in the picker', async ({ page }) => {
+    const user = await createConfirmedUser('runs-names');
+    await signIn(page, user);
+    await seedStudy(page, user.email, {
+      project: 'D2C orders, payments and global shipping across every market we sell in',
+      study: 'Founder interviews',
+      interviews: [],
+    });
+    await page.goto('/agent');
+    await expect(page.getByRole('button', { name: 'See the plan' })).toBeEnabled();
+    // A label that wraps makes its field taller, which used to push "Project" above "Study".
+    const top = async (label: string) =>
+      (await page.getByText(label, { exact: true }).boundingBox())!.y;
+    expect(await top('Project')).toBe(await top('Study'));
+  });
+
   test('pauses at its spending limit and goes on when a person raises it', async ({ page }) => {
     test.setTimeout(120_000);
     const user = await createConfirmedUser('runs');
