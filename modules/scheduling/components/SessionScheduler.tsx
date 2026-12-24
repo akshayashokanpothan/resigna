@@ -1,5 +1,13 @@
 'use client';
 
+import {
+  formatIST,
+  istTime,
+  toISTInputValue,
+  fromISTInputValue,
+  IST_LABEL,
+  IST_ZONE,
+} from '@/shared/utils/ist';
 import { useState } from 'react';
 import Link from 'next/link';
 import { CalendarPlus, Video } from 'lucide-react';
@@ -23,22 +31,15 @@ import {
 } from '../hooks/use-sessions';
 import type { SessionInput, StudySession } from '../types/scheduling.types';
 
-const pad = (n: number) => String(n).padStart(2, '0');
-
 /** An ISO instant as the value a datetime-local input wants (in the browser's time zone). */
 function toLocalValue(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return toISTInputValue(iso);
 }
 
 function when(s: StudySession): string {
   const start = new Date(s.startsAt);
-  const day = start.toLocaleDateString(undefined, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
-  const time = start.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const day = formatIST(start, { weekday: 'short', day: 'numeric', month: 'short' });
+  const time = `${istTime(start)} ${IST_LABEL}`;
   const minutes = Math.round((new Date(s.endsAt).getTime() - start.getTime()) / 60_000);
   return `${day}, ${time} · ${minutes} min`;
 }
@@ -117,9 +118,9 @@ export function SessionScheduler({
     if (!form) return;
     const input: SessionInput = {
       title: form.title,
-      startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : '',
+      startsAt: form.startsAt ? (fromISTInputValue(form.startsAt) ?? '') : '',
       durationMinutes: form.durationMinutes,
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+      timeZone: IST_ZONE,
       inviteeEmail: form.inviteeEmail,
       inviteeName: form.inviteeName || null,
       participantId: form.participantId || null,
@@ -272,7 +273,7 @@ export function SessionScheduler({
             <Input value={form.title} onChange={(e) => set({ title: e.target.value })} />
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Date and time" id="session-start">
+            <Field label="Date and time (IST)" id="session-start">
               <DateTimeInput
                 value={form.startsAt}
                 onChange={(e) => set({ startsAt: e.target.value })}

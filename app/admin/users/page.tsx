@@ -1,3 +1,4 @@
+import { formatIST } from '@/shared/utils/ist';
 import Link from 'next/link';
 import { Avatar } from '@/shared/components/Avatar';
 import {
@@ -74,10 +75,7 @@ export default async function AdminUsersPage({
                       </Link>
                     </td>
                     <td className={td}>
-                      {new Date(u.last_seen).toLocaleDateString('en', {
-                        month: 'short',
-                        day: 'numeric',
-                      })}
+                      {formatIST(u.last_seen, { month: 'short', day: 'numeric' })}
                     </td>
                     <td className={td}>{u.sessions}</td>
                     <td className={td}>{u.pageviews}</td>

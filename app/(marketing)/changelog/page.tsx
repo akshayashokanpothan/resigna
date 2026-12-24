@@ -9,11 +9,11 @@ export const metadata: Metadata = {
 };
 
 function formatDate(iso: string): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', {
+  return new Date(`${iso}T12:00:00+05:30`).toLocaleDateString('en-IN', {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
-    timeZone: 'UTC',
+    timeZone: 'Asia/Kolkata',
   });
 }
 

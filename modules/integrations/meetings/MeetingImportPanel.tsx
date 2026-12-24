@@ -1,5 +1,6 @@
 'use client';
 
+import { formatIST, istTime, IST_LABEL } from '@/shared/utils/ist';
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -39,12 +40,7 @@ const OUTCOME_LABEL: Record<MeetingImportResult['outcome'], string> = {
 };
 
 function describe(m: MeetingListItem): string {
-  const when = new Date(m.startedAt).toLocaleString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  const when = `${formatIST(m.startedAt, { day: 'numeric', month: 'short' })}, ${istTime(m.startedAt)} ${IST_LABEL}`;
   const length = m.durationMinutes ? ` · ${m.durationMinutes} min` : '';
   const state =
     m.transcript === 'ready'
@@ -56,13 +52,7 @@ function describe(m: MeetingListItem): string {
 }
 
 function describeUpcoming(m: UpcomingListItem): string {
-  const when = new Date(m.startsAt).toLocaleString(undefined, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  const when = `${formatIST(m.startsAt, { weekday: 'short', day: 'numeric', month: 'short' })}, ${istTime(m.startsAt)} ${IST_LABEL}`;
   const minutes = Math.round((Date.parse(m.endsAt) - Date.parse(m.startsAt)) / 60_000);
   return `${when} · ${minutes} min`;
 }

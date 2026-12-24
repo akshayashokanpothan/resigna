@@ -1,3 +1,4 @@
+import { formatIST } from '@/shared/utils/ist';
 import type { BillingSummary } from '../types';
 import { PLANS, formatInr, periodPrice } from './plans';
 
@@ -10,9 +11,7 @@ export interface BillingBanner {
 }
 
 const dateText = (iso: string | null) =>
-  iso
-    ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })
-    : '';
+  iso ? formatIST(iso, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 
 /** The screen's states, in words. Null when nothing needs saying. */
 export function billingBanner(s: BillingSummary, now = new Date()): BillingBanner | null {

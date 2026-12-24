@@ -1,3 +1,4 @@
+import { istTime } from '@/shared/utils/ist';
 import Link from 'next/link';
 import { delta, formatDuration, getOverview, type Surface } from '../server/admin-data';
 import {
@@ -132,12 +133,7 @@ export async function OverviewView({ surface, days }: { surface: Surface; days: 
                           {r.kind === 'rage_click' ? 'Rage clicks on' : 'Opened'}{' '}
                           <span className="font-mono text-xs">{r.path}</span>
                         </td>
-                        <td className={`${td} text-right`}>
-                          {new Date(r.created_at).toLocaleTimeString('en', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </td>
+                        <td className={`${td} text-right`}>{istTime(r.created_at)}</td>
                       </tr>
                     ))}
                   </tbody>

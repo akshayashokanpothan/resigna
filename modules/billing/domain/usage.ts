@@ -1,3 +1,4 @@
+import { istDate } from '@/shared/utils/ist';
 /** Pure helpers for the Usage page (Settings → Usage). */
 
 export type UsageLevel = 'ok' | 'warn' | 'full';
@@ -68,14 +69,9 @@ export interface UsageCycle {
   paid: boolean;
 }
 
-/** "14 Jan 2027", the same wherever the viewer is (UTC date). */
+/** "14 Jan 2027", the same wherever the viewer is (IST date). */
 export function formatCycleDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+  return istDate(iso);
 }
 
 /** The line under "AI this month": when the allowance resets and why that day. */

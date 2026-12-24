@@ -1,3 +1,4 @@
+import { toISTInputValue } from '@/shared/utils/ist';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
 import { AdminBody, AdminHeader, NoData, Panel } from '@/modules/analytics/admin/parts';
@@ -12,8 +13,8 @@ const KINDS = [
 ] as const;
 const TONE = { info: 'info', maintenance: 'warning', release: 'accent' } as const;
 
-/** A local date-time value for <input type="datetime-local">, in UTC so server and page agree. */
-const local = (iso: string | null) => (iso ? iso.slice(0, 16) : '');
+/** A date-time value for <input type="datetime-local">, in IST. */
+const local = (iso: string | null) => (iso ? toISTInputValue(iso) : '');
 
 function state(a: Announcement, now: number) {
   if (!a.active) return 'Ended';
@@ -69,11 +70,11 @@ export default async function AdminAnnouncementsPage({
             />
             <div className="flex flex-wrap items-center gap-2 text-xs text-fg-secondary">
               <label className="flex items-center gap-1.5">
-                Starts (UTC)
+                Starts (IST)
                 <input type="datetime-local" name="starts" className={inputClass} />
               </label>
               <label className="flex items-center gap-1.5">
-                Ends (UTC)
+                Ends (IST)
                 <input type="datetime-local" name="ends" className={inputClass} />
               </label>
               <span>Leave the start empty to publish now.</span>

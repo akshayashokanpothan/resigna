@@ -1,3 +1,4 @@
+import { formatIST, istDate, istTime } from '@/shared/utils/ist';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
@@ -53,13 +54,7 @@ export default async function AdminUserPage({
                 </div>
                 <div className="flex justify-between py-1">
                   <dt className="text-fg-secondary">Joined</dt>
-                  <dd className="text-fg">
-                    {new Date(t.user.joined).toLocaleDateString('en', {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric',
-                    })}
-                  </dd>
+                  <dd className="text-fg">{istDate(t.user.joined)}</dd>
                 </div>
                 <div className="flex justify-between py-1">
                   <dt className="text-fg-secondary">Sessions tracked</dt>
@@ -85,12 +80,7 @@ export default async function AdminUserPage({
                         )}
                       >
                         <span>
-                          {new Date(s.started).toLocaleString('en', {
-                            month: 'short',
-                            day: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
+                          {`${formatIST(s.started, { month: 'short', day: 'numeric' })}, ${istTime(s.started)}`}
                         </span>
                         <span className="text-xs">
                           {formatDuration(s.seconds)} · {s.pageviews} pages
@@ -126,7 +116,11 @@ export default async function AdminUserPage({
                   {events.map((e, i) => (
                     <tr key={i}>
                       <td className={`${td} font-mono text-xs`}>
-                        {new Date(e.created_at).toLocaleTimeString('en', { hour12: false })}
+                        {formatIST(
+                          e.created_at,
+                          { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false },
+                          'en-GB',
+                        )}
                       </td>
                       <td className={`${td} text-fg`}>
                         {e.kind === 'pageview'

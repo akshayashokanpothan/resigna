@@ -3,6 +3,8 @@
  * Centralizes formatting so components don't implement their own.
  */
 
+import { istDaysBetween, IST_ZONE } from './ist';
+
 export function formatDate(date: Date | string, options?: Intl.DateTimeFormatOptions): string {
   const d = typeof date === 'string' ? new Date(date) : date;
   return new Intl.DateTimeFormat('en-US', {
@@ -10,14 +12,13 @@ export function formatDate(date: Date | string, options?: Intl.DateTimeFormatOpt
     day: 'numeric',
     year: 'numeric',
     ...options,
+    timeZone: IST_ZONE,
   }).format(d);
 }
 
 export function formatRelativeDate(date: Date | string): string {
   const d = typeof date === 'string' ? new Date(date) : date;
-  const now = new Date();
-  const diffMs = now.getTime() - d.getTime();
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  const diffDays = istDaysBetween(d);
 
   if (diffDays === 0) return 'Today';
   if (diffDays === 1) return 'Yesterday';
