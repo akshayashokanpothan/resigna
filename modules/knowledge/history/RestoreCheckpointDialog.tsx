@@ -1,5 +1,6 @@
 'use client';
 
+import { formatIST, istTime, IST_LABEL } from '@/shared/utils/ist';
 import { Dialog } from '@/shared/components/Dialog';
 import { Button } from '@/shared/components/Button';
 import { Skeleton } from '@/shared/components/Skeleton';
@@ -39,13 +40,7 @@ export function RestoreCheckpointDialog({
   const restore = useRestoreCheckpoint(projectId);
   const d = diff.data;
   const when = checkpoint
-    ? new Intl.DateTimeFormat('en-US', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        hour: 'numeric',
-        minute: '2-digit',
-      }).format(new Date(checkpoint.createdAt))
+    ? `${formatIST(checkpoint.createdAt, { weekday: 'short', day: 'numeric', month: 'short' }, 'en-US')}, ${istTime(checkpoint.createdAt)} ${IST_LABEL}`
     : '';
 
   return (

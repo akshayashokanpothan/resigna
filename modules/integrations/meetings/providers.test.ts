@@ -91,9 +91,9 @@ describe('tokens', () => {
 });
 
 describe('meeting lists', () => {
-  it('titles a meeting by its date in UTC', () => {
+  it('titles a meeting by its date in IST', () => {
     expect(formatMeetingTitle('Google Meet', '2026-11-30T09:05:00Z')).toBe(
-      'Google Meet call, 30 Nov 2026 09:05 UTC',
+      'Google Meet call, 30 Nov 2026 14:35 IST',
     );
   });
 

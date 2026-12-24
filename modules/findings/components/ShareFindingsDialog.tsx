@@ -1,5 +1,6 @@
 'use client';
 
+import { istDate } from '@/shared/utils/ist';
 import { useState } from 'react';
 import { Copy, Link2Off } from 'lucide-react';
 import { Button } from '@/shared/components/Button';
@@ -110,9 +111,7 @@ export function ShareFindingsDialog({
               >
                 <p className="type-caption text-fg-secondary">
                   Created {formatRelativeDate(s.createdAt)} ·{' '}
-                  {s.expiresAt
-                    ? `expires ${new Date(s.expiresAt).toLocaleDateString()}`
-                    : 'never expires'}
+                  {s.expiresAt ? `expires ${istDate(s.expiresAt)}` : 'never expires'}
                   {s.hasPasscode ? ' · passcode' : ''}
                 </p>
                 <Button

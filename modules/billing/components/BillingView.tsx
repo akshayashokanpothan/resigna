@@ -1,5 +1,6 @@
 'use client';
 
+import { istDate } from '@/shared/utils/ist';
 import { useState } from 'react';
 import { AlertTriangle, Check, Info } from 'lucide-react';
 import { Badge } from '@/shared/components/Badge';
@@ -52,10 +53,7 @@ const BANNER_STYLE = {
   danger: 'border-danger-subtle bg-danger-subtle text-danger-text',
 } as const;
 
-const dateText = (iso: string | null) =>
-  iso
-    ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-    : '';
+const dateText = (iso: string | null) => (iso ? istDate(iso) : '');
 
 /** Settings → Billing, as a pure view of the plan state (the container wires data and actions). */
 export function BillingView(props: BillingViewProps) {

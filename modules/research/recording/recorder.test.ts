@@ -25,7 +25,7 @@ describe('recorder helpers', () => {
     expect(formatClock(-4)).toBe('00:00');
   });
   it('names the file from the time', () => {
-    expect(recordingFileName('audio/webm', new Date(2026, 11, 15, 9, 30))).toBe(
+    expect(recordingFileName('audio/webm', new Date('2026-12-15T04:00:00Z'))).toBe(
       'Recording 2026-12-15 0930.webm',
     );
   });

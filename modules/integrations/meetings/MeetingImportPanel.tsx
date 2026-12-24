@@ -1,5 +1,6 @@
 'use client';
 
+import { formatIST, istTime, titleInIST, IST_LABEL } from '@/shared/utils/ist';
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -39,12 +40,7 @@ const OUTCOME_LABEL: Record<MeetingImportResult['outcome'], string> = {
 };
 
 function describe(m: MeetingListItem): string {
-  const when = new Date(m.startedAt).toLocaleString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  const when = `${formatIST(m.startedAt, { day: 'numeric', month: 'short' })}, ${istTime(m.startedAt)} ${IST_LABEL}`;
   const length = m.durationMinutes ? ` · ${m.durationMinutes} min` : '';
   const state =
     m.transcript === 'ready'
@@ -56,13 +52,7 @@ function describe(m: MeetingListItem): string {
 }
 
 function describeUpcoming(m: UpcomingListItem): string {
-  const when = new Date(m.startsAt).toLocaleString(undefined, {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  const when = `${formatIST(m.startsAt, { weekday: 'short', day: 'numeric', month: 'short' })}, ${istTime(m.startsAt)} ${IST_LABEL}`;
   const minutes = Math.round((Date.parse(m.endsAt) - Date.parse(m.startsAt)) / 60_000);
   return `${when} · ${minutes} min`;
 }
@@ -141,7 +131,7 @@ export function MeetingImportPanel({
           {results.map((r) => (
             <li key={r.externalId} className="flex items-start justify-between gap-3 px-3 py-2">
               <div className="min-w-0">
-                <p className="truncate text-sm text-fg">{r.title}</p>
+                <p className="truncate text-sm text-fg">{titleInIST(r.title)}</p>
                 {r.error && <p className="type-caption text-danger-text">{r.error}</p>}
               </div>
               <Badge
@@ -303,7 +293,7 @@ export function MeetingImportPanel({
                   className="flex items-start justify-between gap-3 rounded-control px-2 py-1.5 hover:bg-layer-hover"
                 >
                   <Checkbox
-                    label={m.title}
+                    label={titleInIST(m.title)}
                     description={describeUpcoming(m)}
                     checked={m.scheduledId !== null || selectedUpcoming.has(m.eventId)}
                     disabled={m.scheduledId !== null}
@@ -353,7 +343,7 @@ export function MeetingImportPanel({
                     className="flex items-start justify-between gap-3 rounded-control px-2 py-1.5 hover:bg-layer-hover"
                   >
                     <Checkbox
-                      label={m.title}
+                      label={titleInIST(m.title)}
                       description={describe(m)}
                       checked={selected.has(m.externalId)}
                       disabled={!ready || full}

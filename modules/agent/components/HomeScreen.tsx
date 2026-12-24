@@ -1,5 +1,6 @@
 'use client';
 
+import { istHour } from '@/shared/utils/ist';
 import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -62,7 +63,7 @@ export function HomeScreen() {
   // The local hour is only known in the browser; the server render says "Welcome back".
   const hour = useSyncExternalStore(
     noSubscribe,
-    () => new Date().getHours(),
+    () => istHour(),
     () => null,
   );
   const hello = hour === null ? 'Welcome back' : greeting(hour);

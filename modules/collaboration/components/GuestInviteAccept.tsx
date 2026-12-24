@@ -1,5 +1,6 @@
 'use client';
 
+import { istDate } from '@/shared/utils/ist';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/shared/components/Button';
@@ -63,7 +64,7 @@ export function GuestInviteAccept({ token }: { token: string }) {
   const period = data.accessDays
     ? `Your access lasts ${data.accessDays} days from today.`
     : data.accessUntil
-      ? `Your access ends on ${new Date(data.accessUntil).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}.`
+      ? `Your access ends on ${istDate(data.accessUntil)}.`
       : 'Your access has no end date.';
 
   return shell(

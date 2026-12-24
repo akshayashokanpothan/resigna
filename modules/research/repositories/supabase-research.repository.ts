@@ -1,6 +1,7 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '@/shared/errors/AppError';
 import { ErrorCode } from '@/shared/errors/error-codes';
+import { titleInIST } from '@/shared/utils/ist';
 import { createOffsetMap } from '@/shared/utils/text-offsets';
 import { parseNotes } from '../domain/notes.domain';
 import { postgrestOrIlike, sourceStoragePath } from '../domain/research.domain';
@@ -95,7 +96,7 @@ function mapSourceSummary(row: Row): ResearchSourceSummary {
     projectId: row['project_id'] as string,
     studyId: row['study_id'] as string,
     participantId: (row['participant_id'] as string | null) ?? null,
-    title: row['title'] as string,
+    title: titleInIST(row['title'] as string),
     sourceType: row['source_type'] as SourceType,
     conductedAt: (row['conducted_at'] as string | null) ?? null,
     inputMethod: row['input_method'] as SourceInputMethod,
@@ -553,7 +554,7 @@ export class SupabaseResearchRepository implements ResearchRepository {
         id: s['id'] as string,
         projectId: s['project_id'] as string,
         studyId: s['study_id'] as string,
-        title: s['title'] as string,
+        title: titleInIST(s['title'] as string),
         sourceType: s['source_type'] as SourceType,
         snippet: (s['snippet'] as string | null) ?? null,
       })),
