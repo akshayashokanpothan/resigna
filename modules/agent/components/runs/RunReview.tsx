@@ -270,11 +270,7 @@ function InsightReview({
                   onToggle={() => set([i.id], !ticked.has(i.id))}
                   disabled={!canEdit || busy}
                   startOpen={!!i.doubt}
-                  evidenceLabel={
-                    i.people > 0
-                      ? `${plural(i.supports.length, 'quote')} from ${plural(i.people, 'person', 'people')}`
-                      : plural(i.supports.length, 'quote')
-                  }
+                  evidenceLabel={i.voices}
                   meta={
                     <>
                       {i.doubt ? (

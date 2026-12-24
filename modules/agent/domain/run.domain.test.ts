@@ -15,6 +15,7 @@ import {
   sortRuns,
   stepEngine,
   STEP_LABELS,
+  voicesLine,
 } from './run.domain';
 import type { PlanFacts, ReviewQuote, RunClaim, RunStatus, StepStatus } from '../types/run.types';
 
@@ -142,6 +143,18 @@ describe('insightDoubt', () => {
       insightDoubt({ supports: quotes('P1', 'P2'), contradicts: quotes('P3', 'P4') }, 7),
     ).toMatch(/disagree/);
     expect(insightDoubt({ supports: quotes('P1', 'P2'), contradicts: quotes('P3') }, 7)).toBeNull();
+  });
+  it('hears each survey answer, not the one person the file is under', () => {
+    const answers = quotes('S1', 'S1', 'S1').map((q) => ({ ...q, survey: true }));
+    expect(insightDoubt({ supports: answers, contradicts: [] }, 7)).toBeNull();
+    expect(insightDoubt({ supports: answers.slice(0, 1), contradicts: [] }, 7)).toMatch(/single/);
+    expect(insightDoubt({ supports: answers, contradicts: quotes('P1', 'P2') }, 7)).toBeNull();
+    expect(voicesLine(answers)).toBe('3 quotes from a survey');
+    expect(voicesLine([...quotes('P1', 'P2'), ...answers])).toBe(
+      '5 quotes from 2 people and a survey',
+    );
+    expect(voicesLine(quotes('P1', 'P1'))).toBe('2 quotes from 1 person');
+    expect(voicesLine(quotes(null))).toBe('1 quote');
   });
   it('doubts an insight whose quotes are gone', () => {
     expect(insightDoubt({ supports: [], contradicts: [] }, 7)).toMatch(/no quotes/);

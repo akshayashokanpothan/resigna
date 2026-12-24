@@ -179,6 +179,8 @@ export interface ReviewQuote {
   participant: string | null;
   source: string;
   sourceId: string;
+  /** From a survey file, which holds many people's answers whoever it is filed under. */
+  survey?: boolean;
 }
 
 export interface ReviewObservation {
@@ -213,7 +215,8 @@ export interface ReviewInsight {
   basis: string | null;
   supports: ReviewQuote[];
   contradicts: ReviewQuote[];
-  people: number;
+  /** "6 quotes from 2 people and a survey". */
+  voices: string;
   /** Why R-Agent would leave it out; null when it stands behind it. */
   doubt: string | null;
   /** A draft that was already waiting before this run. */
