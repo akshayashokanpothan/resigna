@@ -3,6 +3,7 @@ import {
   Info,
   BookOpen,
   Blocks,
+  BotMessageSquare,
   Building2,
   LifeBuoy,
   BarChart3,
@@ -27,6 +28,7 @@ export type SettingsSectionId =
   | 'billing'
   | 'usage'
   | 'ai'
+  | 'agent'
   | 'integrations'
   | 'issues';
 
@@ -141,6 +143,13 @@ export const settingsNavGroups: SettingsNavGroup[] = [
         label: 'AI',
         icon: Sparkles,
         description: 'Whether AI may help in this workspace, what it may see, and its monthly cap.',
+      },
+      {
+        id: 'agent',
+        label: 'R-Agent',
+        icon: BotMessageSquare,
+        description:
+          'What it may do on its own in this workspace. Owners and admins can change this.',
       },
       {
         id: 'integrations',

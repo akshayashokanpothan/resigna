@@ -1,6 +1,13 @@
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { RunRepository } from '../repositories/run.repository';
-import type { ReviewData, ReviewDecision, ReviewKind, RunPlan } from '../types/run.types';
+import type {
+  ReviewData,
+  ReviewDecision,
+  ReviewKind,
+  RunAction,
+  RunOptions,
+  RunPlan,
+} from '../types/run.types';
 
 let _repo: RunRepository | null = null;
 
@@ -27,14 +34,16 @@ async function call<T>(path: string, method = 'GET', body?: unknown): Promise<T>
 export const runApi = {
   plan: (projectId: string, studyId: string) =>
     call<RunPlan>(`plan?project=${projectId}&study=${studyId}`),
-  start: (input: { projectId: string; studyId: string }) =>
+  start: (input: { projectId: string; studyId: string } & Pick<RunOptions, 'chorus' | 'tickets'>) =>
     call<{ runId: string }>('runs', 'POST', input),
-  change: (runId: string, action: 'pause' | 'resume' | 'stop' | 'retry') =>
+  change: (runId: string, action: RunAction) =>
     call<{ ok: true }>(`runs/${runId}`, 'PATCH', { action }),
   advance: (runId: string) =>
     call<{ state: 'continue' | 'busy' | 'waiting' | 'ended' }>(`runs/${runId}/advance`, 'POST'),
   review: (runId: string, step: ReviewKind) =>
     call<ReviewData>(`runs/${runId}/review?step=${step}`),
+  answerClaim: (runId: string, answer: { insightId: string; use: boolean }) =>
+    call<{ ok: true }>(`runs/${runId}/claims`, 'POST', answer),
   decide: (runId: string, decision: ReviewDecision) =>
     call<{ ok: true }>(`runs/${runId}/review`, 'POST', decision),
 };

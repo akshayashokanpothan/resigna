@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/shared/constants/query-keys';
 import { toast } from '@/shared/utils/toast';
 import { findingsService } from '../services/findings.service';
-import type { FindingsBlock, ReactionKind } from '../types/findings.types';
+import type { FindingsBlock, IntroAi, ReactionKind } from '../types/findings.types';
 
 const keys = queryKeys.research;
 
@@ -87,11 +87,13 @@ export function useFindingsActions(projectId: string, userId: string | undefined
         pageId: string;
         title: string;
         intro: string | null;
+        introAi: IntroAi | null;
         blocks: FindingsBlock[];
       }) =>
         findingsService().save(args.pageId, {
           title: args.title,
           intro: args.intro,
+          introAi: args.introAi,
           blocks: args.blocks,
         }),
       onSuccess: (_d, args) => {

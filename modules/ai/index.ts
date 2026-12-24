@@ -9,4 +9,5 @@ export {
   spendThisMonth,
 } from './repositories/ai.repository';
 export { AISettingsPanel } from './components/AISettingsPanel';
+export { useAISettings, useSaveAgentDefaults } from './hooks/use-ai-settings';
 export { DeepChoiceHost } from './components/DeepChoiceHost';

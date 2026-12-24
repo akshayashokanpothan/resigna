@@ -2,6 +2,16 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { loadEligibleEvidence } from '@/modules/ai/repositories/ai.repository';
 import type { EligibleEvidence } from '@/modules/ai/types';
+import { LinearAccessError } from '@/modules/actions/server/linear.server';
+import {
+  sendTicket,
+  ticketFor,
+  TicketNotSavedError,
+  ticketSources,
+} from '@/modules/actions/server/tickets.server';
+import type { FindingsBlock } from '@/modules/findings';
+import { ReconnectError } from '@/modules/integrations/meetings/meetings.server';
+import { logger } from '@/shared/logger';
 import { insightDoubt, peopleIn, plural } from '../domain/run.domain';
 import type {
   EvidenceReviewData,
@@ -13,6 +23,7 @@ import type {
   ReviewObservation,
   ReviewQuote,
   RunSummary,
+  TicketReviewData,
 } from '../types/run.types';
 import { logEvent, must, rows, RunError, type Row } from './db.server';
 
@@ -38,9 +49,9 @@ export async function loadReview(
   run: RunRef,
   kind: ReviewKind,
 ): Promise<ReviewData> {
-  return kind === 'review_evidence'
-    ? loadEvidenceReview(supabase, run)
-    : loadInsightReview(supabase, run);
+  if (kind === 'review_evidence') return loadEvidenceReview(supabase, run);
+  if (kind === 'review_insights') return loadInsightReview(supabase, run);
+  return loadTicketReview(supabase, run);
 }
 
 async function allowedQuotes(supabase: SupabaseClient, projectId: string) {
@@ -203,6 +214,46 @@ async function loadInsightReview(
   };
 }
 
+/** Insights on the run's page that have no ticket yet, with the exact text Linear would get. */
+async function loadTicketReview(supabase: SupabaseClient, run: RunRef): Promise<TicketReviewData> {
+  const [page] = await rows(
+    supabase
+      .from('agent_runs')
+      .select('findings_pages(draft_blocks)')
+      .eq('id', run.id)
+      .eq('project_id', run.projectId),
+    'load the page',
+  );
+  const blocks = ((page?.['findings_pages'] as Row | null)?.['draft_blocks'] ??
+    []) as FindingsBlock[];
+  const ids = [
+    ...new Set(blocks.flatMap((b) => (b.kind === 'insight' && b.ref ? [b.ref] : []))),
+  ].slice(0, CHUNK);
+  if (ids.length === 0) return { kind: 'review_tickets', tickets: [] };
+  const [sources, made] = await Promise.all([
+    ticketSources(supabase, ids),
+    rows(
+      supabase.from('insight_tickets').select('insight_id').in('insight_id', ids),
+      'look for tickets',
+    ),
+  ]);
+  const has = new Set(made.map((t) => t['insight_id'] as string));
+  return {
+    kind: 'review_tickets',
+    tickets: sources
+      .filter((s) => !has.has(s.id))
+      .map((s) => ({
+        insightId: s.id,
+        statement: s.statement,
+        confidence: s.confidence,
+        quotes: s.supportCount ?? s.supports.length,
+        contradicting: s.contradictCount,
+        plain: ticketFor(s, { includeQuotes: false }),
+        withQuotes: s.supports.length ? ticketFor(s, { includeQuotes: true }) : null,
+      })),
+  };
+}
+
 /**
  * A person's decision at a stop. Runs with their own signed-in client, never with R-Agent's token.
  * Ticked items are accepted; the rest stay as suggestions in their usual places.
@@ -230,10 +281,13 @@ export async function submitReview(
 
   let outcome: { detail: string; log: string; summary: RunSummary };
   try {
-    outcome =
-      decision.kind === 'review_evidence'
-        ? await keepEvidence(supabase, userId, run, decision)
-        : await keepInsights(supabase, userId, run, decision);
+    if (decision.kind === 'review_evidence') {
+      outcome = await keepEvidence(supabase, userId, run, decision);
+    } else if (decision.kind === 'review_insights') {
+      outcome = await keepInsights(supabase, userId, run, decision);
+    } else {
+      outcome = await createTickets(supabase, userId, run, decision);
+    }
   } catch (e) {
     await supabase
       .from('agent_run_steps')
@@ -254,7 +308,13 @@ export async function submitReview(
   await logEvent(
     supabase,
     run,
-    decision.kind === 'review_evidence' ? 'Reviewed evidence and themes' : 'Reviewed insights',
+    {
+      review_evidence: 'Reviewed evidence and themes',
+      review_insights: 'Reviewed insights',
+      review_tickets: outcome.summary.ticketIds?.length
+        ? 'Created Linear tickets'
+        : 'Skipped Linear tickets',
+    }[decision.kind],
     outcome.log,
     userId,
   );
@@ -428,4 +488,76 @@ async function keepInsights(
     log: `Kept ${plural(kept.length, 'insight')}.${left ? ` ${left} ${left === 1 ? 'stays as a suggestion' : 'stay as suggestions'}.` : ''}`,
     summary: { keptInsights: kept.length, leftInsights: left },
   };
+}
+
+/**
+ * Sends the tickets a person approved, through their own Linear sign-in, one after another. The
+ * text they saw must still be the text that would go out. If Linear stops half way, the tickets
+ * already made are kept and the stop stays open for the rest.
+ */
+async function createTickets(
+  supabase: SupabaseClient,
+  userId: string,
+  run: RunRef & { summary: RunSummary },
+  decision: Extract<ReviewDecision, { kind: 'review_tickets' }>,
+) {
+  const { tickets } = await loadTicketReview(supabase, run);
+  const open = new Map(tickets.map((t) => [t.insightId, t]));
+  for (const wanted of decision.tickets) {
+    const t = open.get(wanted.insightId);
+    const now = t && decision.includeQuotes ? (t.withQuotes ?? t.plain) : t?.plain;
+    if (!now || now.title !== wanted.title || now.body !== wanted.body) {
+      throw new RunError(
+        'Something changed since you opened this. Nothing was sent: read the tickets again.',
+        409,
+      );
+    }
+  }
+
+  const made = [...(run.summary.ticketIds ?? [])];
+  let sent = 0;
+  for (const t of decision.tickets) {
+    try {
+      const row = await sendTicket(
+        supabase,
+        userId,
+        { id: t.insightId, projectId: run.projectId },
+        decision.teamId,
+        { title: t.title, body: t.body },
+      );
+      made.push(row['id'] as string);
+      sent++;
+    } catch (e) {
+      if (sent) {
+        await must(
+          supabase
+            .from('agent_runs')
+            .update({ summary: { ...run.summary, ticketIds: made } })
+            .eq('id', run.id),
+          'save the tickets made so far',
+        );
+      }
+      throw new RunError(
+        `${sent ? `${sent} of ${plural(decision.tickets.length, 'ticket')} created. ` : 'No ticket was created. '}${linearProblem(e, run.id)}`,
+        502,
+      );
+    }
+  }
+  const left = tickets.length - sent;
+  return {
+    detail: made.length ? `${plural(made.length, 'ticket')} created` : 'No tickets',
+    log: made.length
+      ? `${plural(made.length, 'ticket')} created${decision.includeQuotes ? ', with quotes' : ', without quotes'}.`
+      : 'Nothing was sent to Linear.',
+    summary: { ticketIds: made, leftTickets: left },
+  };
+}
+
+function linearProblem(e: unknown, runId: string): string {
+  if (e instanceof LinearAccessError || e instanceof TicketNotSavedError) return e.message;
+  if (e instanceof ReconnectError) {
+    return 'Sign in to Linear again in Settings, Integrations, then try the rest.';
+  }
+  logger.error('R-Agent: a Linear ticket failed', { runId, error: e });
+  return 'Linear did not answer as expected. Try the rest again.';
 }

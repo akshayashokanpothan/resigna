@@ -1,8 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { withoutOffLimits, type AiBrief } from '@/modules/brief/domain/brief-context';
 import { deepRunsLimit } from '../deep';
+import { checkClaimsV1 } from '../tasks/check-claims.v1';
 import {
   DEFAULT_AI_SETTINGS,
+  type AgentDefaults,
   type EligibleEvidence,
   type EligibleNote,
   type EligibleSegment,
@@ -174,6 +176,16 @@ export function mapAISettings(
     deepMode: row['deep_mode'] === 'auto' ? 'auto' : 'ask',
     deepRunsLimit: null,
     deepRunsUsed: 0,
+    agent: mapAgentDefaults(row),
+  };
+}
+
+function mapAgentDefaults(row: Row): AgentDefaults {
+  const d = DEFAULT_AI_SETTINGS.agent;
+  return {
+    spendLimitUsd: Number(row['agent_spend_limit_usd'] ?? d.spendLimitUsd),
+    chorusInsights: (row['agent_chorus_insights'] as boolean | undefined) ?? d.chorusInsights,
+    chorusCheck: (row['agent_chorus_check'] as boolean | undefined) ?? d.chorusCheck,
   };
 }
 
@@ -192,15 +204,16 @@ function monthStartUtc(): Date {
 export async function loadDeepAllowance(
   supabase: SupabaseClient,
   workspaceId: string,
-): Promise<{ limit: number | null; used: number }> {
+): Promise<{ limit: number | null; used: number; plan?: 'free' | 'pro' | 'atlas' }> {
   try {
     const { data, error } = await supabase.rpc('workspace_billing_summary', {
       p_workspace_id: workspaceId,
     });
     const r = ((data ?? []) as Row[])[0];
     if (error || !r) return { limit: null, used: 0 };
-    const limit = deepRunsLimit(String(r['effective_plan']), Number(r['billable_seats']) || 1);
-    if (limit === null) return { limit: null, used: 0 };
+    const plan = String(r['effective_plan']) as 'free' | 'pro' | 'atlas';
+    const limit = deepRunsLimit(plan, Number(r['billable_seats']) || 1);
+    if (limit === null) return { limit: null, used: 0, plan };
     const cycle = await supabase.rpc('workspace_usage_cycle', { p_workspace_id: workspaceId });
     const cycleStart = ((cycle.data ?? []) as Row[])[0]?.['cycle_start'];
     const start = cycleStart ? new Date(String(cycleStart)) : monthStartUtc();
@@ -210,8 +223,10 @@ export async function loadDeepAllowance(
       .eq('workspace_id', workspaceId)
       .eq('status', 'succeeded')
       .like('model', '%claude-%')
+      // Part of a run's self-check: a small call on a lighter model, not a deep run.
+      .neq('task', checkClaimsV1.id)
       .gte('created_at', start.toISOString());
-    return { limit, used: count ?? 0 };
+    return { limit, used: count ?? 0, plan };
   } catch {
     return { limit: null, used: 0 };
   }
@@ -264,6 +279,7 @@ export async function loadAISettings(
     ...mapAISettings(workspaceId, data as Row | null, plan),
     deepRunsLimit: deep.limit,
     deepRunsUsed: deep.used,
+    ...(deep.plan ? { planName: deep.plan } : {}),
     disabledEngines,
   };
 }
@@ -291,6 +307,34 @@ export async function saveAISettings(
     data as Row,
     await loadPlan(supabase, settings.workspaceId),
   );
+}
+
+/** Saves what R-Agent runs start with. Owners and admins only (row-level security). */
+export async function saveAgentDefaults(
+  supabase: SupabaseClient,
+  settings: Pick<WorkspaceAISettings, 'workspaceId' | 'aiEnabled' | 'monthlyCapUsd' | 'agent'>,
+  userId: string,
+): Promise<void> {
+  const { agent, workspaceId, aiEnabled } = settings;
+  const fields = {
+    agent_spend_limit_usd: agent.spendLimitUsd,
+    agent_chorus_insights: agent.chorusInsights,
+    agent_chorus_check: agent.chorusCheck,
+    updated_by: userId,
+  };
+  const table = () => supabase.from('workspace_ai_settings');
+  const saved = await table().update(fields).eq('workspace_id', workspaceId).select('workspace_id');
+  if (saved.error) throw new Error(saved.error.message);
+  if (saved.data.length) return;
+  // No row yet: the workspace never saved its AI settings, so what applies now is written with it.
+  const { error } = await table().insert({
+    workspace_id: workspaceId,
+    ...fields,
+    monthly_cap_usd: settings.monthlyCapUsd,
+    ai_enabled: aiEnabled,
+    ...(aiEnabled ? { enabled_at: new Date().toISOString() } : {}),
+  });
+  if (error) throw new Error(error.message);
 }
 
 export async function spendThisMonth(

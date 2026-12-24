@@ -33,6 +33,7 @@ export class SwitchingProvider implements AIProvider {
 
   /** Whether this task would move to Chorus, and whether the person must decide first. */
   private decide(task: AITask<unknown, unknown>): 'standard' | 'chorus' | 'ask' {
+    if (task.engine === 'chorus') return 'chorus';
     if (!isHeavyTask(task) || this.options.deepRunsLeft <= 0) return 'standard';
     const choice = engineContext()?.choice ?? null;
     if (choice === 'standard') return 'standard';
@@ -55,6 +56,7 @@ export class SwitchingProvider implements AIProvider {
 
   async runTask<I, O>(task: AITask<I, O>, input: I, repair?: AIRepair): Promise<AIProviderResult> {
     if (this.decide(task as AITask<unknown, unknown>) === 'chorus') {
+      if (task.engine === 'chorus') return this.chorus.runTask(task, input, repair);
       engineContext()?.onStep?.({
         id: 'switch-chorus',
         label: 'Switching to Chorus: this needs deeper thinking',

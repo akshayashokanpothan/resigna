@@ -1,14 +1,25 @@
+'use client';
+
+import { useAISettings } from '@/modules/ai';
+import { useFirstWorkspace } from '@/modules/workspace';
 import { PropertyGroup, PropertyRow } from '@/shared/components/PropertyPanel';
 import { RunMeter } from '@/shared/components/Run';
 import { money, stepsDone } from '../../domain/run.domain';
 import type { RunDetail } from '../../types/run.types';
+import { MonthUseBox } from './MonthUseBox';
 
-const kept = (keep: number | undefined, left: number | undefined) =>
-  keep === undefined ? 'After your review' : `${keep} kept${left ? `, ${left} left` : ''}`;
+const kept = (keep: number | undefined, left: number | undefined, ended = false) =>
+  keep === undefined
+    ? ended
+      ? 'None'
+      : 'After your review'
+    : `${keep} kept${left ? `, ${left} left` : ''}`;
 
 /** The numbers beside a run. */
 export function RunFacts({ run }: { run: RunDetail }) {
   const s = run.summary;
+  const { workspace } = useFirstWorkspace();
+  const settings = useAISettings(workspace?.id);
   const free = run.spentUsd === 0 && run.steps.some((x) => x.engine === 'Resigna Basic');
   return (
     <aside
@@ -16,7 +27,7 @@ export function RunFacts({ run }: { run: RunDetail }) {
       className="flex shrink-0 flex-col gap-3 border-t border-border p-3 lg:w-[272px] lg:overflow-y-auto lg:border-t-0 lg:border-l"
     >
       <section className="rounded-control border border-border bg-canvas/40 p-3">
-        <h2 className="mb-1 text-xs font-medium text-fg-secondary">Limits</h2>
+        <h2 className="mb-1 text-xs font-medium text-fg-secondary">This run</h2>
         {free ? (
           <p className="py-1.5 text-[13px] text-fg">Free on Resigna Basic</p>
         ) : (
@@ -34,6 +45,16 @@ export function RunFacts({ run }: { run: RunDetail }) {
           text={`${stepsDone(run.steps)} of ${run.steps.length}`}
         />
       </section>
+      {!free && settings.data && (
+        <MonthUseBox
+          month={{
+            spentUsd: settings.data.spend,
+            capUsd: settings.data.monthlyCapUsd,
+            deepUsed: settings.data.deepRunsUsed,
+            deepLimit: settings.data.deepRunsLimit,
+          }}
+        />
+      )}
       <PropertyGroup title="So far">
         <PropertyRow label="Quotes">{s.quotes ?? 0} suggested</PropertyRow>
         <PropertyRow label="Observations">
@@ -44,8 +65,17 @@ export function RunFacts({ run }: { run: RunDetail }) {
         <PropertyRow label="Insights">
           {s.keptInsights === undefined && s.insights
             ? `${s.insights} suggested`
-            : kept(s.keptInsights, s.leftInsights)}
+            : kept(s.keptInsights, s.leftInsights, run.finishedAt !== null)}
         </PropertyRow>
+        {run.options.tickets && (
+          <PropertyRow label="Tickets">
+            {s.ticketIds === undefined
+              ? run.finishedAt !== null
+                ? 'None'
+                : 'At the end'
+              : `${s.ticketIds.length} created${s.leftTickets ? `, ${s.leftTickets} left` : ''}`}
+          </PropertyRow>
+        )}
       </PropertyGroup>
       {!!s.leftOut?.length && (
         <section className="rounded-control border border-border bg-canvas/40 p-3">

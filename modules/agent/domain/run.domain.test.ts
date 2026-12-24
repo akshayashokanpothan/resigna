@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canFinishOnRules,
   currentStep,
   findingsIntro,
   insightDoubt,
+  moreToSpend,
+  needsPerson,
+  optionsFor,
+  planSteps,
   PREPARE_FINDINGS_STEPS,
   runLine,
   runsForHome,
+  settleClaims,
   sortRuns,
   stepEngine,
   STEP_LABELS,
 } from './run.domain';
-import type { ReviewQuote, RunStatus, StepStatus } from '../types/run.types';
+import type { PlanFacts, ReviewQuote, RunClaim, RunStatus, StepStatus } from '../types/run.types';
 
 const quotes = (...people: (string | null)[]): ReviewQuote[] =>
   people.map((participant, i) => ({
@@ -34,6 +40,77 @@ describe('the fixed plan', () => {
     expect(stepEngine('check', 'Motif')).toBe('Rules');
     expect(stepEngine('review_insights', 'Motif')).toBe('You');
     expect(PREPARE_FINDINGS_STEPS.every((k) => STEP_LABELS[k])).toBe(true);
+  });
+});
+
+describe('a plan with choices', () => {
+  const facts: PlanFacts = {
+    engine: 'Motif',
+    free: false,
+    readable: 7,
+    total: 8,
+    toRead: 2,
+    deepLeft: 3,
+    claims: true,
+    linear: true,
+  };
+  const engines = (f: PlanFacts, chosen: { chorus?: boolean; tickets?: boolean }) =>
+    Object.fromEntries(planSteps(f, optionsFor(f, chosen)).map((s) => [s.kind, s.engine]));
+
+  it('uses Chorus and ends with tickets when both are chosen', () => {
+    expect(engines(facts, { chorus: true, tickets: true })).toMatchObject({
+      read: 'Motif',
+      insights: 'Chorus',
+      findings: 'Motif',
+      check: 'Chorus and rules',
+      review_tickets: 'You',
+    });
+  });
+  it('leaves both out when they are switched off', () => {
+    const e = engines(facts, {});
+    expect(e['insights']).toBe('Motif');
+    expect(e).not.toHaveProperty('review_tickets');
+  });
+  it('gives nothing the workspace does not have, whatever was chosen', () => {
+    const none = { ...facts, deepLeft: 0, linear: false };
+    expect(optionsFor(none, { chorus: true, tickets: true })).toMatchObject({
+      chorus: false,
+      tickets: false,
+    });
+    const basic = { ...facts, engine: 'Resigna Basic', free: true, deepLeft: null, claims: false };
+    expect(engines(basic, { chorus: true })).toMatchObject({ findings: 'Rules', check: 'Rules' });
+  });
+});
+
+describe('the spending limit', () => {
+  it('offers rules only for the closing steps, which also ask for less', () => {
+    expect(canFinishOnRules('insights')).toBe(false);
+    expect(canFinishOnRules('check')).toBe(true);
+    expect(moreToSpend('insights')).toBe(0.6);
+    expect(moreToSpend('check')).toBe(0.2);
+  });
+  it('counts as waiting for a person, unlike a pause they chose', () => {
+    expect(needsPerson({ status: 'paused', pauseReason: 'limit' })).toBe(true);
+    expect(needsPerson({ status: 'paused', pauseReason: 'person' })).toBe(false);
+  });
+});
+
+describe('settleClaims', () => {
+  const check = { id: 'claims' as const, result: 'attention' as const, detail: '' };
+  const claim = (status: RunClaim['status']): RunClaim => ({
+    insightId: status,
+    statement: 's',
+    why: 'w',
+    suggestion: 'x',
+    quoteIds: [],
+    status,
+  });
+  it('asks for attention until every claim is answered', () => {
+    expect(settleClaims([check], [claim('open'), claim('used')])[0]).toMatchObject({
+      result: 'attention',
+      label: '1 finding says more than its quotes',
+    });
+    expect(settleClaims([check], [claim('kept'), claim('used')])[0]!.result).toBe('fixed');
   });
 });
 

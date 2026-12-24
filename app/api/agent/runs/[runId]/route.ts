@@ -2,9 +2,9 @@ import { z } from 'zod';
 import { changeRun } from '@/modules/agent/server/actions.server';
 import { agentRoute, runIdOf } from '@/modules/agent/server/route.server';
 
-const Body = z.object({ action: z.enum(['pause', 'resume', 'stop', 'retry']) });
+const Body = z.object({ action: z.enum(['pause', 'resume', 'finish', 'stop', 'retry']) });
 
-/** Pause, continue, stop or retry a run. */
+/** Pause, continue, finish with rules, stop or retry a run. */
 export async function PATCH(request: Request, ctx: { params: Promise<{ runId: string }> }) {
   const { runId } = await ctx.params;
   return agentRoute('change', async (supabase, userId) => {

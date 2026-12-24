@@ -43,6 +43,7 @@ import {
 } from '../hooks/use-findings';
 import type { BlockKind, FindingsBlock, FindingsPage } from '../types/findings.types';
 import { FindingsPageView } from './FindingsPageView';
+import { IntroField } from './IntroField';
 import { ShareFindingsDialog } from './ShareFindingsDialog';
 
 interface FindingsDetailProps {
@@ -152,6 +153,7 @@ function Editor({
   const [tab, setTab] = useState<Tab>('edit');
   const [title, setTitle] = useState(page.title);
   const [intro, setIntro] = useState(page.intro ?? '');
+  const [introAi, setIntroAi] = useState(page.introAi);
   const [blocks, setBlocks] = useState<FindingsBlock[]>(page.blocks);
   const [sharing, setSharing] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -202,6 +204,7 @@ function Editor({
       pageId: page.id,
       title: title.trim(),
       intro: intro.trim() || null,
+      introAi,
       blocks,
     });
 
@@ -301,18 +304,14 @@ function Editor({
                       onChange={(e) => setTitle(e.target.value)}
                     />
                   </Field>
-                  <Field
-                    label="Introduction"
-                    optional
-                    helperText="A few lines that tell a busy reader what this page is for."
-                  >
-                    <Textarea
-                      rows={3}
-                      maxLength={5000}
-                      value={intro}
-                      onChange={(e) => setIntro(e.target.value)}
-                    />
-                  </Field>
+                  <IntroField
+                    pageId={page.id}
+                    value={intro}
+                    onChange={setIntro}
+                    introAi={introAi}
+                    onIntroAi={setIntroAi}
+                    insightIds={[...usedRefs(blocks, 'insight')]}
+                  />
 
                   <div className="flex flex-col gap-2">
                     <h2 className="type-heading-sm text-fg">Content</h2>

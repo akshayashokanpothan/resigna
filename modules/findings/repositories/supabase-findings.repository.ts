@@ -8,6 +8,7 @@ import type {
   FindingsReactions,
   FindingsShare,
   FindingsStats,
+  IntroAi,
   ReactionKind,
   RenderedPage,
 } from '../types/findings.types';
@@ -19,7 +20,7 @@ function fail(code: ErrorCode, error: PostgrestError | Error | { message: string
 }
 
 const PAGE_COLUMNS =
-  'id, project_id, title, intro, status, draft_blocks, published, published_at, updated_at';
+  'id, project_id, title, intro, intro_ai, status, draft_blocks, published, published_at, updated_at';
 
 function mapPage(r: Row): FindingsPage {
   const blocks = (r.draft_blocks as FindingsBlock[] | null) ?? [];
@@ -33,6 +34,7 @@ function mapPage(r: Row): FindingsPage {
     projectId: r.project_id as string,
     title,
     intro,
+    introAi: (r.intro_ai as IntroAi | null) ?? null,
     status: r.status as FindingsPage['status'],
     blocks,
     publishedAt: (r.published_at as string | null) ?? null,
@@ -77,11 +79,21 @@ export class SupabaseFindingsRepository {
 
   async save(
     pageId: string,
-    page: { title: string; intro: string | null; blocks: FindingsBlock[] },
+    page: {
+      title: string;
+      intro: string | null;
+      introAi: IntroAi | null;
+      blocks: FindingsBlock[];
+    },
   ): Promise<void> {
     const { error } = await this.supabase
       .from('findings_pages')
-      .update({ title: page.title, intro: page.intro, draft_blocks: page.blocks })
+      .update({
+        title: page.title,
+        intro: page.intro,
+        intro_ai: page.introAi,
+        draft_blocks: page.blocks,
+      })
       .eq('id', pageId);
     if (error) fail(ErrorCode.RESEARCH_SAVE_FAILED, error);
   }

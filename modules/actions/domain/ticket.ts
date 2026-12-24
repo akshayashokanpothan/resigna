@@ -6,7 +6,10 @@ export interface TicketInsight {
   statement: string;
   confidence: string | null;
   confidenceBasis: string | null;
+  /** Quotes that may be shown in the ticket. */
   supports: { content: string; sourceTitle: string }[];
+  /** All supporting quotes, when some of them may not be shown. */
+  supportCount?: number;
   contradictCount: number;
 }
 
@@ -54,7 +57,7 @@ export function buildTicket(insight: TicketInsight, options: TicketOptions): Tic
       `**Confidence:** ${insight.confidence}${insight.confidenceBasis ? `. ${insight.confidenceBasis.trim()}` : ''}`,
     );
   }
-  const n = insight.supports.length;
+  const n = insight.supportCount ?? insight.supports.length;
   facts.push(`**Evidence:** ${n} supporting quote${n === 1 ? '' : 's'}`);
   if (insight.contradictCount > 0) {
     facts.push(
@@ -65,12 +68,13 @@ export function buildTicket(insight: TicketInsight, options: TicketOptions): Tic
 
   if (options.note?.trim()) lines.push(options.note.trim(), '');
 
-  if (options.includeQuotes && n > 0) {
+  if (options.includeQuotes && insight.supports.length > 0) {
     lines.push('**What people said**', '');
-    for (const q of insight.supports.slice(0, QUOTES_SHOWN)) {
+    const shown = insight.supports.slice(0, QUOTES_SHOWN);
+    for (const q of shown) {
       lines.push(`> ${clip(q.content, QUOTE_MAX)}`, `> — ${clip(q.sourceTitle, 80)}`, '');
     }
-    if (n > QUOTES_SHOWN) lines.push(`…and ${n - QUOTES_SHOWN} more in Resigna.`, '');
+    if (n > shown.length) lines.push(`…and ${n - shown.length} more in Resigna.`, '');
   }
   lines.push(`[Open the insight and its evidence in Resigna](${options.insightUrl})`);
   return { title: ticketTitle(insight.statement), body: lines.join('\n') };

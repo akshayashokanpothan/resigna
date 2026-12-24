@@ -1,5 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { isChorusModel } from '@/modules/ai/deep';
 import { AIRunError } from '@/modules/ai/server/pipeline';
 import { runWithEngineContext } from '@/modules/ai/server/engine-choice';
 import { runInsightDrafts } from '@/modules/ai/server/insights.server';
@@ -7,9 +8,18 @@ import { runSuggestions } from '@/modules/ai/server/suggestions.server';
 import { runThemeSuggestions } from '@/modules/ai/server/themes.server';
 import { logger } from '@/shared/logger';
 import { currentStep, isReview, plural, usesEngine } from '../domain/run.domain';
-import type { ReviewKind, RunSummary, StepKind, StepStatus } from '../types/run.types';
+import type {
+  ReviewData,
+  ReviewKind,
+  RunClaim,
+  RunOptions,
+  RunSummary,
+  SelfCheck,
+  StepKind,
+  StepStatus,
+} from '../types/run.types';
 import { agentClient, logEvent, must, rows } from './db.server';
-import { checkFindings, draftFindings } from './findings.server';
+import { checkClaims, checkFindings, draftFindings } from './findings.server';
 import { loadReview } from './review.server';
 import { studySources } from './sources.server';
 
@@ -44,6 +54,8 @@ export interface LoadedRun {
   startedBy: string | null;
   spendLimitUsd: number;
   findingsPageId: string | null;
+  options: RunOptions;
+  claims: RunClaim[];
   summary: RunSummary;
 }
 
@@ -70,7 +82,7 @@ export async function loadRun(supabase: SupabaseClient, runId: string): Promise<
     supabase
       .from('agent_runs')
       .select(
-        'id, project_id, study_id, status, started_by, spend_limit_usd, findings_page_id, summary',
+        'id, project_id, study_id, status, started_by, spend_limit_usd, findings_page_id, options, claims, summary',
       )
       .eq('id', runId),
     'load the run',
@@ -84,11 +96,13 @@ export async function loadRun(supabase: SupabaseClient, runId: string): Promise<
     startedBy: (r['started_by'] as string | null) ?? null,
     spendLimitUsd: Number(r['spend_limit_usd']),
     findingsPageId: (r['findings_page_id'] as string | null) ?? null,
+    options: (r['options'] as RunOptions | null) ?? {},
+    claims: (r['claims'] as RunClaim[] | null) ?? [],
     summary: (r['summary'] as RunSummary | null) ?? {},
   };
 }
 
-async function loadSteps(supabase: SupabaseClient, runId: string): Promise<LoadedStep[]> {
+export async function loadSteps(supabase: SupabaseClient, runId: string): Promise<LoadedStep[]> {
   const list = await rows(
     supabase
       .from('agent_run_steps')
@@ -112,7 +126,12 @@ export async function setStep(
   supabase: SupabaseClient,
   runId: string,
   kind: StepKind,
-  fields: { status?: StepStatus; detail?: string | null; work?: LoadedStep['work'] },
+  fields: {
+    status?: StepStatus;
+    detail?: string | null;
+    engine?: string;
+    work?: LoadedStep['work'];
+  },
 ): Promise<void> {
   const now = new Date().toISOString();
   await must(
@@ -219,7 +238,7 @@ async function workOnce(
 
   if (isReview(step.kind)) return openReview(supabase, run, step.kind);
 
-  if (usesEngine(step.kind) && run.spendLimitUsd > 0) {
+  if (usesEngine(step.kind, run.options) && run.spendLimitUsd > 0) {
     const spent = await runSpend(supabase, run.id);
     if (spent >= run.spendLimitUsd) {
       await setRun(supabase, run.id, { status: 'paused', pause_reason: 'limit' });
@@ -235,8 +254,11 @@ async function workOnce(
 
   if (step.status !== 'running') await setStep(supabase, run.id, step.kind, { status: 'running' });
   try {
-    // 10a stays on the everyday engine: Chorus joins in 10b, with its own limits.
-    await runWithEngineContext({ choice: 'standard', agentRunId: run.id }, () =>
+    // Chorus drafts insights when the plan says so. If it gives no usable answer, the everyday
+    // engine takes the second try, so one run never uses two deep runs.
+    const choice =
+      step.kind === 'insights' && run.options.chorus && !step.work.attempts ? 'chorus' : 'standard';
+    await runWithEngineContext({ choice, agentRunId: run.id }, () =>
       DO[step.kind as keyof typeof DO](supabase, run, step, userId),
     );
     return 'continue';
@@ -251,12 +273,10 @@ async function openReview(
   kind: ReviewKind,
 ): Promise<AdvanceState> {
   const review = await loadReview(supabase, run, kind);
-  const count =
-    review.kind === 'review_insights'
-      ? review.insights.length
-      : review.groups.reduce((n, g) => n + g.observations.length, 0);
+  const count = reviewSize(review);
   if (count === 0) {
-    await setStep(supabase, run.id, kind, { status: 'skipped', detail: 'Nothing new to review' });
+    const detail = kind === 'review_tickets' ? 'Nothing to send' : 'Nothing new to review';
+    await setStep(supabase, run.id, kind, { status: 'skipped', detail });
     return 'continue';
   }
   await setStep(supabase, run.id, kind, { status: 'waiting', detail: 'Waiting for you' });
@@ -264,12 +284,20 @@ async function openReview(
   await logEvent(
     supabase,
     run,
-    'Stopped for your review',
-    kind === 'review_insights'
-      ? `${plural(count, 'insight')} to look at.`
-      : `${plural(count, 'observation')} to look at, with the quotes behind them.`,
+    kind === 'review_tickets' ? 'Prepared Linear tickets' : 'Stopped for your review',
+    {
+      review_evidence: `${plural(count, 'observation')} to look at, with the quotes behind them.`,
+      review_insights: `${plural(count, 'insight')} to look at.`,
+      review_tickets: `${plural(count, 'insight')} could become a ticket. Nothing is sent until you press Create.`,
+    }[kind],
   );
   return 'waiting';
+}
+
+function reviewSize(review: ReviewData): number {
+  if (review.kind === 'review_insights') return review.insights.length;
+  if (review.kind === 'review_tickets') return review.tickets.length;
+  return review.groups.reduce((n, g) => n + g.observations.length, 0);
 }
 
 type Work = (
@@ -402,15 +430,20 @@ const DO: Record<Exclude<StepKind, ReviewKind>, Work> = {
     const n = result?.created ?? 0;
     await addToSummary(supabase, run, { insights: n });
     const detail = n ? plural(n, 'draft') : 'Nothing new to draft';
+    const engine = result ? await insightEngine(supabase, run) : null;
     await logEvent(
       supabase,
       run,
-      n ? 'Drafted insights' : 'No new insights',
+      n ? `Drafted insights${engine === 'Chorus' ? ' with Chorus' : ''}` : 'No new insights',
       n
-        ? `${detail}, with the quotes behind ${n === 1 ? 'it' : 'them'} and any that push back.`
+        ? `${detail}, with the quotes behind ${n === 1 ? 'it' : 'them'} and any that push back.${engine === 'Chorus' ? ' Used 1 deep run.' : ''}`
         : 'Every theme you accepted already has an insight, or none is accepted yet.',
     );
-    await setStep(supabase, run.id, 'insights', { status: 'done', detail });
+    await setStep(supabase, run.id, 'insights', {
+      status: 'done',
+      detail,
+      ...(engine ? { engine } : {}),
+    });
   },
 
   async findings(supabase, run, _step, userId) {
@@ -427,13 +460,29 @@ const DO: Record<Exclude<StepKind, ReviewKind>, Work> = {
       supabase,
       run,
       'Drafted the findings page',
-      `${plural(page.numbers.insights, 'insight')} you accepted. It is a draft: only you can publish it.`,
+      `${plural(page.numbers.insights, 'insight')} you accepted. ${page.introNote ?? ''} It is a draft: only you can publish it.`.replace(
+        / {2,}/g,
+        ' ',
+      ),
     );
-    await setStep(supabase, run.id, 'findings', { status: 'done', detail: 'Saved as a draft' });
+    await setStep(supabase, run.id, 'findings', {
+      status: 'done',
+      detail: 'Saved as a draft',
+      engine: page.introBy ?? 'Rules',
+    });
   },
 
-  async check(supabase, run) {
-    const checks = await checkFindings(supabase, run);
+  async check(supabase, run, _step, userId) {
+    const checks: SelfCheck[] = [];
+    if (run.options.claims && !run.options.frugal) {
+      const { claims, check } = await checkClaims(supabase, run, userId);
+      await must(
+        supabase.from('agent_runs').update({ claims }).eq('id', run.id),
+        'save what the check found',
+      );
+      checks.push(check);
+    }
+    checks.push(...(await checkFindings(supabase, run)));
     await addToSummary(supabase, run, { checks });
     const fixed = checks.filter((c) => c.result === 'fixed').length;
     const attention = checks.filter((c) => c.result === 'attention').length;
@@ -445,9 +494,38 @@ const DO: Record<Exclude<StepKind, ReviewKind>, Work> = {
         .filter(Boolean)
         .join(', ') || 'No problems found';
     await logEvent(supabase, run, 'Checked its own work', `${detail}.`);
-    await setStep(supabase, run.id, 'check', { status: 'done', detail });
+    await setStep(supabase, run.id, 'check', {
+      status: 'done',
+      detail,
+      engine: checks.some((c) => c.id === 'claims' && c.result !== 'skipped')
+        ? 'Chorus and rules'
+        : 'Rules',
+    });
   },
 };
+
+/** The engine that really drafted the insights: Chorus steps back when no deep run is left. */
+async function insightEngine(supabase: SupabaseClient, run: LoadedRun): Promise<string | null> {
+  if (!run.options.chorus) return null;
+  const [last] = await rows(
+    supabase
+      .from('ai_runs')
+      .select('model')
+      .eq('agent_run_id', run.id)
+      .eq('task', 'draft-insights')
+      .eq('status', 'succeeded')
+      .order('created_at', { ascending: false })
+      .limit(1),
+    'load the engine used',
+  );
+  if (!last) return null;
+  if (isChorusModel(last['model'] as string)) return 'Chorus';
+  const [read] = await rows(
+    supabase.from('agent_run_steps').select('engine').eq('run_id', run.id).eq('kind', 'read'),
+    'load the everyday engine',
+  );
+  return (read?.['engine'] as string | undefined) ?? null;
+}
 
 const readingDetail = (s: RunSummary) =>
   `${plural(s.quotes ?? 0, 'quote')}, ${plural(s.observations ?? 0, 'observation')} so far`;
@@ -518,6 +596,14 @@ async function onError(
   logger.warn('agent run step failed', { runId: run.id, step: step.kind, code: e.code });
   if (attempts < MAX_ATTEMPTS) {
     await setStep(supabase, run.id, step.kind, { work: { ...step.work, attempts } });
+    if (step.kind === 'insights' && run.options.chorus) {
+      await logEvent(
+        supabase,
+        run,
+        'Chorus gave no usable answer',
+        'The everyday engine drafts the insights instead.',
+      );
+    }
     return 'continue';
   }
   const message = 'The engine gave no answer that could be checked. Nothing was lost: try again.';

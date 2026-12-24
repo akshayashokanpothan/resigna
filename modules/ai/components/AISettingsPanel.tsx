@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { Sparkles } from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { useFirstWorkspace } from '@/modules/workspace';
@@ -13,12 +13,11 @@ import { Input } from '@/shared/components/Input';
 import { Notification } from '@/shared/components/Notification';
 import { Skeleton } from '@/shared/components/Skeleton';
 import { toast } from '@/shared/utils/toast';
-import { loadAISettings, saveAISettings, spendThisMonth } from '../repositories/ai.repository';
+import { useAISettings, useRefreshAISettings } from '../hooks/use-ai-settings';
+import { saveAISettings } from '../repositories/ai.repository';
 import { AI_ENGINES } from '../engine';
 
 import type { DeepMode, WorkspacePlan } from '../types';
-
-const key = (workspaceId: string) => ['ai-settings', workspaceId] as const;
 
 function usd(n: number) {
   return n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
@@ -27,21 +26,10 @@ function usd(n: number) {
 /** Workspace AI settings: on or off, monthly cap, and what AI may see. */
 export function AISettingsPanel() {
   const { workspace } = useFirstWorkspace();
-  const queryClient = useQueryClient();
+  const refresh = useRefreshAISettings();
   const workspaceId = workspace?.id;
 
-  const settings = useQuery({
-    queryKey: key(workspaceId ?? ''),
-    enabled: !!workspaceId,
-    queryFn: async () => {
-      const supabase = createBrowserSupabaseClient();
-      const [s, spend] = await Promise.all([
-        loadAISettings(supabase, workspaceId!),
-        spendThisMonth(supabase, workspaceId!),
-      ]);
-      return { ...s, spend };
-    },
-  });
+  const settings = useAISettings(workspaceId);
 
   if (settings.isLoading || !workspaceId) {
     return (
@@ -66,7 +54,7 @@ export function AISettingsPanel() {
       hasDeepRuns={settings.data.deepRunsLimit !== null}
       spend={settings.data.spend}
       plan={settings.data.plan}
-      onSaved={() => void queryClient.invalidateQueries({ queryKey: key(workspaceId) })}
+      onSaved={() => void refresh(workspaceId)}
     />
   );
 }

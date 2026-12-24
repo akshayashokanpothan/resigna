@@ -1,6 +1,10 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { FindingsBlock, RenderedPage } from '@/modules/findings';
+import { hasChorus } from '@/modules/ai/providers';
+import { loadAISettings, loadEligibleEvidence } from '@/modules/ai/repositories/ai.repository';
+import { runClaimCheck, runFindingsIntro } from '@/modules/ai/server/findings.server';
+import { AIRunError } from '@/modules/ai/server/pipeline';
+import type { FindingsBlock, IntroAi, RenderedPage } from '@/modules/findings';
 import {
   draftBlocks,
   orderInsights,
@@ -10,8 +14,9 @@ import {
   repairDisagreement,
   type DraftInsight,
 } from '../domain/findings-draft.domain';
+import { introProblem } from '../domain/findings-intro.domain';
 import { findingsIntro, plural } from '../domain/run.domain';
-import type { RunSummary, SelfCheck } from '../types/run.types';
+import type { RunClaim, RunOptions, RunSummary, SelfCheck } from '../types/run.types';
 import { must, rows, type Row } from './db.server';
 
 interface RunRef {
@@ -19,6 +24,14 @@ interface RunRef {
   projectId: string;
   studyId: string;
   findingsPageId: string | null;
+  options: RunOptions;
+}
+
+/** An accepted insight with its words and the quotes that may be shown under it. */
+interface AcceptedInsight extends DraftInsight {
+  statement: string;
+  supportIds: string[];
+  contradictIds: string[];
 }
 
 type PageNumbers = NonNullable<RunSummary['page']>;
@@ -29,19 +42,19 @@ const MAX_INSIGHTS = 30;
 /**
  * The study's accepted insights with the numbers behind them. Counts only quotes the findings
  * page itself may show (accepted, consent granted, interview not sensitive), the same rule as
- * findings_insight_support() in migration 0038.
+ * findings_insight_support() in migration 0060.
  */
 async function acceptedInsights(
   supabase: SupabaseClient,
-  run: RunRef,
+  run: Pick<RunRef, 'projectId' | 'studyId'>,
   onlyIds?: string[],
-): Promise<DraftInsight[]> {
+): Promise<AcceptedInsight[]> {
   const evidence =
     'stance, validation_status, evidence(id, validation_status, participants(label, consent_status), research_sources(id, study_id, is_sensitive, participants(label, consent_status)))';
   let query = supabase
     .from('insights')
     .select(
-      `id, confidence, evidence_links(${evidence}), insight_themes(themes(theme_observations(validation_status, observations(evidence_links(${evidence})))))`,
+      `id, statement, confidence, evidence_links(${evidence}), insight_themes(themes(theme_observations(validation_status, observations(evidence_links(${evidence})))))`,
     )
     .eq('project_id', run.projectId)
     .eq('validation_status', 'accepted')
@@ -50,14 +63,22 @@ async function acceptedInsights(
   if (onlyIds) query = query.in('id', onlyIds);
 
   const list = (r: unknown): Row[] => (r as Row[] | null) ?? [];
-  const found: DraftInsight[] = [];
+  const found: AcceptedInsight[] = [];
   for (const i of await rows(query, 'load accepted insights')) {
+    const direct = list(i['evidence_links']);
+    const pushesBack = new Set(
+      direct
+        .filter((l) => l['validation_status'] === 'accepted' && l['stance'] === 'contradicts')
+        .map((l) => (l['evidence'] as Row | null)?.['id']),
+    );
     const links = [
-      ...list(i['evidence_links']),
+      ...direct,
       ...list(i['insight_themes'])
         .flatMap((t) => list((t['themes'] as Row | null)?.['theme_observations']))
         .filter((m) => m['validation_status'] === 'accepted')
-        .flatMap((m) => list((m['observations'] as Row | null)?.['evidence_links'])),
+        .flatMap((m) => list((m['observations'] as Row | null)?.['evidence_links']))
+        // It pushes back on this insight, so its place in the theme is no support for it.
+        .filter((l) => !pushesBack.has((l['evidence'] as Row | null)?.['id'])),
     ].filter((l) => l['validation_status'] === 'accepted');
 
     const supports = new Map<string, { person: string | null; source: string }>();
@@ -80,13 +101,17 @@ async function acceptedInsights(
     }
     if (!inStudy) continue;
     const shown = [...supports.values()];
+    const contradictIds = [...against].filter((id) => !supports.has(id));
     found.push({
       id: i['id'] as string,
+      statement: i['statement'] as string,
+      supportIds: [...supports.keys()],
+      contradictIds,
       confidence: (i['confidence'] as string | null) ?? null,
       people: [...new Set(shown.map((s) => s.person).filter((p): p is string => !!p))],
       interviews: [...new Set(shown.map((s) => s.source))],
       quotes: shown.length,
-      contradicting: [...against].filter((id) => !supports.has(id)).length,
+      contradicting: contradictIds.length,
     });
   }
   return found;
@@ -105,14 +130,27 @@ export async function draftFindings(
   supabase: SupabaseClient,
   run: RunRef,
   userId: string,
-): Promise<{ id: string; numbers: PageNumbers } | null> {
+): Promise<{
+  id: string;
+  numbers: PageNumbers;
+  /** Who wrote the introduction, when an engine did. */
+  introBy: string | null;
+  introNote: string | null;
+} | null> {
   const insights = orderInsights(await acceptedInsights(supabase, run)).slice(0, MAX_INSIGHTS);
   if (insights.length === 0) return null;
   const study = await studyTitle(supabase, run.studyId);
   const numbers = pageNumbers(insights);
+  const plain = findingsIntro({ ...numbers, study });
+  const written =
+    run.options.intro && !run.options.frugal
+      ? await writeIntro(supabase, run, userId, { study, insights, plain })
+      : null;
+  const introAi = written && 'text' in written ? written : null;
   const fields = {
     title: `${study.slice(0, 180)}: what we found`,
-    intro: findingsIntro({ ...numbers, study }),
+    intro: introAi?.text ?? plain,
+    intro_ai: introAi,
     draft_blocks: draftBlocks(insights, () => crypto.randomUUID()),
   };
 
@@ -133,7 +171,172 @@ export async function draftFindings(
       'link the page',
     );
   }
-  return { id, numbers: { title: fields.title, ...numbers } };
+  return {
+    id,
+    numbers: { title: fields.title, ...numbers },
+    introBy: introAi?.by ?? null,
+    introNote: introAi
+      ? `${introAi.by} wrote the introduction.`
+      : written && 'problem' in written
+        ? `The introduction is the plain one, because ${written.problem}.`
+        : null,
+  };
+}
+
+/**
+ * Asks the everyday engine for an introduction and checks it with rules. A page never waits for
+ * it: when the engine can't answer, or says something the findings don't, the plain one is used.
+ */
+async function writeIntro(
+  supabase: SupabaseClient,
+  run: Pick<RunRef, 'projectId' | 'studyId'>,
+  userId: string,
+  basis: { study: string; insights: AcceptedInsight[]; plain: string },
+): Promise<IntroAi | { problem: string } | null> {
+  const { study, insights, plain } = basis;
+  try {
+    const written = await runFindingsIntro(supabase, {
+      projectId: run.projectId,
+      studyId: run.studyId,
+      workspaceId: await workspaceOf(supabase, run.projectId),
+      userId,
+      study,
+      insights: insights.map((i) => ({
+        statement: i.statement,
+        people: i.people.length,
+        contradicting: i.contradicting,
+      })),
+    });
+    if (!written) return null;
+    const problem = introProblem(written.intro, {
+      study,
+      statements: insights.map((i) => i.statement),
+    });
+    if (problem) return { problem: `${written.engine}’s did not pass the checks: ${problem}` };
+    return { by: written.engine, text: written.intro, plain };
+  } catch (e) {
+    if (!(e instanceof AIRunError)) throw e;
+    return {
+      problem:
+        e.code === 'cap_reached'
+          ? 'the workspace has reached its AI limit for the month'
+          : 'the engine gave no usable answer',
+    };
+  }
+}
+
+/** Writes the introduction of a run's page again, for the person editing it. Saves nothing. */
+export async function rewriteIntro(
+  supabase: SupabaseClient,
+  userId: string,
+  run: Pick<RunRef, 'id' | 'projectId' | 'studyId'>,
+  insightIds: string[],
+): Promise<IntroAi | { problem: string }> {
+  const accepted = await acceptedInsights(supabase, run, insightIds);
+  if (accepted.length === 0) return { problem: 'the page holds no accepted insight' };
+  const byId = new Map(accepted.map((i) => [i.id, i]));
+  const insights = insightIds.flatMap((id) => byId.get(id) ?? []).slice(0, MAX_INSIGHTS);
+  const study = await studyTitle(supabase, run.studyId);
+  const plain = findingsIntro({ ...pageNumbers(insights), study });
+  return (
+    (await writeIntro(supabase, run, userId, { study, insights, plain })) ?? {
+      problem: 'your plan has no engine that writes one',
+    }
+  );
+}
+
+async function workspaceOf(supabase: SupabaseClient, projectId: string): Promise<string> {
+  const [project] = await rows(
+    supabase.from('projects').select('workspace_id').eq('id', projectId),
+    'load the project',
+  );
+  return project!['workspace_id'] as string;
+}
+
+/**
+ * Asks Chorus whether a finding says more than its quotes. It changes nothing: what it finds is
+ * kept with the run, and a person chooses the wording.
+ */
+export async function checkClaims(
+  supabase: SupabaseClient,
+  run: RunRef,
+  userId: string,
+): Promise<{ claims: RunClaim[]; check: SelfCheck }> {
+  const skipped = (detail: string) => ({
+    claims: [],
+    check: { id: 'claims' as const, result: 'skipped' as const, detail },
+  });
+  const workspaceId = await workspaceOf(supabase, run.projectId);
+  if (!hasChorus(await loadAISettings(supabase, workspaceId))) {
+    return skipped('Not checked: Chorus is not available now');
+  }
+  const [page] = await rows(
+    supabase.from('findings_pages').select('draft_blocks').eq('id', run.findingsPageId!),
+    'load the page',
+  );
+  const refs = ((page?.['draft_blocks'] as FindingsBlock[] | undefined) ?? []).flatMap((b) =>
+    b.kind === 'insight' && b.ref ? [b.ref] : [],
+  );
+  const [insights, eligible] = await Promise.all([
+    refs.length ? acceptedInsights(supabase, run, refs) : [],
+    loadEligibleEvidence(supabase, run.projectId),
+  ]);
+  const quotes = new Map(
+    eligible.map((e) => [
+      e.evidenceId,
+      { id: e.evidenceId, participant: e.participantLabel, text: e.content },
+    ]),
+  );
+  const read = (ids: string[], max: number) =>
+    ids.flatMap((id) => quotes.get(id) ?? []).slice(0, max);
+  const findings = insights
+    .map((i) => ({
+      id: i.id,
+      statement: i.statement,
+      supports: read(i.supportIds, 40),
+      contradicts: read(i.contradictIds, 20),
+    }))
+    .filter((f) => f.supports.length > 0);
+  if (findings.length === 0) return skipped('Not checked: no quote Chorus may read');
+
+  let found;
+  try {
+    found = await runClaimCheck(supabase, {
+      projectId: run.projectId,
+      workspaceId,
+      userId,
+      input: {
+        totalPeople: new Set(eligible.map((e) => e.participantId).filter(Boolean)).size,
+        findings,
+      },
+    });
+  } catch (e) {
+    if (!(e instanceof AIRunError)) throw e;
+    return skipped(
+      e.code === 'cap_reached'
+        ? 'Not checked: the workspace reached its AI limit for the month'
+        : 'Not checked: Chorus gave no usable answer',
+    );
+  }
+  const byId = new Map(findings.map((f) => [f.id, f]));
+  const claims = found.map((c): RunClaim => ({
+    insightId: c.id,
+    statement: byId.get(c.id)!.statement,
+    why: c.why,
+    suggestion: c.suggestion,
+    quoteIds: [...byId.get(c.id)!.supports, ...byId.get(c.id)!.contradicts].map((q) => q.id),
+    status: 'open',
+  }));
+  return {
+    claims,
+    check: {
+      id: 'claims',
+      result: claims.length ? 'attention' : 'ok',
+      detail: claims.length
+        ? `${plural(claims.length, 'finding says', 'findings say')} more than ${claims.length === 1 ? 'its' : 'their'} quotes`
+        : `${findings.length} of ${findings.length} findings`,
+    },
+  };
 }
 
 /**
@@ -144,7 +347,10 @@ export async function checkFindings(supabase: SupabaseClient, run: RunRef): Prom
   const pageId = run.findingsPageId;
   if (!pageId) return [];
   const [page] = await rows(
-    supabase.from('findings_pages').select('intro, draft_blocks, status').eq('id', pageId),
+    supabase
+      .from('findings_pages')
+      .select('intro, intro_ai, draft_blocks, status')
+      .eq('id', pageId),
     'load the page',
   );
   const view = await readPage(supabase, pageId);
@@ -182,7 +388,11 @@ export async function checkFindings(supabase: SupabaseClient, run: RunRef): Prom
   const numbers = pageNumbers(now);
   const study = await studyTitle(supabase, run.studyId);
   const intro = findingsIntro({ ...numbers, study });
-  const introWrong = page['intro'] !== intro;
+  // An engine's introduction holds no counts of its own; it stands while the data it was
+  // written from does.
+  const ai = page['intro_ai'] as IntroAi | null;
+  const written = !!ai && page['intro'] === ai.text && ai.plain === intro;
+  const introWrong = !written && page['intro'] !== intro;
 
   // 3. Disagreement is on the page, next to the finding it is about.
   const disagreement = repairDisagreement(
@@ -196,7 +406,10 @@ export async function checkFindings(supabase: SupabaseClient, run: RunRef): Prom
     await must(
       supabase
         .from('findings_pages')
-        .update({ intro, draft_blocks: disagreement.blocks })
+        .update({
+          ...(introWrong ? { intro, intro_ai: null } : {}),
+          draft_blocks: disagreement.blocks,
+        })
         .eq('id', pageId),
       'fix the page',
     );
