@@ -1,5 +1,6 @@
 'use server';
 
+import { fromISTInputValue } from '@/shared/utils/ist';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createAdminSupabaseClient, hasAdminSupabase } from '@/lib/supabase/admin';
@@ -171,8 +172,7 @@ export async function setAccountDisabled(form: FormData) {
 
 const optionalDate = (f: FormData, k: string) => {
   const v = text(f, k);
-  const d = v ? new Date(v) : null;
-  return d && !Number.isNaN(d.getTime()) ? d.toISOString() : null;
+  return v ? fromISTInputValue(v) : null;
 };
 
 export async function saveAnnouncement(form: FormData) {

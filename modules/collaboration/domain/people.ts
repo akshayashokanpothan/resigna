@@ -1,3 +1,4 @@
+import { istDate } from '@/shared/utils/ist';
 import type { AccessPeriod, AuthorFilter, ProjectPerson } from '../types/collaboration.types';
 
 /** Author colours. Fixed order; a person's colour is their place in the project's list. */
@@ -95,7 +96,7 @@ export function periodEnd(period: AccessPeriod, now: Date = new Date()): Date | 
 export function periodSummary(period: AccessPeriod, now: Date = new Date()): string {
   const end = periodEnd(period, now);
   if (!end) return 'No end date. You can end access any time.';
-  const when = end.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const when = istDate(end);
   return period.kind === 'days'
     ? `Starts when they accept, then ends about ${when}. You can extend or remove access any time.`
     : `Ends ${when}. You can extend or remove access any time.`;

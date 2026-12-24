@@ -1,5 +1,6 @@
 'use client';
 
+import { istDate } from '@/shared/utils/ist';
 import { useState } from 'react';
 import { Copy, KeyRound, Plus, Trash2 } from 'lucide-react';
 import { Badge } from '@/shared/components/Badge';
@@ -254,9 +255,7 @@ function TokenList({
               <span className="font-mono">{t.prefix}…</span> · created{' '}
               {formatRelativeDate(t.createdAt)} ·{' '}
               {t.lastUsedAt ? `last used ${formatRelativeDate(t.lastUsedAt)}` : 'never used'} ·{' '}
-              {t.expiresAt
-                ? `expires ${new Date(t.expiresAt).toLocaleDateString()}`
-                : 'never expires'}
+              {t.expiresAt ? `expires ${istDate(t.expiresAt)}` : 'never expires'}
             </p>
           </div>
           <Button

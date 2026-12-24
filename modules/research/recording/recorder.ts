@@ -1,3 +1,4 @@
+import { toISTInputValue } from '@/shared/utils/ist';
 /** Pure helpers for recording a session in the browser (Phase 9c). */
 
 const MIME_CANDIDATES = [
@@ -29,8 +30,8 @@ export function formatClock(totalSeconds: number): string {
 
 /** A readable file name such as "Recording 2026-12-15 0930.webm". */
 export function recordingFileName(mime: string, at: Date = new Date()): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  const stamp = `${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())} ${p(at.getHours())}${p(at.getMinutes())}`;
+  const [day, clock] = toISTInputValue(at).split('T');
+  const stamp = `${day} ${clock!.replace(':', '')}`;
   return `Recording ${stamp}.${extensionFor(mime)}`;
 }
 

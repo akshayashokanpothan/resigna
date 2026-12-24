@@ -1,3 +1,4 @@
+import { istDate } from '@/shared/utils/ist';
 import Link from 'next/link';
 import { Badge } from '@/shared/components/Badge';
 import { cn } from '@/shared/utils/cn';
@@ -267,7 +268,7 @@ export default async function AdminPagesPage({
                         </td>
                         <td className={td}>{p.views.toLocaleString()}</td>
                         <td className={td}>{p.clicks.toLocaleString()}</td>
-                        <td className={td}>{new Date(p.last_seen).toLocaleDateString('en-GB')}</td>
+                        <td className={td}>{istDate(p.last_seen)}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -1,3 +1,4 @@
+import { formatIST, istDay } from '@/shared/utils/ist';
 import type { CheckpointDiff, EvidenceCheckpoint } from './history.types';
 
 /** Plans keep automatic checkpoints for this long. Plan limits (Free 3, Pro 30, Atlas 365) are phase 3. */
@@ -36,9 +37,9 @@ export function groupByDay<T extends { createdAt: string }>(
   items: T[],
   now: Date = new Date(),
 ): { label: string; items: T[] }[] {
-  const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  const dayKey = (d: Date) => istDay(d);
   const today = dayKey(now);
-  const yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const yesterday = dayKey(new Date(now.getTime() - 86_400_000));
   const groups: { key: string; label: string; items: T[] }[] = [];
   for (const item of items) {
     const d = new Date(item.createdAt);
@@ -50,11 +51,7 @@ export function groupByDay<T extends { createdAt: string }>(
           ? 'Today'
           : key === yesterday
             ? 'Yesterday'
-            : new Intl.DateTimeFormat('en-US', {
-                weekday: 'short',
-                day: 'numeric',
-                month: 'short',
-              }).format(d);
+            : formatIST(d, { weekday: 'short', day: 'numeric', month: 'short' }, 'en-US');
       group = { key, label, items: [] };
       groups.push(group);
     }

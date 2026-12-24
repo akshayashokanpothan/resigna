@@ -1,3 +1,4 @@
+import { istDate } from '@/shared/utils/ist';
 import Link from 'next/link';
 import { Badge } from '@/shared/components/Badge';
 import { cn } from '@/shared/utils/cn';
@@ -72,10 +73,7 @@ export function ago(iso: string | null): string {
 export const withinDays = (iso: string, days: number) =>
   Date.now() - new Date(iso).getTime() < days * 86400000;
 
-export const shortDate = (iso: string | null) =>
-  iso
-    ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-    : '–';
+export const shortDate = (iso: string | null) => (iso ? istDate(iso) : '–');
 
 export function PlanBadge({ plan }: { plan: string }) {
   return (
