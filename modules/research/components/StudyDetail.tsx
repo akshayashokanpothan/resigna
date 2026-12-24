@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { CalendarRange, FilePlus2, FlaskConical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useProject } from '@/modules/projects';
 import { StudyPlanner } from '@/modules/planner';
+import { ScreenerPanel } from '@/modules/recruitment';
 import { SessionScheduler } from '@/modules/scheduling';
 import { Badge } from '@/shared/components/Badge';
 import { Button, buttonVariants } from '@/shared/components/Button';
@@ -208,6 +209,13 @@ export function StudyDetail({ projectId, studyId }: StudyDetailProps) {
               study={s}
               readOnly={readOnly}
               onSummary={setPlanInfo}
+            />
+
+            <ScreenerPanel
+              projectId={projectId}
+              studyId={s.id}
+              studyTitle={s.title}
+              readOnly={readOnly}
             />
 
             <SessionScheduler projectId={projectId} study={s} readOnly={readOnly} />
