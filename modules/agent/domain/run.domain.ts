@@ -176,9 +176,25 @@ export function sortRuns<
   return [...runs].sort((a, b) => of(a) - of(b) || b.createdAt.localeCompare(a.createdAt));
 }
 
-/** How many different people a set of quotes comes from (quotes with no person don't count). */
-export const peopleIn = (quotes: Pick<ReviewQuote, 'participant'>[]): number =>
-  new Set(quotes.map((q) => q.participant).filter(Boolean)).size;
+type Voice = Pick<ReviewQuote, 'participant' | 'survey'>;
+
+/** How many different people were interviewed for a set of quotes (no person: not counted). */
+const peopleIn = (quotes: Voice[]): number =>
+  new Set(quotes.flatMap((q) => (q.participant && !q.survey ? [q.participant] : []))).size;
+
+/** People, with each survey answer as a voice of its own: one file holds many people. */
+const voicesIn = (quotes: Voice[]): number =>
+  peopleIn(quotes) + quotes.filter((q) => q.survey).length;
+
+/** "6 quotes from 2 people and a survey". */
+export function voicesLine(quotes: Voice[]): string {
+  const people = peopleIn(quotes);
+  const from = [
+    people > 0 ? plural(people, 'person', 'people') : null,
+    quotes.some((q) => q.survey) ? 'a survey' : null,
+  ].filter(Boolean);
+  return `${plural(quotes.length, 'quote')}${from.length ? ` from ${from.join(' and ')}` : ''}`;
+}
 
 /**
  * Why R-Agent would leave an insight out. It only proposes: the person can still tick it.
@@ -190,8 +206,8 @@ export function insightDoubt(
 ): string | null {
   const { supports, contradicts } = insight;
   if (supports.length === 0) return 'It has no quotes left to rest on.';
-  const people = peopleIn(supports);
-  if (contradicts.length > 0 && peopleIn(contradicts) >= people) {
+  const people = voicesIn(supports);
+  if (contradicts.length > 0 && voicesIn(contradicts) >= people) {
     return 'At least as many people disagree as agree.';
   }
   if (studyPeople > 1 && people <= 1) {

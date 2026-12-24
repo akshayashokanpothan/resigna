@@ -12,7 +12,7 @@ import {
 import type { FindingsBlock } from '@/modules/findings';
 import { ReconnectError } from '@/modules/integrations/meetings/meetings.server';
 import { logger } from '@/shared/logger';
-import { insightDoubt, peopleIn, plural } from '../domain/run.domain';
+import { insightDoubt, plural, voicesLine } from '../domain/run.domain';
 import type {
   EvidenceReviewData,
   InsightReviewData,
@@ -58,11 +58,17 @@ async function allowedQuotes(supabase: SupabaseClient, projectId: string) {
   const [eligible, sources] = await Promise.all([
     loadEligibleEvidence(supabase, projectId),
     rows(
-      supabase.from('research_sources').select('id, title').eq('project_id', projectId),
+      supabase
+        .from('research_sources')
+        .select('id, title, source_type')
+        .eq('project_id', projectId),
       'load interviews',
     ),
   ]);
   const titles = new Map(sources.map((s) => [s['id'] as string, s['title'] as string]));
+  const surveys = new Set(
+    sources.filter((s) => s['source_type'] === 'survey_response').map((s) => s['id'] as string),
+  );
   const byId = new Map(eligible.map((e) => [e.evidenceId, e]));
   const toQuote = (e: EligibleEvidence): ReviewQuote => ({
     id: e.evidenceId,
@@ -70,6 +76,7 @@ async function allowedQuotes(supabase: SupabaseClient, projectId: string) {
     participant: e.participantLabel,
     source: titles.get(e.sourceId) ?? 'Interview',
     sourceId: e.sourceId,
+    ...(surveys.has(e.sourceId) ? { survey: true } : {}),
   });
   const quotesOf = (links: Row[], stance: string): ReviewQuote[] => {
     const seen = new Set<string>();
@@ -197,7 +204,7 @@ async function loadInsightReview(
       basis: (i['confidence_basis'] as string | null) ?? null,
       supports,
       contradicts,
-      people: peopleIn(supports),
+      voices: voicesLine(supports),
       doubt: insightDoubt({ supports, contradicts }, people),
       earlier: (i['ai_runs'] as Row | null)?.['agent_run_id'] !== run.id,
     };
