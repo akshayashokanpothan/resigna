@@ -10,6 +10,7 @@ import {
 } from './openai-compatible.provider';
 import { RulesProvider } from './rules/rules.provider';
 import { SwitchingProvider } from './switching.provider';
+import { FallbackProvider, bedrockConfigured, createBedrockProvider } from './bedrock.provider';
 import { deepRunsLeft } from '../deep';
 
 /**
@@ -33,8 +34,8 @@ export function getAIProvider(
 
 /**
  * Chorus, the deeper engine, is Claude: Sonnet for the lighter tiers, Opus for deep work.
- * Only added when the plan includes deep runs (Pro, Atlas), the server has ANTHROPIC_API_KEY
- * and the everyday engine is not already Claude.
+ * Only added when the plan includes deep runs (Pro, Atlas), the server has a Claude route
+ * (ANTHROPIC_API_KEY or AWS credentials for Bedrock) and the everyday engine is not already Claude.
  */
 function withChorus(
   standard: AIProvider,
@@ -44,20 +45,41 @@ function withChorus(
     Pick<WorkspaceAISettings, 'inferenceRegion'>,
   env: Record<string, string | undefined>,
 ): AIProvider {
-  const key = env.ANTHROPIC_API_KEY?.trim();
   const limit = settings.deepRunsLimit;
   // Switched off by the Resigna team (admin panel): no deep runs are offered or started.
   if (settings.disabledEngines?.includes('chorus')) return standard;
-  if (!key || !limit || standard.id === 'anthropic' || standard.free) return standard;
-  const chorus = new AnthropicProvider(key, {
-    models: chorusModels(env),
-    region: settings.inferenceRegion,
-  });
+  if (!limit || standard.id === 'anthropic' || standard.id === 'bedrock' || standard.free) {
+    return standard;
+  }
+  const chorus = chorusRoute(settings, env);
+  if (!chorus) return standard;
   return new SwitchingProvider(standard, chorus, {
     mode: settings.deepMode ?? 'ask',
     deepRunsLimit: limit,
     deepRunsLeft: deepRunsLeft(limit, settings.deepRunsUsed ?? 0),
   });
+}
+
+/**
+ * Chorus runs on Claude through Anthropic directly (ANTHROPIC_API_KEY), Amazon Bedrock (AWS
+ * credentials, paid from AWS credits), or both: with both, Bedrock goes first and the direct
+ * key is the backup. CHORUS_ROUTE=direct flips that order.
+ */
+function chorusRoute(
+  settings: Pick<WorkspaceAISettings, 'inferenceRegion'>,
+  env: Record<string, string | undefined>,
+): AIProvider | null {
+  const key = env.ANTHROPIC_API_KEY?.trim();
+  const direct = key
+    ? new AnthropicProvider(key, { models: chorusModels(env), region: settings.inferenceRegion })
+    : null;
+  const bedrock = bedrockConfigured(env) ? createBedrockProvider(env) : null;
+  if (direct && bedrock) {
+    return env.CHORUS_ROUTE?.trim().toLowerCase() === 'direct'
+      ? new FallbackProvider(direct, bedrock)
+      : new FallbackProvider(bedrock, direct);
+  }
+  return bedrock ?? direct;
 }
 
 function standardProvider(
