@@ -327,10 +327,10 @@ export function SourceWorkspace({
       <aside
         ref={asideRef}
         aria-label="Organise this source"
-        className="flex min-w-0 flex-col gap-4 self-start max-lg:border-t max-lg:border-border lg:sticky lg:top-0"
+        className="flex min-w-0 flex-col gap-4 self-start pt-3 max-lg:border-t max-lg:border-border lg:sticky lg:top-0"
       >
         {kept && (
-          <p className="px-4 pt-3 type-caption text-fg-secondary" data-testid="source-kept">
+          <p className="px-4 type-caption text-fg-secondary" data-testid="source-kept">
             <span className="text-fg">You’ve kept</span> {kept}
             {suggestionCount ? ` · ${suggestionCount} waiting for review` : ''}
           </p>
