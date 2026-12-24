@@ -72,11 +72,17 @@ export function SessionScheduler({
   study,
   readOnly = false,
   sessionMinutes = 45,
+  prefill,
+  onScheduled,
 }: {
   projectId: string;
   study: Study;
   readOnly?: boolean;
   sessionMinutes?: number;
+  /** Opens the form with this person filled in. A new `key` opens it again. */
+  prefill?: { key: string; name: string; email: string } | null;
+  /** Called with the invitee's email after a new session is saved. */
+  onScheduled?: (inviteeEmail: string) => void;
 }) {
   const sessions = useSessions(projectId, study.id);
   const participants = useParticipants(projectId);
@@ -88,6 +94,17 @@ export function SessionScheduler({
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState<ScheduleError | null>(null);
   const [now] = useState(() => Date.now());
+  const [usedPrefill, setUsedPrefill] = useState<string | null>(null);
+  if (prefill && prefill.key !== usedPrefill) {
+    setUsedPrefill(prefill.key);
+    setEditing(null);
+    setError(null);
+    setForm({
+      ...blank(study, sessionMinutes),
+      inviteeName: prefill.name,
+      inviteeEmail: prefill.email,
+    });
+  }
 
   const list = (sessions.data ?? []).filter((s) => s.status !== 'cancelled');
   const cancelled = (sessions.data ?? []).filter((s) => s.status === 'cancelled').length;
@@ -129,7 +146,10 @@ export function SessionScheduler({
     setError(null);
     try {
       if (editing) await reschedule.mutateAsync({ id: editing, input });
-      else await schedule.mutateAsync(input);
+      else {
+        await schedule.mutateAsync(input);
+        onScheduled?.(input.inviteeEmail);
+      }
       toast.success(
         editing
           ? 'Session moved. Google emailed the update.'

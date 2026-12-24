@@ -1,7 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Link as LinkIcon, Plus, Trash2, UserPlus, X } from 'lucide-react';
+import {
+  CalendarPlus,
+  Check,
+  Link as LinkIcon,
+  Mail,
+  Plus,
+  Trash2,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import { useCurrentUser } from '@/modules/auth';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
@@ -25,12 +34,15 @@ import {
   useScreener,
 } from '../hooks/use-recruitment';
 import type { Applicant, Screener, ScreenerQuestion } from '../types/recruitment.types';
+import { InviteDialog } from './InviteDialog';
 
 interface ScreenerPanelProps {
   projectId: string;
   studyId: string;
   studyTitle: string;
   readOnly?: boolean;
+  /** Opens the session scheduler for this person (name and email filled in). */
+  onSchedule?: (applicant: Applicant) => void;
 }
 
 function formUrl(token: string): string {
@@ -38,7 +50,13 @@ function formUrl(token: string): string {
 }
 
 /** Recruit for a study: a public screener form and the people who applied. */
-export function ScreenerPanel({ projectId, studyId, studyTitle, readOnly }: ScreenerPanelProps) {
+export function ScreenerPanel({
+  projectId,
+  studyId,
+  studyTitle,
+  readOnly,
+  onSchedule,
+}: ScreenerPanelProps) {
   const screener = useScreener(projectId, studyId);
   const applicants = useApplicants(projectId, studyId, !!screener.data);
   const [editing, setEditing] = useState(false);
@@ -116,6 +134,7 @@ export function ScreenerPanel({ projectId, studyId, studyTitle, readOnly }: Scre
             studyId={studyId}
             screener={existing}
             applicants={list}
+            onSchedule={onSchedule}
           />
         </>
       )}
@@ -274,13 +293,16 @@ function ApplicantList({
   studyId,
   screener,
   applicants,
+  onSchedule,
 }: {
   projectId: string;
   studyId: string;
   screener: Screener;
   applicants: Applicant[];
+  onSchedule?: (applicant: Applicant) => void;
 }) {
   const move = useMoveApplicant(projectId, studyId);
+  const [inviting, setInviting] = useState<Applicant | null>(null);
   if (applicants.length === 0) {
     return (
       <p className="type-body-sm text-fg-secondary">
@@ -291,47 +313,70 @@ function ApplicantList({
   const order = { strong: 0, partial: 1, no: 2 } as const;
   const sorted = [...applicants].sort((a, b) => order[a.fit] - order[b.fit]);
   return (
-    <ul className="flex flex-col divide-y divide-border rounded-card border border-border bg-surface">
-      {sorted.map((a) => {
-        const fit = FIT_META[a.fit];
-        return (
-          <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-fg">{a.name}</p>
-              <p className="truncate type-body-sm text-fg-secondary">
-                {screener.questions
-                  .filter((q) => a.answers[q.id])
-                  .map((q) => a.answers[q.id])
-                  .join(' · ')}
-              </p>
-            </div>
-            <Badge tone={fit.tone} dot>
-              {fit.label}
-            </Badge>
-            <Badge>{STATUS_LABEL[a.status]}</Badge>
-            {(a.status === 'applied' || a.status === 'declined') && (
-              <Button
-                size="sm"
-                variant="ghost"
-                leadingIcon={Check}
-                onClick={() => move.mutate({ id: a.id, status: 'shortlisted' })}
-              >
-                Shortlist
-              </Button>
-            )}
-            {a.status !== 'declined' && a.status !== 'booked' && (
-              <Button
-                size="sm"
-                variant="ghost"
-                leadingIcon={X}
-                onClick={() => move.mutate({ id: a.id, status: 'declined' })}
-              >
-                Decline
-              </Button>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <ul className="flex flex-col divide-y divide-border rounded-card border border-border bg-surface">
+        {sorted.map((a) => {
+          const fit = FIT_META[a.fit];
+          return (
+            <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-fg">{a.name}</p>
+                <p className="truncate type-body-sm text-fg-secondary">
+                  {screener.questions
+                    .filter((q) => a.answers[q.id])
+                    .map((q) => a.answers[q.id])
+                    .join(' · ')}
+                </p>
+              </div>
+              <Badge tone={fit.tone} dot>
+                {fit.label}
+              </Badge>
+              <Badge>{STATUS_LABEL[a.status]}</Badge>
+              {(a.status === 'applied' || a.status === 'declined') && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  leadingIcon={Check}
+                  onClick={() => move.mutate({ id: a.id, status: 'shortlisted' })}
+                >
+                  Shortlist
+                </Button>
+              )}
+              {(a.status === 'applied' || a.status === 'shortlisted' || a.status === 'invited') && (
+                <Button size="sm" variant="ghost" leadingIcon={Mail} onClick={() => setInviting(a)}>
+                  {a.status === 'invited' ? 'Resend' : 'Invite'}
+                </Button>
+              )}
+              {onSchedule && (a.status === 'shortlisted' || a.status === 'invited') && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  leadingIcon={CalendarPlus}
+                  onClick={() => onSchedule(a)}
+                >
+                  Schedule
+                </Button>
+              )}
+              {a.status !== 'declined' && a.status !== 'booked' && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  leadingIcon={X}
+                  onClick={() => move.mutate({ id: a.id, status: 'declined' })}
+                >
+                  Decline
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <InviteDialog
+        projectId={projectId}
+        studyId={studyId}
+        applicant={inviting}
+        onClose={() => setInviting(null)}
+      />
+    </>
   );
 }

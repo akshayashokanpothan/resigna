@@ -14,7 +14,7 @@ export function emailConfigured(env: Record<string, string | undefined> = proces
  * (status and provider message only, never the address or body).
  */
 export async function sendEmail(
-  input: { to: string; subject: string; html: string },
+  input: { to: string; subject: string; html: string; replyTo?: string },
   env: Record<string, string | undefined> = process.env,
   fetchImpl: typeof fetch = fetch,
 ): Promise<boolean> {
@@ -26,7 +26,7 @@ export async function sendEmail(
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         from: env.RESEND_FROM || DEFAULT_EMAIL_FROM,
-        reply_to: env.RESEND_REPLY_TO || DEFAULT_EMAIL_REPLY_TO,
+        reply_to: input.replyTo || env.RESEND_REPLY_TO || DEFAULT_EMAIL_REPLY_TO,
         to: [input.to],
         subject: input.subject,
         html: input.html,

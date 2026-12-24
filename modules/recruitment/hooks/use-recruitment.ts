@@ -131,3 +131,55 @@ export function useMoveApplicant(projectId: string, studyId: string) {
     onError: (error) => toast.error('Could not update the applicant. Please try again.', error),
   });
 }
+
+export class InviteError extends Error {}
+
+/** Emails the applicant an invitation. The route moves them to Invited. */
+export function useInviteApplicant(projectId: string, studyId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { id: string; message: string; incentive: string }) => {
+      const res = await fetch(`/api/screeners/responses/${args.id}/invite`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: args.message, incentive: args.incentive }),
+      });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new InviteError(json.error ?? 'Could not send the invitation. Please try again.');
+      }
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.research.applicants(projectId, studyId),
+      });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.research.panel(projectId) });
+      toast.success('Invitation sent');
+    },
+    onError: (error) =>
+      toast.error(
+        error instanceof InviteError ? error.message : 'Could not send the invitation.',
+        error,
+      ),
+  });
+}
+
+/** After a session is scheduled for an applicant's email, mark them Booked. */
+export function useMarkBooked(projectId: string, studyId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (email: string) => {
+      const { error } = await createBrowserSupabaseClient()
+        .from('screener_responses')
+        .update({ status: 'booked' })
+        .eq('study_id', studyId)
+        .ilike('email', email)
+        .in('status', ['applied', 'shortlisted', 'invited']);
+      if (error) throw error;
+    },
+    onSuccess: () =>
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.research.applicants(projectId, studyId),
+      }),
+  });
+}
