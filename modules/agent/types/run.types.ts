@@ -1,4 +1,6 @@
-/** R-Agent runs (Phase 10a, migration 0059). */
+import type { TicketStage } from '@/modules/actions';
+
+/** R-Agent runs (Phases 10a and 10b, migrations 0059 and 0060). */
 
 export type RunGoal = 'prepare_findings';
 
@@ -12,9 +14,41 @@ export type StepKind =
   | 'insights'
   | 'review_insights'
   | 'findings'
-  | 'check';
+  | 'check'
+  | 'review_tickets';
 
-export type ReviewKind = Extract<StepKind, 'review_evidence' | 'review_insights'>;
+export type ReviewKind = Extract<
+  StepKind,
+  'review_evidence' | 'review_insights' | 'review_tickets'
+>;
+
+/** What was settled when the run started. Runs from before 10b have none of it. */
+export interface RunOptions {
+  /** Draft insights with Chorus, which uses one deep run. */
+  chorus?: boolean;
+  /** Stop at the end to offer Linear tickets. */
+  tickets?: boolean;
+  /** The everyday engine writes the findings introduction. */
+  intro?: boolean;
+  /** Chorus checks whether a finding says more than its quotes. */
+  claims?: boolean;
+  /** Set at the spending limit: finish on rules, without another engine call. */
+  frugal?: boolean;
+}
+
+/** What a person can do with a run. `finish` goes on from the spending limit with rules only. */
+export type RunAction = 'pause' | 'resume' | 'finish' | 'stop' | 'retry';
+
+/** A finding whose words go further than its quotes, and what a person did about it. */
+export interface RunClaim {
+  insightId: string;
+  statement: string;
+  why: string;
+  suggestion: string;
+  /** The quotes it was read against. */
+  quoteIds: string[];
+  status: 'open' | 'used' | 'kept';
+}
 
 export type StepStatus = 'todo' | 'running' | 'waiting' | 'done' | 'skipped' | 'failed';
 
@@ -43,8 +77,8 @@ export interface LeftOut {
 }
 
 export interface SelfCheck {
-  id: 'evidence' | 'counts' | 'disagreement' | 'personal';
-  result: 'ok' | 'fixed' | 'attention';
+  id: 'claims' | 'evidence' | 'counts' | 'disagreement' | 'personal';
+  result: 'ok' | 'fixed' | 'attention' | 'skipped';
   detail: string;
 }
 
@@ -59,6 +93,9 @@ export interface RunSummary {
   leftObservations?: number;
   keptInsights?: number;
   leftInsights?: number;
+  /** Tickets made at the last stop (insight_tickets ids). */
+  ticketIds?: string[];
+  leftTickets?: number;
   page?: { title: string; insights: number; quotes: number; people: number; interviews: number };
   checks?: SelfCheck[];
 }
@@ -76,6 +113,8 @@ export interface AgentRun {
   spendLimitUsd: number;
   spentUsd: number;
   findingsPageId: string | null;
+  options: RunOptions;
+  claims: RunClaim[];
   summary: RunSummary;
   errorMessage: string | null;
   startedBy: string | null;
@@ -89,27 +128,48 @@ export interface RunDetail extends AgentRun {
   events: RunEvent[];
 }
 
+/** What the workspace has used this month, and what it may use. */
+export interface MonthUse {
+  spentUsd: number;
+  capUsd: number;
+  deepUsed: number;
+  /** null: the plan has no deep runs. */
+  deepLimit: number | null;
+}
+
 /** What a run would do for a study, worked out before it starts. */
 export interface RunPlan {
   projectId: string;
   studyId: string;
   studyTitle: string;
-  steps: { kind: StepKind; engine: string; note: string }[];
-  /** Interviews it may read, out of all in the study. */
-  readable: number;
-  total: number;
-  toRead: number;
+  facts: PlanFacts;
+  /** What the switches start on. */
+  defaults: Required<Pick<RunOptions, 'chorus' | 'tickets'>>;
+  month: MonthUse;
   leftOut: LeftOut[];
   spendLimitUsd: number;
-  engine: string;
-  /** Free engines cost nothing, so no limit is shown. */
-  free: boolean;
   /** True when the run keeps going after the page is closed. */
   background: boolean;
   /** Why it can't start now, in plain words; null when it can. */
   blocked: string | null;
   /** A run already open on this study. */
   openRunId: string | null;
+}
+
+/** What the steps of a plan are worked out from, together with the switches. */
+export interface PlanFacts {
+  engine: string;
+  /** Free engines cost nothing, so no limit is shown. */
+  free: boolean;
+  readable: number;
+  total: number;
+  toRead: number;
+  /** Deep runs left; null when Chorus is not part of this workspace. */
+  deepLeft: number | null;
+  /** Chorus checks the wording of findings (Atlas, unless switched off). */
+  claims: boolean;
+  /** The person has a working Linear connection. */
+  linear: boolean;
 }
 
 export interface ReviewQuote {
@@ -167,8 +227,46 @@ export interface InsightReviewData {
   people: number;
 }
 
-export type ReviewData = EvidenceReviewData | InsightReviewData;
+/** A ticket a run made, as the result shows it. */
+export interface RunTicket {
+  id: string;
+  identifier: string | null;
+  title: string;
+  url: string;
+  stage: TicketStage;
+}
+
+export interface TicketText {
+  title: string;
+  /** Markdown, exactly as Linear gets it. */
+  body: string;
+}
+
+export interface ReviewTicket {
+  insightId: string;
+  statement: string;
+  confidence: string | null;
+  quotes: number;
+  contradicting: number;
+  plain: TicketText;
+  /** null when no quote may leave Resigna. */
+  withQuotes: TicketText | null;
+}
+
+export interface TicketReviewData {
+  kind: 'review_tickets';
+  tickets: ReviewTicket[];
+}
+
+export type ReviewData = EvidenceReviewData | InsightReviewData | TicketReviewData;
 
 export type ReviewDecision =
   | { kind: 'review_evidence'; themeIds: string[]; observationIds: string[] }
-  | { kind: 'review_insights'; insightIds: string[] };
+  | { kind: 'review_insights'; insightIds: string[] }
+  | {
+      kind: 'review_tickets';
+      teamId: string;
+      includeQuotes: boolean;
+      /** The text the person saw, so nothing else can be sent. */
+      tickets: ({ insightId: string } & TicketText)[];
+    };

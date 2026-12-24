@@ -1,10 +1,12 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Check, Clock, Lock, Play, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/shared/components/Badge';
 import { Button, buttonVariants } from '@/shared/components/Button';
+import { Switch } from '@/shared/components/Choice';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { NetworkError } from '@/shared/components/ErrorPage';
 import { Notification } from '@/shared/components/Notification';
@@ -12,9 +14,17 @@ import { PropertyGroup, PropertyRow } from '@/shared/components/PropertyPanel';
 import { PlanList } from '@/shared/components/Run';
 import { SkeletonCard } from '@/shared/components/Skeleton';
 import { ROUTES } from '@/shared/constants/routes';
-import { isReview, money, plural, STEP_LABELS } from '../../domain/run.domain';
+import {
+  isReview,
+  money,
+  optionsFor,
+  planSteps,
+  plural,
+  STEP_LABELS,
+} from '../../domain/run.domain';
 import { useRunPlan, useStartRun } from '../../hooks/use-runs';
-import type { RunPlan } from '../../types/run.types';
+import type { PlanFacts, RunOptions, RunPlan } from '../../types/run.types';
+import { MonthUseBox } from './MonthUseBox';
 import { RunHeader } from './RunHeader';
 
 /** The plan for a study, read before anything runs. */
@@ -25,6 +35,7 @@ export function RunPlanPage() {
   const studyId = params.get('study') ?? undefined;
   const plan = useRunPlan(projectId, studyId);
   const start = useStartRun();
+  const [chosen, setChosen] = useState<Pick<RunOptions, 'chorus' | 'tickets'>>({});
 
   if (!projectId || !studyId) {
     return (
@@ -50,9 +61,12 @@ export function RunPlanPage() {
   }
 
   const p = plan.data;
+  const options = optionsFor(p.facts, { ...p.defaults, ...chosen });
+  const steps = planSteps(p.facts, options);
+  const stops = steps.filter((s) => isReview(s.kind)).length;
   const begin = () =>
     start.mutate(
-      { projectId, studyId },
+      { projectId, studyId, chorus: !!options.chorus, tickets: !!options.tickets },
       { onSuccess: ({ runId }) => router.push(ROUTES.agentRun(runId)) },
     );
 
@@ -101,11 +115,11 @@ export function RunPlanPage() {
               )
             )}
             <p className="text-sm text-fg-secondary">
-              Nothing has run yet. R-Agent stops at the two points marked with a hand and waits for
-              you.
+              Nothing has run yet. R-Agent stops at the {stops === 3 ? 'three' : 'two'} points
+              marked with a hand and waits for you.
             </p>
             <PlanList
-              items={p.steps.map((s) => ({
+              items={steps.map((s) => ({
                 id: s.kind,
                 title: STEP_LABELS[s.kind],
                 note: s.note,
@@ -113,15 +127,87 @@ export function RunPlanPage() {
                 person: isReview(s.kind),
               }))}
             />
+            <RunChoices
+              facts={p.facts}
+              options={options}
+              onChange={(o) => setChosen({ ...chosen, ...o })}
+            />
           </div>
         </div>
-        <PlanFacts plan={p} />
+        <PlanSide plan={p} options={options} stops={stops} />
       </div>
     </div>
   );
 }
 
-function PlanFacts({ plan: p }: { plan: RunPlan }) {
+/** What a person can switch before the run starts. The plan above changes with it. */
+function RunChoices({
+  facts: f,
+  options,
+  onChange,
+}: {
+  facts: PlanFacts;
+  options: RunOptions;
+  onChange: (o: Pick<RunOptions, 'chorus' | 'tickets'>) => void;
+}) {
+  return (
+    <section aria-labelledby="run-choices">
+      <h2 id="run-choices" className="mb-2 text-xs font-medium text-fg-secondary">
+        Choose for this run
+      </h2>
+      <div className="divide-y divide-border rounded-card border border-border">
+        {f.deepLeft !== null && (
+          <div className="px-4 py-3">
+            <Switch
+              label="Use Chorus for insights"
+              description={
+                f.deepLeft > 0
+                  ? `The deeper engine. Uses 1 of the ${plural(f.deepLeft, 'deep run')} left this month. Off: ${f.engine} drafts them.`
+                  : `No deep runs are left this month, so ${f.engine} drafts them.`
+              }
+              checked={!!options.chorus}
+              onCheckedChange={(chorus) => onChange({ chorus })}
+              disabled={f.deepLeft === 0}
+            />
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <Switch
+            label="Offer Linear tickets at the end"
+            description={
+              f.linear
+                ? 'Linear is connected. You pick which insights become tickets.'
+                : 'Connect Linear first. Nothing is ever sent without you.'
+            }
+            checked={!!options.tickets}
+            onCheckedChange={(tickets) => onChange({ tickets })}
+            disabled={!f.linear}
+          />
+          {!f.linear && (
+            <Link
+              href={ROUTES.settingsSection('integrations')}
+              className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+            >
+              Connect Linear
+            </Link>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PlanSide({
+  plan: p,
+  options,
+  stops,
+}: {
+  plan: RunPlan;
+  options: RunOptions;
+  stops: number;
+}) {
+  const f = p.facts;
+  const chorus = options.chorus || options.claims;
   const item = 'flex gap-2 text-[13px]';
   return (
     <aside
@@ -129,17 +215,21 @@ function PlanFacts({ plan: p }: { plan: RunPlan }) {
       className="flex shrink-0 flex-col gap-3 border-t border-border p-3 lg:w-[320px] lg:overflow-y-auto lg:border-t-0 lg:border-l"
     >
       <PropertyGroup title="Before you start">
-        <PropertyRow label="Engine">{p.engine}</PropertyRow>
-        <PropertyRow label="Your reviews">2</PropertyRow>
+        <PropertyRow label={chorus ? 'Engines' : 'Engine'}>
+          {f.engine}
+          {chorus && ' and Chorus'}
+        </PropertyRow>
+        <PropertyRow label="Your reviews">{stops}</PropertyRow>
         <PropertyRow label="Most it spends">
-          {p.free ? 'Nothing, it is free' : money(p.spendLimitUsd)}
+          {f.free ? 'Nothing, it is free' : money(p.spendLimitUsd)}
         </PropertyRow>
       </PropertyGroup>
+      {!f.free && <MonthUseBox month={p.month} />}
       <section className="rounded-control border border-border bg-canvas/40 p-3">
         <h2 className="mb-2 text-xs font-medium text-fg-secondary">What it may read</h2>
         <p className={item}>
           <ShieldCheck size={15} className="mt-0.5 shrink-0 text-success-text" aria-hidden="true" />
-          {p.readable} of {plural(p.total, 'interview')} in this study.
+          {f.readable} of {plural(f.total, 'interview')} in this study.
         </p>
         {p.leftOut.length > 0 && (
           <ul className="mt-2 flex flex-col gap-1 text-xs text-fg-secondary">
@@ -154,7 +244,11 @@ function PlanFacts({ plan: p }: { plan: RunPlan }) {
       <section className="rounded-control border border-border bg-canvas/40 p-3">
         <h2 className="mb-2 text-xs font-medium text-fg-secondary">What it may do</h2>
         <ul className="flex flex-col gap-1.5">
-          {['Suggest quotes, themes and insights', 'Save one draft findings page'].map((t) => (
+          {[
+            'Suggest quotes, themes and insights',
+            'Save one draft findings page',
+            ...(options.tickets ? ['Prepare Linear tickets for you to send'] : []),
+          ].map((t) => (
             <li key={t} className={item}>
               <Check size={14} className="mt-0.5 shrink-0 text-success-text" aria-hidden="true" />
               {t}
@@ -162,7 +256,8 @@ function PlanFacts({ plan: p }: { plan: RunPlan }) {
           ))}
           <li className={`${item} text-fg-secondary`}>
             <Lock size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
-            Never: accept its own work, publish, share, delete or invite
+            Never: {options.tickets && 'send tickets, '}accept its own work, publish, share, delete
+            or invite
           </li>
         </ul>
       </section>

@@ -35,6 +35,15 @@ describe('buildTicket', () => {
     expect(t.body).not.toContain('Fourth');
     expect(t.body).toContain('and 1 more in Resigna');
   });
+  it('counts quotes that may not leave, without showing them', () => {
+    const t = buildTicket(
+      { ...insight, supports: insight.supports.slice(0, 1), supportCount: 4 },
+      { insightUrl: 'u', includeQuotes: true },
+    );
+    expect(t.body).toContain('4 supporting quotes');
+    expect(t.body).toContain('and 3 more in Resigna');
+    expect(t.body.match(/^> —/gm)).toHaveLength(1);
+  });
   it('keeps the researcher note', () => {
     expect(
       buildTicket(insight, { insightUrl: 'u', includeQuotes: false, note: 'Needed for Q1.' }).body,

@@ -33,8 +33,8 @@ export function RunStarter({ projects }: RunStarterProps) {
           <div>
             <h3 className="text-[13px] font-medium text-fg">Prepare findings</h3>
             <p className="text-xs text-fg-secondary">
-              From raw interviews to a draft findings page. It stops twice for you before anything
-              is kept.
+              From raw interviews to a draft findings page. It stops for you before anything is kept
+              or sent.
             </p>
           </div>
           <form

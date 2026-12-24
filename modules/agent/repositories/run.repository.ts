@@ -2,12 +2,22 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '@/shared/errors/AppError';
 import { ErrorCode } from '@/shared/errors/error-codes';
 import { sortRuns } from '../domain/run.domain';
-import type { AgentRun, RunDetail, RunEvent, RunStep, RunSummary } from '../types/run.types';
+import type {
+  AgentRun,
+  ReviewQuote,
+  RunClaim,
+  RunDetail,
+  RunEvent,
+  RunOptions,
+  RunStep,
+  RunSummary,
+  RunTicket,
+} from '../types/run.types';
 
 type Row = Record<string, unknown>;
 
 const RUN_COLUMNS =
-  'id, project_id, study_id, goal, status, pause_reason, runner, spend_limit_usd, findings_page_id, summary, error_message, started_by, created_at, updated_at, finished_at, projects!inner(name, workspace_id), studies(title), agent_run_steps(position, kind, status, engine, detail), ai_runs(cost_usd)';
+  'id, project_id, study_id, goal, status, pause_reason, runner, spend_limit_usd, findings_page_id, options, claims, summary, error_message, started_by, created_at, updated_at, finished_at, projects!inner(name, workspace_id), studies(title), agent_run_steps(position, kind, status, engine, detail), ai_runs(cost_usd)';
 
 function fail(error: { message: string }): never {
   throw new AppError({
@@ -35,6 +45,8 @@ function mapRun(r: Row): AgentRun {
       0,
     ),
     findingsPageId: text('findings_page_id'),
+    options: (r['options'] as RunOptions | null) ?? {},
+    claims: (r['claims'] as RunClaim[] | null) ?? [],
     summary: (r['summary'] as RunSummary | null) ?? {},
     errorMessage: text('error_message'),
     startedBy: text('started_by'),
@@ -86,5 +98,41 @@ export class RunRepository {
         createdAt: e['created_at'] as string,
       })),
     };
+  }
+
+  async quotes(ids: string[]): Promise<ReviewQuote[]> {
+    const { data, error } = await this.supabase
+      .from('evidence')
+      .select(
+        'id, content, source_id, participants(label), research_sources(title, participants(label))',
+      )
+      .in('id', ids);
+    if (error) fail(error);
+    const found = new Map(((data ?? []) as unknown as Row[]).map((r) => [r['id'] as string, r]));
+    return ids.flatMap((id) => {
+      const r = found.get(id);
+      if (!r) return [];
+      const source = r['research_sources'] as Row | null;
+      const person = (r['participants'] ?? source?.['participants']) as Row | null | undefined;
+      return [
+        {
+          id,
+          text: r['content'] as string,
+          participant: (person?.['label'] as string | undefined) ?? null,
+          source: (source?.['title'] as string | undefined) ?? 'Interview',
+          sourceId: r['source_id'] as string,
+        },
+      ];
+    });
+  }
+
+  async tickets(ids: string[]): Promise<RunTicket[]> {
+    const { data, error } = await this.supabase
+      .from('insight_tickets')
+      .select('id, identifier, title, url, stage')
+      .in('id', ids)
+      .order('created_at');
+    if (error) fail(error);
+    return (data ?? []) as RunTicket[];
   }
 }

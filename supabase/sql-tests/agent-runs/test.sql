@@ -1,4 +1,4 @@
--- Agent runs test (migration 0059): who can start and see a run, one worker at a
+-- Agent runs test (migrations 0059 and 0060): who can start and see a run, one worker at a
 -- time, and what R-Agent's own token may never do.
 -- Every check prints ok; any failed check raises and stops the run.
 \set ON_ERROR_STOP 1
@@ -137,6 +137,27 @@ select pg_temp.refused(format($q$insert into participants (project_id, label) va
 select pg_temp.refused($q$update workspace_members set role = 'owner'$q$, array['42501'], 'the agent changing roles');
 select pg_temp.refused(format($q$select create_project_guest_invite(%L, 'x@example.com', 'editor', 7, null)$q$, :P), array['42501'], 'the agent inviting');
 
+
+-- Migration 0060: tickets, claims and the written introduction.
+insert into insights (id, project_id, statement, origin, validation_status, ai_rationale)
+values ('55555555-0000-0000-0000-000000000001', :P, 'No one trusts it', 'ai', 'suggested', 'why');
+select pg_temp.refused(format($q$insert into insight_tickets (project_id, insight_id, tool, external_id, url, title, stage, created_by) values (%L, '55555555-0000-0000-0000-000000000001', 'linear', 'x', 'https://linear.app/x', 'x', 'todo', %L)$q$, :P, :OWNER),
+  array['42501'], 'the agent recording a ticket');
+insert into agent_run_steps (run_id, project_id, position, kind, engine) values (:R, :P, 9, 'review_tickets', 'You');
+update agent_runs set options = '{"tickets": true}', claims = '[{"status": "open"}]' where id = :R;
+select 'ok: a run holds its options, what its check found and a stop for tickets';
+select pg_temp.as_user(:OWNER);
+update insights set validation_status = 'accepted', reviewed_at = now(), reviewed_by = :OWNER,
+  evidence_unavailable_reason = 'test';
+select pg_temp.as_agent(:OWNER);
+select pg_temp.refused($q$update insights set statement = '4 of 7 people do not trust it'$q$, array['42501'], 'the agent rewording an accepted insight');
+select pg_temp.as_user(:OWNER);
+insert into workspace_ai_settings (workspace_id, agent_spend_limit_usd) values (:'ws', 1)
+  on conflict (workspace_id) do update set agent_spend_limit_usd = 1;
+select pg_temp.refused($q$update workspace_ai_settings set agent_spend_limit_usd = 500$q$, array['23514'], 'a limit that is no limit');
+select pg_temp.as_agent(:OWNER);
+select pg_temp.refused($q$update workspace_ai_settings set agent_spend_limit_usd = 20$q$, array['42501'], 'the agent raising its own limit');
+
 -- 5. Losing access, and ending --------------------------------------------------------------
 select pg_temp.as_user(:OWNER);
 reset role;
@@ -150,3 +171,32 @@ update agent_runs set status = 'stopped', finished_at = now();
 select pg_temp.refused($q$update agent_runs set status = 'working', finished_at = null$q$, array['23514'], 'restarting a stopped run');
 insert into agent_runs (project_id, study_id, goal, started_by) values (:P, :S, 'prepare_findings', :OWNER);
 select 'ok: a new run can start once the old one ended';
+
+-- 6. A quote that pushes back is no support (0060) --------------------------------------------
+reset role;
+set session_replication_role = replica; -- the rows below are only read by the function
+insert into research_sources (id, project_id, study_id, title, source_type, input_method, content_text)
+values ('66666666-0000-0000-0000-000000000030', :P, :S, 'Trust interview', 'interview_transcript', 'paste', 'x');
+insert into evidence (id, project_id, source_id, content, evidence_type, origin, validation_status)
+select ('66666666-0000-0000-0000-00000000000' || n)::uuid, :P, '66666666-0000-0000-0000-000000000030',
+  'Quote ' || n, 'quote', 'human', 'accepted' from generate_series(1, 2) n;
+insert into themes (id, project_id, name) values ('66666666-0000-0000-0000-000000000010', :P, 'Trust');
+insert into insight_themes (project_id, insight_id, theme_id)
+values (:P, '55555555-0000-0000-0000-000000000001', '66666666-0000-0000-0000-000000000010');
+insert into observations (id, project_id, kind, content)
+values ('66666666-0000-0000-0000-000000000020', :P, 'pain_point', 'Trust');
+insert into theme_observations (project_id, theme_id, observation_id, validation_status)
+values (:P, '66666666-0000-0000-0000-000000000010', '66666666-0000-0000-0000-000000000020', 'accepted');
+insert into evidence_links (project_id, evidence_id, observation_id, insight_id, stance, validation_status) values
+  (:P, '66666666-0000-0000-0000-000000000001', '66666666-0000-0000-0000-000000000020', null, 'supports', 'accepted'),
+  (:P, '66666666-0000-0000-0000-000000000002', '66666666-0000-0000-0000-000000000020', null, 'supports', 'accepted'),
+  (:P, '66666666-0000-0000-0000-000000000002', null, '55555555-0000-0000-0000-000000000001', 'contradicts', 'accepted');
+set session_replication_role = origin;
+select set_config('test.support', findings_insight_support(:P, '55555555-0000-0000-0000-000000000001')::text, false);
+do $$ begin
+  if (current_setting('test.support')::jsonb->>'quotes')::int <> 1
+     or (current_setting('test.support')::jsonb->>'contradicting')::int <> 1 then
+    raise exception 'a quote that pushes back counted as support: %', current_setting('test.support');
+  end if;
+end $$;
+select 'ok: a quote that pushes back is counted once, as pushing back';

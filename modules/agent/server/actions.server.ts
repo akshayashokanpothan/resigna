@@ -1,11 +1,20 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { isReview, RUN_SPEND_LIMIT_USD } from '../domain/run.domain';
-import type { ReviewDecision, StepKind } from '../types/run.types';
+import {
+  canFinishOnRules,
+  currentStep,
+  isReview,
+  moreToSpend,
+  optionsFor,
+  planSteps,
+} from '../domain/run.domain';
+import type { ReviewDecision, RunAction, RunOptions, StepKind } from '../types/run.types';
 import { logEvent, must, rows, RunError } from './db.server';
+import { rewriteIntro } from './findings.server';
+import type { IntroAi } from '@/modules/findings';
 import { planRun } from './plan.server';
 import { loadReview, submitReview } from './review.server';
-import { loadRun, type LoadedRun } from './run.server';
+import { loadRun, loadSteps, type LoadedRun } from './run.server';
 import { runnerName, wakeRunner } from './runner.server';
 
 /** What a person can do with a run. Every call uses their own signed-in client. */
@@ -13,7 +22,7 @@ import { runnerName, wakeRunner } from './runner.server';
 export async function startRun(
   supabase: SupabaseClient,
   userId: string,
-  input: { projectId: string; studyId: string },
+  input: { projectId: string; studyId: string } & Pick<RunOptions, 'chorus' | 'tickets'>,
 ): Promise<string> {
   // Worked out again here, so an old plan page can't start something that is no longer allowed.
   const plan = await planRun(supabase, input.projectId, input.studyId);
@@ -21,6 +30,7 @@ export async function startRun(
   if (plan.blocked) throw new RunError(plan.blocked, 409);
 
   const runner = runnerName();
+  const options = optionsFor(plan.facts, { ...plan.defaults, ...input });
   const { data, error } = await supabase
     .from('agent_runs')
     .insert({
@@ -32,6 +42,7 @@ export async function startRun(
       pause_reason: 'person',
       runner,
       spend_limit_usd: plan.spendLimitUsd,
+      options,
       started_by: userId,
     })
     .select('id')
@@ -44,7 +55,7 @@ export async function startRun(
   try {
     await must(
       supabase.from('agent_run_steps').insert(
-        plan.steps.map((s, i) => ({
+        planSteps(plan.facts, options).map((s, i) => ({
           run_id: id,
           project_id: input.projectId,
           position: i + 1,
@@ -67,7 +78,8 @@ export async function startRun(
   return id;
 }
 
-async function openRun(supabase: SupabaseClient, runId: string): Promise<LoadedRun> {
+/** A run its caller may change, or a plain refusal. */
+export async function openRun(supabase: SupabaseClient, runId: string): Promise<LoadedRun> {
   const run = await loadRun(supabase, runId);
   if (!run) throw new RunError('Run not found.', 404);
   const { data } = await supabase.rpc('is_project_editor', { p_project_id: run.projectId });
@@ -102,8 +114,6 @@ async function wake(supabase: SupabaseClient, runId: string): Promise<void> {
   if (r) await wakeRunner({ id: runId, runner: r['runner'] as 'inngest' | 'inline' });
 }
 
-export type RunAction = 'pause' | 'resume' | 'stop' | 'retry';
-
 export async function changeRun(
   supabase: SupabaseClient,
   userId: string,
@@ -127,13 +137,27 @@ export async function changeRun(
     await log('Stopped', 'What it suggested so far stays in Suggestions.');
     return;
   }
-  if (action === 'resume') {
+  if (action === 'resume' || action === 'finish') {
     const [r] = await rows(
       supabase.from('agent_runs').select('pause_reason').eq('id', runId),
       'load the run',
     );
     const atLimit = r?.['pause_reason'] === 'limit';
-    const limit = run.spendLimitUsd + RUN_SPEND_LIMIT_USD;
+    const step = currentStep(await loadSteps(supabase, runId))?.kind;
+    if (action === 'finish') {
+      if (!atLimit || !canFinishOnRules(step)) {
+        throw new RunError('This run still needs its engine. Allow more, or stop it.', 409);
+      }
+      await setStatus(supabase, runId, ['paused'], {
+        status: 'working',
+        pause_reason: null,
+        options: { ...run.options, frugal: true },
+      });
+      await log('Finishing with rules', 'No engine is used from here on.');
+      await wake(supabase, runId);
+      return;
+    }
+    const limit = run.spendLimitUsd + moreToSpend(step);
     await setStatus(supabase, runId, ['paused'], {
       status: 'working',
       pause_reason: null,
@@ -167,4 +191,29 @@ export async function decide(
   const run = await openRun(supabase, runId);
   await submitReview(supabase, userId, run, decision);
   await wake(supabase, runId);
+}
+
+/** A new introduction for the page of a run, asked for by the person editing it. */
+export async function introForPage(
+  supabase: SupabaseClient,
+  userId: string,
+  pageId: string,
+  insightIds: string[],
+): Promise<IntroAi> {
+  const [found] = await rows(
+    supabase
+      .from('agent_runs')
+      .select('id')
+      .eq('findings_page_id', pageId)
+      .order('created_at', { ascending: false })
+      .limit(1),
+    'find the run of the page',
+  );
+  if (!found) throw new RunError('Only a page that R-Agent drafted has a written introduction.');
+  const run = await openRun(supabase, found['id'] as string);
+  const written = await rewriteIntro(supabase, userId, run, insightIds);
+  if ('problem' in written) {
+    throw new RunError(`No new introduction this time, because ${written.problem}.`, 409);
+  }
+  return written;
 }

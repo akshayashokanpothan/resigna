@@ -96,6 +96,17 @@ describe('advanceRun', () => {
     expect(reads.runSuggestions).not.toHaveBeenCalled();
   });
 
+  it('needs no money for the closing check once a person chose to finish with rules', async () => {
+    const checking = [{ position: 1, kind: 'check', status: 'todo', work: {} }];
+    const spent = { agent_run_steps: checking, ai_runs: [{ cost_usd: 0.6 }] };
+    const run = (options: object) => ({ agent_runs: [{ ...RUN, options }], ...spent });
+    const paused = fakeClient(run({ claims: true }));
+    agent.client = paused.client;
+    expect(await go(fakeClient({}).client)).toBe('waiting');
+    agent.client = fakeClient(run({ claims: true, frugal: true })).client;
+    expect(await go(fakeClient({}).client)).toBe('continue');
+  });
+
   it('skips an interview that left the study since the plan', async () => {
     const fake = fakeClient({ agent_runs: [RUN], agent_run_steps: READING, research_sources: [] });
     agent.client = fake.client;

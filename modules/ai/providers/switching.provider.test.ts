@@ -39,6 +39,15 @@ describe('SwitchingProvider', () => {
     expect(chorus.runTask).not.toHaveBeenCalled();
   });
 
+  it('sends a task made for Chorus there, whatever was chosen and with no deep run left', async () => {
+    const { p, standard } = make('ask', 0);
+    const check = { ...task('fast'), engine: 'chorus' as const };
+    expect(() => p.preflight(check)).not.toThrow();
+    const r = await runWithEngineContext({ choice: 'standard' }, () => p.runTask(check, {}));
+    expect(r.model).toBe('chorus');
+    expect(standard.runTask).not.toHaveBeenCalled();
+  });
+
   it('asks first on a heavy task in ask mode', () => {
     const { p } = make('ask');
     try {

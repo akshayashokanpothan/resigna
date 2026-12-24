@@ -16,13 +16,13 @@ import {
   currentStep,
   isOpen,
   isReview,
-  money,
-  RUN_SPEND_LIMIT_USD,
+  needsPerson,
   STEP_DOING,
   STEP_LABELS,
 } from '../../domain/run.domain';
 import { useAgentRun, useChangeRun, useInlineRunner } from '../../hooks/use-runs';
-import type { RunDetail } from '../../types/run.types';
+import type { RunAction, RunDetail } from '../../types/run.types';
+import { LimitChoice } from './LimitChoice';
 import { RunFacts } from './RunFacts';
 import { RunHeader } from './RunHeader';
 import { RunLog } from './RunLog';
@@ -51,7 +51,8 @@ export function RunPage({ runId }: { runId: string }) {
 
   const step = currentStep(run.steps);
   const reviewing = run.status === 'waiting' && step && isReview(step.kind) ? step.kind : null;
-  const act = (action: 'pause' | 'resume' | 'stop' | 'retry') => ({
+  const atLimit = run.status === 'paused' && run.pauseReason === 'limit';
+  const act = (action: RunAction) => ({
     onClick: () => change.mutate(action),
     disabled: change.isPending,
   });
@@ -59,7 +60,7 @@ export function RunPage({ runId }: { runId: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <RunHeader
-        state={<RunStatus state={run.status} />}
+        state={<RunStatus state={needsPerson(run) ? 'waiting' : run.status} />}
         about={`${run.studyTitle} · ${run.projectName}`}
         title="Prepare findings"
       >
@@ -80,11 +81,9 @@ export function RunPage({ runId }: { runId: string }) {
                 Pause
               </Button>
             )}
-            {run.status === 'paused' && (
+            {run.status === 'paused' && !atLimit && (
               <Button leadingIcon={Play} {...act('resume')}>
-                {run.pauseReason === 'limit'
-                  ? `Raise the limit to ${money(run.spendLimitUsd + RUN_SPEND_LIMIT_USD)}`
-                  : 'Continue'}
+                Continue
               </Button>
             )}
             {run.status === 'failed' && (
@@ -123,8 +122,13 @@ export function RunPage({ runId }: { runId: string }) {
               id: s.kind,
               title: STEP_LABELS[s.kind],
               // A run that is not moving has no step at work.
-              state: s.status === 'running' && run.status !== 'working' ? 'todo' : s.status,
-              detail: s.detail,
+              state:
+                atLimit && s.kind === step?.kind
+                  ? 'waiting'
+                  : s.status === 'running' && run.status !== 'working'
+                    ? 'todo'
+                    : s.status,
+              detail: atLimit && s.kind === step?.kind ? 'Paused at the spending limit' : s.detail,
               by: s.engine,
               person: isReview(s.kind),
             }))}
@@ -137,13 +141,14 @@ export function RunPage({ runId }: { runId: string }) {
               runId={run.id}
               projectId={run.projectId}
               step={reviewing}
+              claims={run.claims}
               canEdit={canEdit}
             />
           </div>
         ) : (
           <>
             <div className="flex min-w-0 flex-1 flex-col gap-6 px-4 py-5 sm:px-6 lg:overflow-y-auto">
-              <Now run={run} canEdit={canEdit} />
+              <Now run={run} canEdit={canEdit} change={change} />
               <RunLog events={run.events} />
             </div>
             <RunFacts run={run} />
@@ -177,9 +182,17 @@ export function RunPage({ runId }: { runId: string }) {
   );
 }
 
-function Now({ run, canEdit }: { run: RunDetail; canEdit: boolean }) {
+function Now({
+  run,
+  canEdit,
+  change,
+}: {
+  run: RunDetail;
+  canEdit: boolean;
+  change: ReturnType<typeof useChangeRun>;
+}) {
   const step = currentStep(run.steps);
-  if (run.status === 'finished') return <RunResult run={run} />;
+  if (run.status === 'finished') return <RunResult run={run} canEdit={canEdit} />;
   if (run.status === 'failed') {
     return (
       <Notification tone="danger" title="The run could not go on">
@@ -197,10 +210,7 @@ function Now({ run, canEdit }: { run: RunDetail; canEdit: boolean }) {
   }
   if (run.status === 'paused') {
     return run.pauseReason === 'limit' ? (
-      <Notification
-        tone="warning"
-        title="It reached its spending limit"
-      >{`It has spent ${money(run.spentUsd)} of ${money(run.spendLimitUsd)}. Raise the limit to go on, or stop here.`}</Notification>
+      <LimitChoice run={run} canEdit={canEdit} change={change} />
     ) : (
       <Notification tone="info" title="Paused">
         Nothing is running. Continue when you are ready.

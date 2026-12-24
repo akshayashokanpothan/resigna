@@ -14,6 +14,7 @@ import { IssueReportsSettings } from '@/modules/feedback';
 import { TeamSettings } from '@/modules/workspace';
 import { HowToUse } from '@/modules/onboarding';
 import { EmptyState } from '@/shared/components/EmptyState';
+import { AgentSettings } from './AgentSettings';
 import { AppearanceSettings } from './AppearanceSettings';
 import { ProfileSettings } from './ProfileSettings';
 import { AboutSettings } from './AboutSettings';
@@ -51,6 +52,8 @@ export function SettingsView() {
         <BillingSettings />
       ) : section.id === 'usage' ? (
         <UsageSettings />
+      ) : section.id === 'agent' ? (
+        <AgentSettings />
       ) : section.id === 'ai' ? (
         <div className="rounded-card border border-border bg-surface">
           <AISettingsPanel />

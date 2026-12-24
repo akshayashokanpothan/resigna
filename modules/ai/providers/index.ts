@@ -32,6 +32,10 @@ export function getAIProvider(
   return withChorus(standard, settings, env);
 }
 
+/** Whether Chorus can be used here: the plan has it, the server has its key and it is switched on. */
+export const hasChorus = (...args: Parameters<typeof getAIProvider>): boolean =>
+  getAIProvider(...args) instanceof SwitchingProvider;
+
 /**
  * Chorus, the deeper engine, is Claude: Sonnet for the lighter tiers, Opus for deep work.
  * Only added when the plan includes deep runs (Pro, Atlas), the server has a Claude route

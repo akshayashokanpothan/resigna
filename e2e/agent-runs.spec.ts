@@ -4,8 +4,8 @@ import { seedStudy } from './support/seed';
 import { adminClient, createConfirmedUser } from './support/users';
 
 /**
- * Phase 10a. "Prepare findings" on Resigna Basic, from raw interviews to a draft findings page,
- * with two stops for a person. No background worker here, so the open page drives the run.
+ * Phases 10a and 10b. "Prepare findings" on Resigna Basic, from raw interviews to a draft findings
+ * page, with two stops for a person, or three when Linear is connected. No background worker here, so the open page drives the run.
  */
 
 const interview = (person: string, lines: string[]) =>
@@ -40,16 +40,18 @@ const INTERVIEWS = [
   },
 ];
 
-async function startRun(page: Page) {
+async function startRun(page: Page, steps = 8) {
   await page.goto('/agent');
   await page.getByRole('button', { name: 'See the plan' }).click();
-  await expect(page.getByRole('list', { name: 'Plan' }).getByRole('listitem')).toHaveCount(8);
+  await expect(page.getByRole('list', { name: 'Plan' }).getByRole('listitem')).toHaveCount(steps);
   await page.getByRole('button', { name: 'Start run' }).click();
   await expect(page).toHaveURL(/\/agent\/runs\/[0-9a-f-]{36}$/);
 }
 
 test.describe('R-Agent runs', () => {
-  test('prepares findings and stops twice for a person', async ({ page }) => {
+  test('prepares findings and stops for a person before anything is kept or sent', async ({
+    page,
+  }) => {
     test.setTimeout(180_000);
     const user = await createConfirmedUser('runs');
     await signIn(page, user);
@@ -59,6 +61,17 @@ test.describe('R-Agent runs', () => {
       interviews: INTERVIEWS,
     });
     const admin = adminClient();
+    const { data: project } = await admin
+      .from('projects')
+      .select('created_by')
+      .eq('id', seeded.projectId)
+      .single();
+    const connected = await admin.from('meeting_connections').insert({
+      user_id: project!.created_by,
+      provider: 'linear',
+      account_id: 'e2e',
+    });
+    expect(connected.error).toBeNull();
     const statusOf = async (table: string) => {
       const { data } = await admin
         .from(table)
@@ -73,7 +86,12 @@ test.describe('R-Agent runs', () => {
     await expect(
       page.getByText(/Left out: P04, Interview 4, because consent is limited/),
     ).toBeVisible();
-    await startRun(page);
+    // The switch adds or removes the last stop before anything runs.
+    const tickets = page.getByRole('switch', { name: 'Offer Linear tickets at the end' });
+    await expect(tickets).toBeChecked();
+    await tickets.click();
+    await expect(page.getByRole('list', { name: 'Plan' }).getByRole('listitem')).toHaveCount(8);
+    await startRun(page, 9);
 
     // First stop: nothing is accepted before the person answers.
     await expect(page.getByRole('heading', { name: /^Review \d+ observations?$/ })).toBeVisible({
@@ -92,11 +110,26 @@ test.describe('R-Agent runs', () => {
     expect(await statusOf('insights')).not.toContain('accepted');
     await page.getByRole('button', { name: /^Accept \d+ and continue$/ }).click();
 
+    // Third stop: the exact text is on screen, and skipping sends nothing.
+    await expect(
+      page.getByRole('heading', { name: 'Create these tickets in Linear?' }),
+    ).toBeVisible({ timeout: 60_000 });
+    const preview = page.getByRole('region', { name: 'Exactly what Linear will get' });
+    await expect(preview.getByText(/supporting quotes?$/)).toBeVisible();
+    await expect(preview.getByRole('blockquote')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Create \d+ tickets?$/ })).toBeDisabled();
+    await page.getByRole('button', { name: 'Skip tickets' }).click();
+
     await expect(page.getByRole('heading', { name: /findings page is ready/ })).toBeVisible({
       timeout: 60_000,
     });
     const checks = page.getByRole('region', { name: 'R-Agent checked its own work' });
     await expect(checks.getByRole('listitem')).toHaveCount(4);
+    const { count: sent } = await admin
+      .from('insight_tickets')
+      .select('id', { count: 'exact', head: true })
+      .eq('project_id', seeded.projectId);
+    expect(sent).toBe(0);
     const { data: pages } = await admin
       .from('findings_pages')
       .select('status')
@@ -200,8 +233,13 @@ test.describe('R-Agent runs', () => {
     expect(error).toBeNull();
 
     await page.goto(`/agent/runs/${runId}`);
-    await expect(page.getByText('It reached its spending limit')).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('button', { name: 'Raise the limit to $1.20' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'This run reached its spending limit' }),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('link', { name: 'R-Agent 1 waiting for you' })).toBeVisible();
+    // Interviews are still to be read, so there is nothing to finish with rules yet.
+    await expect(page.getByRole('button', { name: 'Finish with rules' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Allow $0.60' }).click();
     await expect(page.getByRole('heading', { name: /^Review \d+ observations?$/ })).toBeVisible({
       timeout: 60_000,
     });

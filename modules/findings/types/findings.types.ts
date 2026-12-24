@@ -14,11 +14,19 @@ export interface FindingsBlock {
 
 export type FindingsStatus = 'draft' | 'published';
 
+/** An introduction an engine wrote, next to the plain one it stands in for. */
+export interface IntroAi {
+  by: string;
+  text: string;
+  plain: string;
+}
+
 export interface FindingsPage {
   id: string;
   projectId: string;
   title: string;
   intro: string | null;
+  introAi: IntroAi | null;
   status: FindingsStatus;
   blocks: FindingsBlock[];
   publishedAt: string | null;

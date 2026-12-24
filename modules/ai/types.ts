@@ -17,6 +17,8 @@ export interface AITask<I, O> {
   /** Bumped whenever the prompt or schema changes; stored in ai_runs.task_version. */
   version: number;
   tier: ModelTier;
+  /** Runs on the deeper engine only, without using a deep run. Check hasChorus() first. */
+  engine?: 'chorus';
   description: string;
   input: z.ZodType<I>;
   output: z.ZodType<O>;
@@ -144,8 +146,21 @@ export interface WorkspaceAISettings {
   deepRunsLimit: number | null;
   /** Deep runs used so far this month. */
   deepRunsUsed: number;
+  /** The plan in effect; absent when it could not be read. */
+  planName?: 'free' | 'pro' | 'atlas';
+  /** What R-Agent runs start with (Settings, R-Agent). */
+  agent: AgentDefaults;
   /** Engines the Resigna team has switched off platform-wide (admin panel > Controls). */
   disabledEngines?: ('motif' | 'chorus')[];
+}
+
+export interface AgentDefaults {
+  /** Most one run may spend before it stops and asks. */
+  spendLimitUsd: number;
+  /** Draft insights with Chorus; each run can change it. */
+  chorusInsights: boolean;
+  /** Check findings against their quotes with Chorus (Atlas). */
+  chorusCheck: boolean;
 }
 
 export type DeepMode = 'ask' | 'auto';
@@ -161,4 +176,5 @@ export const DEFAULT_AI_SETTINGS: Omit<WorkspaceAISettings, 'workspaceId'> = {
   deepMode: 'ask',
   deepRunsLimit: null,
   deepRunsUsed: 0,
+  agent: { spendLimitUsd: 0.6, chorusInsights: true, chorusCheck: true },
 };

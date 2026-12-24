@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/shared/constants/query-keys';
 import { toast } from '@/shared/utils/toast';
 import { runApi, runRepository } from '../services/run.service';
-import type { ReviewDecision, ReviewKind, RunDetail } from '../types/run.types';
+import type { ReviewDecision, ReviewKind, RunAction, RunDetail } from '../types/run.types';
 
 const keys = queryKeys.agent;
 const POLL_WORKING_MS = 2_000;
@@ -71,7 +71,7 @@ export function useStartRun() {
 export function useChangeRun(runId: string) {
   const refresh = useRefreshRuns(runId);
   return useMutation({
-    mutationFn: (action: 'pause' | 'resume' | 'stop' | 'retry') => runApi.change(runId, action),
+    mutationFn: (action: RunAction) => runApi.change(runId, action),
     onError: showError,
     onSettled: refresh,
   });
@@ -88,6 +88,44 @@ export function useDecideRun(runId: string) {
       // Accepted research shows up on every research page.
       await client.invalidateQueries({ queryKey: ['research'] });
     },
+  });
+}
+
+/** Takes the suggested wording of a finding, or keeps the person's own. */
+export function useAnswerClaim(runId: string) {
+  const refresh = useRefreshRuns(runId);
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (answer: { insightId: string; use: boolean }) => runApi.answerClaim(runId, answer),
+    onSuccess: (_, { use }) =>
+      toast.success(
+        use
+          ? 'Wording changed. The introduction was written before this: read it once more on the findings page.'
+          : 'Your wording stays.',
+      ),
+    onError: showError,
+    onSettled: async (_, _e, { use }) => {
+      await refresh();
+      if (use) await client.invalidateQueries({ queryKey: ['research'] });
+    },
+  });
+}
+
+/** Quotes by id, loaded when someone asks to read them. */
+export function useQuotes(ids: string[], enabled: boolean) {
+  return useQuery({
+    queryKey: keys.quotes(ids),
+    queryFn: () => runRepository().quotes(ids),
+    enabled: enabled && ids.length > 0,
+  });
+}
+
+/** Tickets a run made, with the status Resigna last saw in Linear. */
+export function useRunTickets(ids: string[]) {
+  return useQuery({
+    queryKey: keys.tickets(ids),
+    queryFn: () => runRepository().tickets(ids),
+    enabled: ids.length > 0,
   });
 }
 

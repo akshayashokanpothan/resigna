@@ -1,15 +1,11 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { getAIProvider } from '@/modules/ai/providers';
-import { loadAISettings } from '@/modules/ai/repositories/ai.repository';
-import {
-  OPEN_STATUSES,
-  plural,
-  PREPARE_FINDINGS_STEPS,
-  RUN_SPEND_LIMIT_USD,
-  stepEngine,
-} from '../domain/run.domain';
-import type { RunPlan, StepKind } from '../types/run.types';
+import { linearConnection } from '@/modules/actions/server/linear.server';
+import { deepRunsLeft } from '@/modules/ai/deep';
+import { getAIProvider, hasChorus } from '@/modules/ai/providers';
+import { loadAISettings, spendThisMonth } from '@/modules/ai/repositories/ai.repository';
+import { OPEN_STATUSES } from '../domain/run.domain';
+import type { RunPlan } from '../types/run.types';
 import { agentReady, rows, RunError, type Row } from './db.server';
 import { runsInBackground } from './runner.server';
 import { studySources } from './sources.server';
@@ -27,60 +23,56 @@ export async function planRun(
   if (!project) throw new RunError('Project not found.', 404);
   const workspaceId = project['workspace_id'] as string;
 
-  const [settings, sources, openRuns, canEdit, loose, themes, accepted] = await Promise.all([
-    loadAISettings(supabase, workspaceId),
-    studySources(supabase, projectId, studyId),
-    rows(
-      supabase
-        .from('agent_runs')
-        .select('id, study_id, projects!inner(workspace_id)')
-        .eq('projects.workspace_id', workspaceId)
-        .in('status', OPEN_STATUSES),
-      'look for open runs',
-    ),
-    supabase.rpc('is_project_editor', { p_project_id: projectId }),
-    // Observations a run could group, themes it could draft from, insights it could write up.
-    head(supabase, 'observations', projectId),
-    head(supabase, 'themes', projectId),
-    head(supabase, 'insights', projectId),
-  ]);
+  const [settings, sources, openRuns, canEdit, loose, themes, accepted, spentUsd, linear] =
+    await Promise.all([
+      loadAISettings(supabase, workspaceId),
+      studySources(supabase, projectId, studyId),
+      rows(
+        supabase
+          .from('agent_runs')
+          .select('id, study_id, projects!inner(workspace_id)')
+          .eq('projects.workspace_id', workspaceId)
+          .in('status', OPEN_STATUSES),
+        'look for open runs',
+      ),
+      supabase.rpc('is_project_editor', { p_project_id: projectId }),
+      // Observations a run could group, themes it could draft from, insights it could write up.
+      head(supabase, 'observations', projectId),
+      head(supabase, 'themes', projectId),
+      head(supabase, 'insights', projectId),
+      spendThisMonth(supabase, workspaceId),
+      hasLinear(supabase),
+    ]);
   const provider = getAIProvider(settings);
+  const chorus = hasChorus(settings);
+  const deepLeft = chorus ? deepRunsLeft(settings.deepRunsLimit, settings.deepRunsUsed) : null;
   const toRead = sources.readable.filter((s) => s.work !== 'none').length;
-  const already = sources.readable.length - toRead;
   const openRunId =
     (openRuns.find((r) => r['study_id'] === studyId)?.['id'] as string | undefined) ?? null;
-
-  const note: Record<StepKind, string> = {
-    access: `${sources.readable.length} of ${plural(sources.total, 'interview')}${
-      sources.leftOut.length ? `; ${sources.leftOut.length} left out` : ''
-    }`,
-    read: toRead
-      ? `${plural(toRead, 'interview')} to read${already ? `; ${already} read before` : ''}`
-      : 'Nothing new to read',
-    themes: 'New ones join your themes, or start one',
-    review_evidence: 'Nothing is kept until you tick it',
-    insights: 'From themes you accepted',
-    review_insights: 'Doubtful ones are left unticked, with the reason',
-    findings: 'Accepted insights only, saved as a draft',
-    check: 'Evidence, counts, disagreement, personal details',
-  };
 
   return {
     projectId,
     studyId,
     studyTitle: sources.studyTitle,
-    steps: PREPARE_FINDINGS_STEPS.map((kind) => ({
-      kind,
-      engine: stepEngine(kind, provider.name),
-      note: note[kind],
-    })),
-    readable: sources.readable.length,
-    total: sources.total,
-    toRead,
+    facts: {
+      engine: provider.name,
+      free: !!provider.free,
+      readable: sources.readable.length,
+      total: sources.total,
+      toRead,
+      deepLeft,
+      claims: chorus && settings.planName === 'atlas' && settings.agent.chorusCheck,
+      linear,
+    },
+    defaults: { chorus: settings.agent.chorusInsights && !!deepLeft, tickets: linear },
+    month: {
+      spentUsd,
+      capUsd: settings.monthlyCapUsd,
+      deepUsed: settings.deepRunsUsed,
+      deepLimit: chorus ? settings.deepRunsLimit : null,
+    },
     leftOut: sources.leftOut,
-    spendLimitUsd: RUN_SPEND_LIMIT_USD,
-    engine: provider.name,
-    free: !!provider.free,
+    spendLimitUsd: settings.agent.spendLimitUsd,
     background: runsInBackground(),
     openRunId,
     blocked: blockedBecause({
@@ -126,3 +118,10 @@ async function head(supabase: SupabaseClient, table: string, projectId: string):
   if (error) throw new Error(`count ${table}: ${error.message}`);
   return count ?? 0;
 }
+
+/** Whether the signed-in person has a working Linear connection. */
+const hasLinear = (supabase: SupabaseClient): Promise<boolean> =>
+  linearConnection(supabase).then(
+    () => true,
+    () => false,
+  );

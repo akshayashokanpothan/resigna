@@ -12,6 +12,8 @@ export const queryKeys = {
     run: (runId: string) => ['agent', 'run', runId] as const,
     review: (runId: string, step: string) => ['agent', 'run', runId, 'review', step] as const,
     plan: (studyId: string) => ['agent', 'plan', studyId] as const,
+    quotes: (ids: string[]) => ['agent', 'quotes', ...ids] as const,
+    tickets: (ids: string[]) => ['agent', 'tickets', ...ids] as const,
   },
   feedback: {
     reports: () => ['feedback', 'reports'] as const,

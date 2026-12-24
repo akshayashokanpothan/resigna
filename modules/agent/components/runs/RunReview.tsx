@@ -18,9 +18,11 @@ import type {
   ReviewGroup,
   ReviewKind,
   ReviewQuote,
+  RunClaim,
 } from '../../types/run.types';
 import { Quotes } from './Quotes';
 import { ReviewItem } from './ReviewItem';
+import { TicketReview } from './TicketReview';
 
 /** Keeps the button clear of the help button in the corner. */
 const CLEAR_OF_HELP = 'pr-16 sm:pr-16';
@@ -38,18 +40,22 @@ export function RunReview({
   runId,
   projectId,
   step,
+  claims,
   canEdit,
 }: {
   runId: string;
   projectId: string;
   step: ReviewKind;
+  claims: RunClaim[];
   canEdit: boolean;
 }) {
   const review = useRunReview(runId, step);
   const decide = useDecideRun(runId);
   if (review.isError) return <NetworkError onRetry={() => void review.refetch()} />;
-  // A list kept from an earlier visit may hold quotes that were withdrawn since.
-  if (!review.data || review.isFetching) {
+  // A list kept from an earlier visit may hold quotes that were withdrawn since. Tickets are read
+  // again while someone works on them (new wording, a ticket made), which must keep their ticks.
+  const stale = review.isFetching && !(step === 'review_tickets' && review.isFetchedAfterMount);
+  if (!review.data || stale) {
     return (
       <div className="grid gap-3 p-6" aria-busy="true">
         <SkeletonCard />
@@ -63,10 +69,18 @@ export function RunReview({
     busy: decide.isPending,
     onDecide: (d: ReviewDecision) => decide.mutate(d),
   };
-  return review.data.kind === 'review_evidence' ? (
-    <EvidenceReview data={review.data} {...shared} />
-  ) : (
-    <InsightReview data={review.data} {...shared} />
+  const { data } = review;
+  if (data.kind === 'review_evidence') return <EvidenceReview data={data} {...shared} />;
+  if (data.kind === 'review_insights') return <InsightReview data={data} {...shared} />;
+  return (
+    <TicketReview
+      data={data}
+      runId={runId}
+      claims={claims}
+      {...shared}
+      busy={decide.isPending || review.isFetching}
+      className={CLEAR_OF_HELP}
+    />
   );
 }
 
