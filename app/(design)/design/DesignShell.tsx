@@ -17,6 +17,7 @@ export const DESIGN_NAV = [
   { href: '/design/product', label: 'Product components' },
   { href: '/design/patterns', label: 'Patterns' },
   { href: '/design/brand', label: 'Brand assets' },
+  { href: '/design/figma', label: 'Figma library' },
 ] as const;
 
 const THEMES = [
