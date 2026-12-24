@@ -48,3 +48,23 @@ export function fromISTInputValue(value: string): string | null {
   const d = new Date(`${value}:00+05:30`.replace(/:00:00\+/, ':00+'));
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
+
+const UTC_TITLE = /^(.*, )(\d{1,2} [A-Za-z]{3} \d{4}) (\d{2}):(\d{2}) UTC$/;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * Titles saved before the IST switch end in "13:56 UTC" (e.g. "Google Meet call, 21 Dec 2026 13:56 UTC").
+ * Shows them in IST without touching the stored title. Any other title is returned unchanged.
+ */
+export function titleInIST(title: string): string {
+  const m = UTC_TITLE.exec(title);
+  if (!m) return title;
+  const [, head, date, hh, mm] = m as unknown as [string, string, string, string, string];
+  const [d, mon, y] = date.split(' ');
+  const month = MONTHS.indexOf(mon!);
+  if (month < 0) return title;
+  const at = new Date(Date.UTC(Number(y), month, Number(d), Number(hh), Number(mm)));
+  const day = istDate(at);
+  const time = formatIST(at, { hour: '2-digit', minute: '2-digit', hour12: false }, 'en-GB');
+  return `${head}${day} ${time} ${IST_LABEL}`;
+}
