@@ -134,7 +134,8 @@ export default function PrivacyPage() {
           (including the trial) run on Motif, our AI engine, which is built on Sarvam (India), so
           text that passes your consent rules is sent to Sarvam when AI is allowed in your
           workspace. For deeper tasks a paid workspace can use Chorus, which runs on models from
-          Anthropic (Claude). Both process the text only to return suggestions to you.
+          Anthropic (Claude), either directly or through Amazon Web Services (Amazon Bedrock). Both
+          process the text only to return suggestions to you.
         </li>
       </ul>
       <p>They process data only to provide their service to us.</p>

@@ -29,6 +29,6 @@ export function deepRunsLeft(limit: number | null, used: number): number {
 }
 
 /** Models that count as a deep (Chorus) run. */
-export const isChorusModel = (model: string) => model.startsWith('claude-');
+export const isChorusModel = (model: string) => model.includes('claude-');
 
 export type { WorkspacePlan };
