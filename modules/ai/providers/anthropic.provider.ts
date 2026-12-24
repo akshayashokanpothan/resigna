@@ -45,8 +45,19 @@ interface TokenCounts {
   cacheWrite: number;
 }
 
+/**
+ * Amazon Bedrock names the same models differently ("global.anthropic.claude-sonnet-5-5",
+ * "anthropic.claude-sonnet-5-5-v1:0"): strip the profile prefix, vendor prefix and version suffix.
+ */
+export function canonicalModel(model: string): string {
+  return model
+    .replace(/^(global|us|eu|au|jp|ca|apac)\./, '')
+    .replace(/^anthropic\./, '')
+    .replace(/-v\d+:\d+$/, '');
+}
+
 export function costOf(model: string, t: TokenCounts): number {
-  const p = PRICES[model] ?? FALLBACK_PRICE;
+  const p = PRICES[canonicalModel(model)] ?? FALLBACK_PRICE;
   const cacheRead = p.cacheRead ?? p.input * 0.1;
   return (
     (t.input * p.input +
@@ -61,7 +72,7 @@ export function costOf(model: string, t: TokenCounts): number {
 const SUPPORTS_FALLBACKS = new Set(['claude-sonnet-5-5', 'claude-opus-5-5']);
 
 export class AnthropicProvider implements AIProvider {
-  readonly id = 'anthropic';
+  readonly id: string;
   // Shown to people: the paid plan's engine is called Motif.
   readonly name = 'Motif';
   private readonly client: Anthropic;
@@ -72,9 +83,16 @@ export class AnthropicProvider implements AIProvider {
       models?: Partial<Record<ModelTier, string>>;
       /** 'us' keeps inference in the US (workspace setting); 'global' lets Anthropic route. */
       region?: 'global' | 'us';
+      /** A ready client, e.g. the Amazon Bedrock one; `apiKey` is then unused. */
+      client?: Anthropic;
+      /** Stored in ai_runs.provider (default 'anthropic'). */
+      id?: string;
+      /** Bedrock: no Anthropic-only beta fallbacks or inference_geo. */
+      bedrock?: boolean;
     } = {},
   ) {
-    this.client = new Anthropic({ apiKey, maxRetries: 2, timeout: 110_000 });
+    this.id = options.id ?? 'anthropic';
+    this.client = options.client ?? new Anthropic({ apiKey, maxRetries: 2, timeout: 110_000 });
   }
 
   modelFor(tier: ModelTier): string {
@@ -93,8 +111,8 @@ export class AnthropicProvider implements AIProvider {
         effort: EFFORT[task.tier],
         format: zodOutputFormat(task.output as never),
       },
-      ...(this.options.region === 'us' ? { inference_geo: 'us' } : {}),
-      ...(SUPPORTS_FALLBACKS.has(model)
+      ...(this.options.region === 'us' && !this.options.bedrock ? { inference_geo: 'us' } : {}),
+      ...(SUPPORTS_FALLBACKS.has(model) && !this.options.bedrock
         ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }
         : {}),
     });
