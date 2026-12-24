@@ -7,8 +7,11 @@ import { SIGNED_IN_FLAG, signedInCookieDomain } from '@/shared/utils/signed-in-f
 
 /** /reset-password is not listed: it needs the session the reset link creates. */
 const PUBLIC_ROUTES = ['/login', '/signup', '/forgot-password'];
-/** Read-only share links (/s/<token>, /f/<token>) open without signing in; the token is the key. */
-const PUBLIC_PREFIXES = ['/s/', '/f/'];
+/**
+ * Read-only share links (/s/<token>, /f/<token>) and research application forms (/r/<token>,
+ * with their /api/public/ routes) open without signing in; the token is the key.
+ */
+const PUBLIC_PREFIXES = ['/s/', '/f/', '/r/', '/api/public/'];
 
 /**
  * Optional pinned copy of the project's public JWT signing keys (the JSON served at
