@@ -26,6 +26,8 @@ export interface EmailContent {
   kind?: EmailKind;
   /** Required for lifecycle emails. */
   unsubscribeUrl?: string;
+  /** Replaces the "you're receiving this because…" line, for emails to people without an account. */
+  why?: string;
 }
 
 /** One branded dark layout for every Resigna email. */
@@ -47,9 +49,11 @@ export function renderEmail(c: EmailContent): string {
     ? `<p style="margin:20px 0 0;font-size:12px;line-height:18px;color:#8b93a7">${escapeHtml(c.note)}</p>`
     : '';
   const why =
-    kind === 'transactional'
-      ? `You’re receiving this because of activity on your ${APP_NAME} account.`
-      : `You’re receiving this because you have a ${APP_NAME} account.`;
+    c.why !== undefined
+      ? escapeHtml(c.why)
+      : kind === 'transactional'
+        ? `You’re receiving this because of activity on your ${APP_NAME} account.`
+        : `You’re receiving this because you have a ${APP_NAME} account.`;
   const unsub =
     kind === 'lifecycle' && c.unsubscribeUrl
       ? ` <a href="${escapeHtml(c.unsubscribeUrl)}" style="color:#8b93a7">Unsubscribe</a>.`

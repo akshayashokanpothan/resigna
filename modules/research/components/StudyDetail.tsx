@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { CalendarRange, FilePlus2, FlaskConical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useProject } from '@/modules/projects';
 import { StudyPlanner } from '@/modules/planner';
-import { ScreenerPanel } from '@/modules/recruitment';
+import { ScreenerPanel, useMarkBooked } from '@/modules/recruitment';
 import { SessionScheduler } from '@/modules/scheduling';
 import { Badge } from '@/shared/components/Badge';
 import { Button, buttonVariants } from '@/shared/components/Button';
@@ -45,11 +45,13 @@ export function StudyDetail({ projectId, studyId }: StudyDetailProps) {
   const sources = useSources(projectId, studyId);
   const participants = useParticipants(projectId);
   const deleteStudy = useDeleteStudy(projectId);
+  const markBooked = useMarkBooked(projectId, studyId);
 
   const [planInfo, setPlanInfo] = useState<{ plan: string; guide: string | null } | null>(null);
   const [isEditing, setEditing] = useState(false);
   const [isAdding, setAdding] = useState(false);
   const [isDeleting, setDeleting] = useState(false);
+  const [prefill, setPrefill] = useState<{ key: string; name: string; email: string } | null>(null);
 
   if (study.isLoading) {
     return (
@@ -216,9 +218,18 @@ export function StudyDetail({ projectId, studyId }: StudyDetailProps) {
               studyId={s.id}
               studyTitle={s.title}
               readOnly={readOnly}
+              onSchedule={(a) =>
+                setPrefill({ key: `${a.id}:${Date.now()}`, name: a.name, email: a.email })
+              }
             />
 
-            <SessionScheduler projectId={projectId} study={s} readOnly={readOnly} />
+            <SessionScheduler
+              projectId={projectId}
+              study={s}
+              readOnly={readOnly}
+              prefill={prefill}
+              onScheduled={(email) => markBooked.mutate(email)}
+            />
           </div>
         </div>
 
