@@ -1,6 +1,6 @@
 'use client';
 
-import { formatIST, istTime, IST_LABEL } from '@/shared/utils/ist';
+import { formatIST, istTime, titleInIST, IST_LABEL } from '@/shared/utils/ist';
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -131,7 +131,7 @@ export function MeetingImportPanel({
           {results.map((r) => (
             <li key={r.externalId} className="flex items-start justify-between gap-3 px-3 py-2">
               <div className="min-w-0">
-                <p className="truncate text-sm text-fg">{r.title}</p>
+                <p className="truncate text-sm text-fg">{titleInIST(r.title)}</p>
                 {r.error && <p className="type-caption text-danger-text">{r.error}</p>}
               </div>
               <Badge
@@ -293,7 +293,7 @@ export function MeetingImportPanel({
                   className="flex items-start justify-between gap-3 rounded-control px-2 py-1.5 hover:bg-layer-hover"
                 >
                   <Checkbox
-                    label={m.title}
+                    label={titleInIST(m.title)}
                     description={describeUpcoming(m)}
                     checked={m.scheduledId !== null || selectedUpcoming.has(m.eventId)}
                     disabled={m.scheduledId !== null}
@@ -343,7 +343,7 @@ export function MeetingImportPanel({
                     className="flex items-start justify-between gap-3 rounded-control px-2 py-1.5 hover:bg-layer-hover"
                   >
                     <Checkbox
-                      label={m.title}
+                      label={titleInIST(m.title)}
                       description={describe(m)}
                       checked={selected.has(m.externalId)}
                       disabled={!ready || full}

@@ -4,6 +4,7 @@ import {
   istDate,
   istDateTime,
   istDay,
+  titleInIST,
   istDaysBetween,
   istHour,
   toISTInputValue,
@@ -25,5 +26,13 @@ describe('IST helpers', () => {
     expect(toISTInputValue('2026-12-21T13:56:00Z')).toBe('2026-12-21T19:26');
     expect(fromISTInputValue('2026-12-21T19:26')).toBe('2026-12-21T13:56:00.000Z');
     expect(fromISTInputValue('nope')).toBeNull();
+  });
+
+  it('shows old UTC meeting titles in IST and leaves other titles alone', () => {
+    expect(titleInIST('Google Meet call, 21 Dec 2026 13:56 UTC')).toBe(
+      'Google Meet call, 21 Dec 2026 19:26 IST',
+    );
+    expect(titleInIST('Zoom call, 21 Dec 2026 20:00 UTC')).toBe('Zoom call, 22 Dec 2026 01:30 IST');
+    expect(titleInIST('Interview with Sam')).toBe('Interview with Sam');
   });
 });
