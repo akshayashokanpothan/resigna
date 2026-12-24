@@ -91,9 +91,15 @@ export default function LandingPage() {
           >
             <LensMark className="size-24 shrink-0 sm:size-28" />
             <div className="flex-1">
-              <span className="inline-flex items-center gap-2 rounded-pill border border-accent-border bg-accent-subtle px-3 py-1 text-xs text-accent-text">
-                Coming soon
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-pill border border-border bg-surface px-3 py-1 text-xs text-fg-secondary">
+                  More from Resigna&apos;s{' '}
+                  <span className="ml-1 font-semibold text-accent-text">Space</span>
+                </span>
+                <span className="inline-flex items-center gap-2 rounded-pill border border-accent-border bg-accent-subtle px-3 py-1 text-xs text-accent-text">
+                  Coming soon
+                </span>
+              </div>
               <h2 className="mt-3 text-2xl font-semibold tracking-[-0.03em]">
                 Lens: see what your users see, before they do.
               </h2>
