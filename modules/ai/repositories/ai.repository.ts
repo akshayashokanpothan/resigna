@@ -209,7 +209,7 @@ export async function loadDeepAllowance(
       .select('id', { count: 'exact', head: true })
       .eq('workspace_id', workspaceId)
       .eq('status', 'succeeded')
-      .like('model', 'claude-%')
+      .like('model', '%claude-%')
       .gte('created_at', start.toISOString());
     return { limit, used: count ?? 0 };
   } catch {
