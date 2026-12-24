@@ -157,6 +157,8 @@ function EvidenceReview({
         <p className="mb-4 max-w-2xl text-sm text-fg-secondary">
           Ticked observations, with their quotes and theme, become part of your research. The rest
           stay as suggestions.
+          {all.some((o) => o.accepted) &&
+            ' Ones you accepted before are here only for their place in a theme.'}
         </p>
         <div className="flex flex-col gap-3">
           {data.groups.map((g) => {
@@ -190,6 +192,7 @@ function EvidenceReview({
                       checked={ticked.has(o.id)}
                       onToggle={() => set([o.id], !ticked.has(o.id))}
                       disabled={!canEdit || busy}
+                      meta={o.accepted && <Badge>Already accepted</Badge>}
                       evidenceLabel={quotesFrom(o.quotes)}
                     >
                       <Quotes quotes={o.quotes} projectId={projectId} />

@@ -107,6 +107,57 @@ test.describe('R-Agent runs', () => {
     await expect(page.getByText(/Every finding links to the quotes behind it/)).toBeVisible();
   });
 
+  test('puts observations accepted earlier into themes', async ({ page }) => {
+    test.setTimeout(120_000);
+    const user = await createConfirmedUser('runs-placed');
+    await signIn(page, user);
+    const { projectId } = await seedStudy(page, user.email, {
+      project: 'Checkout research',
+      study: 'Checkout interviews',
+      interviews: INTERVIEWS.slice(0, 3),
+    });
+    await startRun(page);
+    const review = page.getByRole('heading', { name: /^Review \d+ observations?$/ });
+    await expect(review).toBeVisible({ timeout: 60_000 });
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
+    await page.getByRole('button', { name: 'Stop run' }).click();
+    await expect(page.getByText('Stopped', { exact: true }).first()).toBeVisible();
+
+    // Everything accepted by hand, and no theme for any of it.
+    const admin = adminClient();
+    await admin.from('themes').delete().eq('project_id', projectId);
+    const { data: project } = await admin
+      .from('projects')
+      .select('created_by')
+      .eq('id', projectId)
+      .single();
+    for (const table of ['evidence', 'evidence_links', 'observations']) {
+      const { error } = await admin
+        .from(table)
+        .update({
+          validation_status: 'accepted',
+          reviewed_by: project!.created_by,
+          reviewed_at: new Date().toISOString(),
+        })
+        .eq('project_id', projectId);
+      expect(error).toBeNull();
+    }
+
+    await startRun(page);
+    await expect(review).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText('Already accepted').first()).toBeVisible();
+    await page.getByRole('button', { name: /^Accept \d+ and continue$/ }).click();
+    await expect(page.getByText(/^\d+ placed in themes$/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Review \d+ insights?$/ })).toBeVisible({
+      timeout: 60_000,
+    });
+    const { data: themes } = await admin
+      .from('themes')
+      .select('validation_status')
+      .eq('project_id', projectId);
+    expect(themes!.map((t) => t.validation_status)).toContain('accepted');
+  });
+
   test('keeps a long project name on one line in the picker', async ({ page }) => {
     const user = await createConfirmedUser('runs-names');
     await signIn(page, user);
