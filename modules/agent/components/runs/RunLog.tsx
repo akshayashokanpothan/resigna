@@ -1,6 +1,7 @@
+import { istTime, IST_LABEL } from '@/shared/utils/ist';
 import type { RunEvent } from '../../types/run.types';
 
-const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
+const clock = { format: (d: Date) => `${istTime(d)} ${IST_LABEL}` };
 
 /** What the run did and why, newest first. */
 export function RunLog({ events }: { events: RunEvent[] }) {

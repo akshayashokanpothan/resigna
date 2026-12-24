@@ -1,5 +1,6 @@
 'use client';
 
+import { istTime, IST_LABEL } from '@/shared/utils/ist';
 import { useState } from 'react';
 import { History, Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '@/shared/components/Badge';
@@ -31,8 +32,7 @@ interface HistoryPanelProps {
   readOnly: boolean;
 }
 
-const time = (iso: string) =>
-  new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
+const time = (iso: string) => `${istTime(iso)} ${IST_LABEL}`;
 
 /** A source's saved copies of its evidence, with compare and restore. */
 export function HistoryPanel({

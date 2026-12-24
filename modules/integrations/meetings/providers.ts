@@ -1,3 +1,4 @@
+import { formatIST, istDate, IST_LABEL } from '@/shared/utils/ist';
 /**
  * Meeting imports (Phase 7d): Google Meet, Zoom and Microsoft Teams.
  *
@@ -215,18 +216,9 @@ function minutesBetween(start: string | null, end: string | null): number | null
 export function formatMeetingTitle(label: string, startedAt: string): string {
   const d = new Date(startedAt);
   if (Number.isNaN(d.getTime())) return `${label} call`;
-  const date = d.toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-  const time = d.toLocaleTimeString('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'UTC',
-  });
-  return `${label} call, ${date} ${time} UTC`;
+  const date = istDate(d);
+  const time = formatIST(d, { hour: '2-digit', minute: '2-digit', hour12: false }, 'en-GB');
+  return `${label} call, ${date} ${time} ${IST_LABEL}`;
 }
 
 /**
