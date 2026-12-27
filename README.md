@@ -87,4 +87,4 @@ Set `NEXT_PUBLIC_APP_URL` to the app URL and `NEXT_PUBLIC_LANDING_URL` to the la
 - [`docs/architecture/overview.md`](docs/architecture/overview.md)
 - [`docs/engineering/onboarding.md`](docs/engineering/onboarding.md)
 
-<!-- Test change for the first Resigna Lens check. -->
+<!-- Test change for the first Resigna Lens check (second run). -->
