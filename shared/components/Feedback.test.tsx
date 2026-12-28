@@ -6,7 +6,7 @@ import { Notification } from './Notification';
 import { Logo, LogoSymbol } from './Logo';
 import { IconButton } from './IconButton';
 import { APP_DISPLAY_NAME } from '@/shared/constants/app.constants';
-import { Search } from 'lucide-react';
+import { Search } from '@/shared/icons';
 
 describe('Notification', () => {
   it('uses role="alert" for errors and role="status" for info', () => {

@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { FileSpreadsheet } from 'lucide-react';
+import { FileSpreadsheet } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
 import { Checkbox, Radio, RadioGroup } from '@/shared/components/Choice';

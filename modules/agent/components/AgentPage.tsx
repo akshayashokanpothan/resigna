@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { SquarePen } from 'lucide-react';
+import { SquarePen } from '@/shared/icons';
 import { useFirstWorkspace, useWorkspaceAccess } from '@/modules/workspace';
 import { useWorkspaceOverview } from '@/modules/knowledge';
 import { IconButton } from '@/shared/components/IconButton';

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, NotebookPen, Pencil, Upload } from 'lucide-react';
+import { ChevronDown, ChevronRight, NotebookPen, Pencil, Upload } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
 import { Checkbox } from '@/shared/components/Choice';

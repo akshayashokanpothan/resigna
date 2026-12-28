@@ -1,4 +1,4 @@
-import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from '@/shared/icons';
 import { cn } from '@/shared/utils/cn';
 
 type Tone = 'info' | 'success' | 'warning' | 'danger';

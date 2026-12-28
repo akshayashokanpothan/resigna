@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { MoreHorizontal, Pencil, Trash2, Upload, UserPlus } from 'lucide-react';
+import { MoreHorizontal, Pencil, Trash2, Upload, UserPlus } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog';

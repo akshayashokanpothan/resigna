@@ -13,7 +13,7 @@ import {
   RotateCcw,
   Trash2,
   X,
-} from 'lucide-react';
+} from '@/shared/icons';
 import { useCurrentUser } from '@/modules/auth';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';

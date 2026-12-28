@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { Dialog } from '@/shared/components/Dialog';
 import { SignalTrace } from '@/shared/components/SignalTrace';

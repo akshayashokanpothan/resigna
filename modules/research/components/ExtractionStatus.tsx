@@ -1,6 +1,6 @@
 'use client';
 
-import { FileSearch, RotateCw } from 'lucide-react';
+import { FileSearch, RotateCw } from '@/shared/icons';
 import { Button } from '@/shared/components/Button';
 import { Notification } from '@/shared/components/Notification';
 import { SignalTrace } from '@/shared/components/SignalTrace';

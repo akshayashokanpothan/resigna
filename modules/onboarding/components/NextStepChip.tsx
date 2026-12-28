@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, Compass } from 'lucide-react';
+import { ArrowRight, Compass } from '@/shared/icons';
 import { useProjectDialogStore } from '@/stores/project-dialog.store';
 import type { FirstRunStep } from '../domain/first-run.domain';
 

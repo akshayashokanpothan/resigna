@@ -2,7 +2,7 @@
 
 import { latestRelease } from '@/config/whats-new';
 import Link from 'next/link';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from '@/shared/icons';
 import { Radio, RadioGroup, Switch } from '@/shared/components/Choice';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';

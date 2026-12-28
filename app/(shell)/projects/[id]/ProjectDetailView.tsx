@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
-import { Archive, ArchiveRestore, Pencil, Trash2, Users } from 'lucide-react';
+import { Archive, ArchiveRestore, Pencil, Trash2, Users } from '@/shared/icons';
 import { useRouter } from 'next/navigation';
 import {
   DeleteProjectDialog,

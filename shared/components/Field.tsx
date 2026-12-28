@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useId } from 'react';
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle } from '@/shared/icons';
 import { cn } from '@/shared/utils/cn';
 
 interface FieldContextValue {

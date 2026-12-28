@@ -7,7 +7,7 @@ import {
   ClipboardCopy,
   SlidersHorizontal,
   Sparkles,
-} from 'lucide-react';
+} from '@/shared/icons';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Newspaper } from 'lucide-react';
+import { ArrowRight, Newspaper } from '@/shared/icons';
 import { useStudies } from '@/modules/research';
 import { Button } from '@/shared/components/Button';
 import { Card } from '@/shared/components/Card';

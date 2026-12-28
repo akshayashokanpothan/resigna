@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, Megaphone, X } from 'lucide-react';
+import { AlertTriangle, Megaphone, X } from '@/shared/icons';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { cn } from '@/shared/utils/cn';
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { Menu, X } from 'lucide-react';
+import { Menu, X } from '@/shared/icons';
 import { useEffect, useId, useState } from 'react';
 
 interface MobileNavProps {

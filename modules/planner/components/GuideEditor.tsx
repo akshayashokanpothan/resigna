@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from '@/shared/icons';
 import { IconButton } from '@/shared/components/IconButton';
 import { Button } from '@/shared/components/Button';
 import { Input, Select, Textarea } from '@/shared/components/Input';

@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarDays, FileText, FlaskConical, FolderKanban, Plus } from 'lucide-react';
+import { CalendarDays, FileText, FlaskConical, FolderKanban, Plus } from '@/shared/icons';
 import { Button } from '@/shared/components/Button';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { Skeleton } from '@/shared/components/Skeleton';

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { AlertTriangle, Quote, X } from 'lucide-react';
+import { AlertTriangle, Quote, X } from '@/shared/icons';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';
 import { CITE_KIND_LABELS, CITE_RISK_LABELS, lineSupport } from '../domain/artifact.domain';

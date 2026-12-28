@@ -17,7 +17,7 @@ import {
   Sparkles,
   UserRound,
   X,
-} from 'lucide-react';
+} from '@/shared/icons';
 import {
   ReviewStateBadge,
   SUGGESTION_LIST,

@@ -1,4 +1,4 @@
-import { Check, CircleDashed, Hand, Minus, TriangleAlert } from 'lucide-react';
+import { Check, CircleDashed, Hand, Minus, TriangleAlert } from '@/shared/icons';
 import { cn } from '@/shared/utils/cn';
 import { Badge } from './Badge';
 import { SignalTrace } from './SignalTrace';

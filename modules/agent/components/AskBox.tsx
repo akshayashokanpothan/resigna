@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, ChevronDown, FolderKanban } from 'lucide-react';
+import { ArrowUp, ChevronDown, FolderKanban } from '@/shared/icons';
 import { cn } from '@/shared/utils/cn';
 
 interface AskBoxProps {

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { FileText, Plus } from 'lucide-react';
+import { FileText, Plus } from '@/shared/icons';
 import { useCurrentUser } from '@/modules/auth';
 import { useWorkspaceAccess } from '@/modules/workspace';
 import { Badge } from '@/shared/components/Badge';

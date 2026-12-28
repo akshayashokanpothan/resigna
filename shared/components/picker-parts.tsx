@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from '@/shared/icons';
 import { cn } from '@/shared/utils/cn';
 import { FieldControlReset } from './Field';
 import { Select } from './Input';

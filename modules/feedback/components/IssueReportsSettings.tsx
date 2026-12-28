@@ -1,6 +1,6 @@
 'use client';
 
-import { LifeBuoy } from 'lucide-react';
+import { LifeBuoy } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
 import { EmptyState } from '@/shared/components/EmptyState';

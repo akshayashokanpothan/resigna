@@ -1,6 +1,6 @@
 'use client';
 
-import { Sparkles } from 'lucide-react';
+import { Sparkles } from '@/shared/icons';
 import { useProjectPeople } from '../hooks/use-collaboration';
 import { colorForUser, initials, personName } from '../domain/people';
 

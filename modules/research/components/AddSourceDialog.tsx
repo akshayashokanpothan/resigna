@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { FileUp, Plus, X } from 'lucide-react';
+import { FileUp, Plus, X } from '@/shared/icons';
 import { useCurrentUser } from '@/modules/auth';
 import { Button } from '@/shared/components/Button';
 import { Dialog } from '@/shared/components/Dialog';

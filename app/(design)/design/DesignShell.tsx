@@ -4,7 +4,7 @@ import { useSyncExternalStore, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTheme } from 'next-themes';
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Monitor, Moon, Sun } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { Logo } from '@/shared/components/Logo';
 import { cn } from '@/shared/utils/cn';
@@ -17,6 +17,7 @@ export const DESIGN_NAV = [
   { href: '/design/product', label: 'Product components' },
   { href: '/design/patterns', label: 'Patterns' },
   { href: '/design/brand', label: 'Brand assets' },
+  { href: '/design/figma', label: 'Figma library' },
 ] as const;
 
 const THEMES = [

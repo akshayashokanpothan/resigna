@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from '@/shared/icons';
 import { Button } from '@/shared/components/Button';
 import { ROUTES } from '@/shared/constants/routes';
 import type { SourceNextStep as Step } from '../domain/knowledge.domain';

@@ -1,7 +1,7 @@
 import { formatIST, istDate, istTime } from '@/shared/utils/ist';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { cn } from '@/shared/utils/cn';
 import {

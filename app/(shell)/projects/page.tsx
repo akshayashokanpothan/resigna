@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Plus } from 'lucide-react';
+import { Plus } from '@/shared/icons';
 import { SharedWithYou } from '@/modules/collaboration';
 import { useFirstWorkspace } from '@/modules/workspace';
 import {

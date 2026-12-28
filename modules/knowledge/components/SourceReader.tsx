@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { EyeOff, MessageSquarePlus, Quote } from 'lucide-react';
+import { EyeOff, MessageSquarePlus, Quote } from '@/shared/icons';
 import { Button } from '@/shared/components/Button';
 import { useFillHeight } from '@/shared/hooks/use-fill-height';
 import { cn } from '@/shared/utils/cn';

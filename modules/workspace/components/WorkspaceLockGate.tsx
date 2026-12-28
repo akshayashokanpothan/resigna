@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Lock } from 'lucide-react';
+import { Lock } from '@/shared/icons';
 import { useSignOut } from '@/modules/auth';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { Button } from '@/shared/components/Button';

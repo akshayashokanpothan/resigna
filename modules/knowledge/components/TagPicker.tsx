@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus } from '@/shared/icons';
 import { useCurrentUser } from '@/modules/auth';
 import { Tag as Chip } from '@/shared/components/Badge';
 import { Input } from '@/shared/components/Input';

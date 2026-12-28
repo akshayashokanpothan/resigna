@@ -3,7 +3,7 @@
 import { Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Download, Lock, Pencil, Trash2 } from 'lucide-react';
+import { Download, Lock, Pencil, Trash2 } from '@/shared/icons';
 import { useProject } from '@/modules/projects';
 import { Badge } from '@/shared/components/Badge';
 import { Button, buttonVariants } from '@/shared/components/Button';

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Mic, Pause, Play, Square, X } from 'lucide-react';
+import { Mic, Pause, Play, Square, X } from '@/shared/icons';
 import { Button } from '@/shared/components/Button';
 import { Checkbox } from '@/shared/components/Choice';
 import { Notification } from '@/shared/components/Notification';

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Construction } from 'lucide-react';
+import { Construction } from '@/shared/icons';
 import { settingsNavGroups, settingsSection } from '@/config/settings-nav';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';

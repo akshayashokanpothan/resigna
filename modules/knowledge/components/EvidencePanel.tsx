@@ -9,7 +9,7 @@ import {
   MessageSquarePlus,
   Tag as TagIcon,
   Trash2,
-} from 'lucide-react';
+} from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { IconButton } from '@/shared/components/IconButton';
 import { ROUTES } from '@/shared/constants/routes';

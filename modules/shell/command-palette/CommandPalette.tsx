@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { BotMessageSquare, Search, X } from 'lucide-react';
+import { BotMessageSquare, Search, X } from '@/shared/icons';
 import { useCommandPaletteStore } from '@/stores/command-palette.store';
 import { useProjectDialogStore } from '@/stores/project-dialog.store';
 import { ROUTES } from '@/shared/constants/routes';

@@ -8,7 +8,7 @@ import { signupSchema, type SignupInput } from '../schemas/auth.schema';
 import { getAuthService } from '../services/auth.service';
 import { ROUTES } from '@/shared/constants/routes';
 import { toast } from '@/shared/utils/toast';
-import { MailCheck } from 'lucide-react';
+import { MailCheck } from '@/shared/icons';
 import { Button } from '@/shared/components/Button';
 import { Field } from '@/shared/components/Field';
 import { Input } from '@/shared/components/Input';

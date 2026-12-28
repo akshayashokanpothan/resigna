@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Send, TriangleAlert } from 'lucide-react';
+import { Send, TriangleAlert } from '@/shared/icons';
 import { useLinearTeams } from '@/modules/actions';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';

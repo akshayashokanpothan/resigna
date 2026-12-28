@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { FilePlus2, Plus, ShieldCheck, UserPlus } from 'lucide-react';
+import { FilePlus2, Plus, ShieldCheck, UserPlus } from '@/shared/icons';
 import { Button } from '@/shared/components/Button';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { NetworkError } from '@/shared/components/ErrorPage';

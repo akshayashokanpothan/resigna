@@ -4,7 +4,7 @@ import { istHour } from '@/shared/utils/ist';
 import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, BotMessageSquare, Sparkles } from 'lucide-react';
+import { ArrowRight, BotMessageSquare, Sparkles } from '@/shared/icons';
 import { useCurrentUser } from '@/modules/auth';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { nextSteps, overviewTotals, useWorkspaceOverview } from '@/modules/knowledge';

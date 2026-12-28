@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Pencil, Trash2 } from '@/shared/icons';
 import { ROUTES } from '@/shared/constants/routes';
 import { Badge } from '@/shared/components/Badge';
 import { IconButton } from '@/shared/components/IconButton';

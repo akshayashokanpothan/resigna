@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { PanelLeftClose, PanelLeftOpen, Search, SquarePen } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, Search, SquarePen } from '@/shared/icons';
 import { sidebarWidth, useSidebarStore } from '@/stores/sidebar.store';
 import { SIDEBAR_COLLAPSED_WIDTH, SIDEBAR_WIDTH } from '@/shared/constants/app.constants';
 import { useCommandPaletteStore } from '@/stores/command-palette.store';

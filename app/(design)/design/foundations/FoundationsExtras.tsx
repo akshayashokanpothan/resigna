@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Bell, Check, Plus, Search, Settings, Sparkles, X } from 'lucide-react';
+import * as Icons from '@/shared/icons';
+import { Bell, Check, Plus, Search, Settings, Sparkles, X } from '@/shared/icons';
+import * as FilledIcons from '@/shared/icons/filled';
 import { Button } from '@/shared/components/Button';
 import { cn } from '@/shared/utils/cn';
 import { Block, Frame } from '../shared-bits';
@@ -178,6 +180,34 @@ const ICONS = [
   [20, 'Empty states and notifications'],
 ] as const;
 
+// One entry per drawing: aliases such as XCircle and CircleX share a component.
+const LIBRARY = Array.from(
+  new Map(Object.entries(Icons).map(([name, Icon]) => [Icon.displayName ?? name, { name, Icon }])),
+).sort(([a], [b]) => a.localeCompare(b));
+
+function IconLibrary() {
+  const filled = FilledIcons as Record<string, Icons.LucideIcon>;
+  return (
+    <Frame title={`Icon library, ${LIBRARY.length} icons`} note="Outline and filled">
+      <ul className="grid gap-2 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+        {LIBRARY.map(([id, { name, Icon }]) => {
+          const Solid = filled[`${name}Filled`];
+          return (
+            <li key={id} className="flex items-center gap-2.5 text-fg">
+              <Icon size={20} aria-hidden="true" />
+              {Solid && <Solid size={20} aria-hidden="true" />}
+              <span className="truncate type-code text-fg-secondary">{id}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-5 type-caption text-fg-secondary">
+        Meld Icons by IDEO, redrawn from Lucide (ISC licence).
+      </p>
+    </Frame>
+  );
+}
+
 export function FoundationsExtras() {
   return (
     <div className="mt-12 flex flex-col gap-12">
@@ -249,7 +279,7 @@ export function FoundationsExtras() {
       <Block
         id="icons"
         title="Icons"
-        text="Lucide, stroke icons, one weight. The size follows the context, not the importance. Icons are decorative unless they stand alone, and a standalone icon is always an IconButton with a label."
+        text="Meld Icons: a 24 px grid, a 1.5 px round stroke and softer corners, with a filled version of each for selected or emphasised states. The size follows the context, not the importance. Icons are decorative unless they stand alone, and a standalone icon is always an IconButton with a label."
       >
         <Frame title="Sizes in use">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -273,6 +303,9 @@ export function FoundationsExtras() {
             <span className="type-caption">Common marks: add, done, close, settings, AI.</span>
           </div>
         </Frame>
+        <div className="mt-6">
+          <IconLibrary />
+        </div>
       </Block>
 
       <Block

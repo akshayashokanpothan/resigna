@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Check, EyeOff, MessageSquarePlus, Pencil, Quote, Tag as TagIcon, X } from 'lucide-react';
+import { Check, EyeOff, MessageSquarePlus, Pencil, Quote, Tag as TagIcon, X } from '@/shared/icons';
 import { useCurrentUser } from '@/modules/auth';
 import { useBrief } from '@/modules/brief';
 import { describeBriefTag, type AiBrief } from '@/modules/brief/domain/brief-context';

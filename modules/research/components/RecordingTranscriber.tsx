@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Check, Circle, Clock, FileAudio, Loader2, ShieldCheck, X } from 'lucide-react';
+import { Check, Circle, Clock, FileAudio, Loader2, ShieldCheck, X } from '@/shared/icons';
 import { Button } from '@/shared/components/Button';
 import { cn } from '@/shared/utils/cn';
 import { RecorderPanel } from './RecorderPanel';

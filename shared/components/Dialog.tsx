@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { X } from 'lucide-react';
+import { X } from '@/shared/icons';
 import { transition, variants } from '@/shared/theme/motion';
 import { cn } from '@/shared/utils/cn';
 

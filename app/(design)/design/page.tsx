@@ -3,12 +3,13 @@ import {
   ArrowRight,
   Boxes,
   Contrast,
+  Frame,
   Layers,
   Palette,
   PanelsTopLeft,
   Shapes,
   Type,
-} from 'lucide-react';
+} from '@/shared/icons';
 import { TraceGraph, TraceGraphList } from './_home/TraceGraph';
 
 const PRINCIPLES = [
@@ -67,6 +68,12 @@ const SECTIONS = [
     title: 'Brand assets',
     text: 'Logo, symbol, illustrations and the rules for using them.',
     Icon: Shapes,
+  },
+  {
+    href: '/design/figma',
+    title: 'Figma library',
+    text: 'The Trace file embedded: variables, styles, components and icons.',
+    Icon: Frame,
   },
 ] as const;
 

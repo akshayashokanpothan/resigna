@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Pencil, UserRound } from 'lucide-react';
+import { Pencil, UserRound } from '@/shared/icons';
 import { ParticipantEvidenceList, useParticipantEvidence } from '@/modules/knowledge';
 import { useProject } from '@/modules/projects';
 import { Badge } from '@/shared/components/Badge';

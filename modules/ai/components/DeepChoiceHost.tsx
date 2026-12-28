@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Brain, Sparkles } from 'lucide-react';
+import { Brain, Sparkles } from '@/shared/icons';
 import { useCurrentUser } from '@/modules/auth';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';

@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarClock, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { CalendarClock, Plus, RefreshCw, Trash2 } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { Button, buttonVariants } from '@/shared/components/Button';
 import { Dialog } from '@/shared/components/Dialog';

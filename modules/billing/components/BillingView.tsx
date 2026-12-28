@@ -2,7 +2,7 @@
 
 import { istDate } from '@/shared/utils/ist';
 import { useState } from 'react';
-import { AlertTriangle, Check, Info } from 'lucide-react';
+import { AlertTriangle, Check, Info } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
 import { cn } from '@/shared/utils/cn';

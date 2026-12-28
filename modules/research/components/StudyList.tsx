@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { CalendarRange, FlaskConical } from 'lucide-react';
+import { CalendarRange, FlaskConical } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';

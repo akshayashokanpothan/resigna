@@ -1,7 +1,7 @@
 'use client';
 
 import { forwardRef, useId } from 'react';
-import { Check, Minus } from 'lucide-react';
+import { Check, Minus } from '@/shared/icons';
 import { cn } from '@/shared/utils/cn';
 
 interface ChoiceLabelProps {

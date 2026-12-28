@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight } from '@/shared/icons';
 import { ROUTES } from '@/shared/constants/routes';
 import type { Insight, InsightQuote } from '../types/knowledge.types';
 

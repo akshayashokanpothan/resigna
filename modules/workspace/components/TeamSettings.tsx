@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { LogOut, MailPlus, RefreshCw, UserMinus, X } from 'lucide-react';
+import { LogOut, MailPlus, RefreshCw, UserMinus, X } from '@/shared/icons';
 import { useCurrentUser } from '@/modules/auth';
 import { Avatar } from '@/shared/components/Avatar';
 import { Badge } from '@/shared/components/Badge';

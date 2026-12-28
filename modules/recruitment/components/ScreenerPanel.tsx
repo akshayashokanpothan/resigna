@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Link as LinkIcon, Plus, Trash2, UserPlus, X } from 'lucide-react';
+import { Check, Link as LinkIcon, Plus, Trash2, UserPlus, X } from '@/shared/icons';
 import { useCurrentUser } from '@/modules/auth';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';

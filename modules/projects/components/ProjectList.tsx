@@ -1,6 +1,6 @@
 'use client';
 
-import { FolderOpen } from 'lucide-react';
+import { FolderOpen } from '@/shared/icons';
 import { useCallback } from 'react';
 import { usePrefetchProject, useProjects } from '../hooks/use-projects';
 import { partitionProjectsByStatus } from '../domain/project.domain';

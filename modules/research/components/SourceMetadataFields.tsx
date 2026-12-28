@@ -1,7 +1,7 @@
 'use client';
 
 import type { FieldErrors, UseFormRegister } from 'react-hook-form';
-import { UserPlus } from 'lucide-react';
+import { UserPlus } from '@/shared/icons';
 import { Button } from '@/shared/components/Button';
 import { Checkbox } from '@/shared/components/Choice';
 import { Field } from '@/shared/components/Field';

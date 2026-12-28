@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
-import type { LucideIcon } from 'lucide-react';
+import type { LucideIcon } from '@/shared/icons';
 import { transition, variants } from '@/shared/theme/motion';
 import { cn } from '@/shared/utils/cn';
 

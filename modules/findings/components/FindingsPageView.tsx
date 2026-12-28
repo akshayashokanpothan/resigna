@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronDown, HelpCircle, Quote, ThumbsUp } from 'lucide-react';
+import { ChevronDown, HelpCircle, Quote, ThumbsUp } from '@/shared/icons';
 import { ArtifactView, fromShared } from '@/modules/artifacts/shared';
 import { Badge } from '@/shared/components/Badge';
 import { Logo } from '@/shared/components/Logo';

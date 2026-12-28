@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Link2, Plus, Quote, Trash2 } from 'lucide-react';
+import { Link2, Plus, Quote, Trash2 } from '@/shared/icons';
 import type { Insight, Opportunity } from '@/modules/knowledge';
 import { LinkPicker } from '@/modules/knowledge';
 import { Button } from '@/shared/components/Button';

@@ -14,7 +14,7 @@ import {
   UserRound,
   Users,
   type LucideIcon,
-} from 'lucide-react';
+} from '@/shared/icons';
 
 export type SettingsSectionId =
   | 'preferences'

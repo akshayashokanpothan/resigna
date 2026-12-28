@@ -15,7 +15,7 @@ import {
   MessageSquareQuote,
   Newspaper,
   Users,
-} from 'lucide-react';
+} from '@/shared/icons';
 import { useSidebarCollapsed } from './sidebar-peek';
 import { partitionProjectsByStatus, usePrefetchProject, useProjects } from '@/modules/projects';
 import type { Project } from '@/modules/projects';

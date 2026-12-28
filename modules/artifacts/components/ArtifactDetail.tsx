@@ -13,7 +13,7 @@ import {
   Printer,
   RotateCcw,
   Trash2,
-} from 'lucide-react';
+} from '@/shared/icons';
 import { useCurrentUser } from '@/modules/auth';
 import { useInsights, useOpportunities } from '@/modules/knowledge';
 import { useProject } from '@/modules/projects';

@@ -23,7 +23,7 @@ import {
   UserCog,
   Users,
   type LucideIcon,
-} from 'lucide-react';
+} from '@/shared/icons';
 import { env } from '@/config/env';
 import { LogoSymbol } from '@/shared/components/Logo';
 import { ThemeSync } from '@/shared/theme/ThemeSync';

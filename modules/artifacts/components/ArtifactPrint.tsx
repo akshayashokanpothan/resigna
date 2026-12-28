@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeft, Printer } from '@/shared/icons';
 import { Button, buttonVariants } from '@/shared/components/Button';
 import { NetworkError, NotFound } from '@/shared/components/ErrorPage';
 import { Skeleton } from '@/shared/components/Skeleton';

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check } from '@/shared/icons';
 import { MARKETING_PLANS } from '@/config/marketing';
 import { APP_URL } from '@/shared/constants/app.constants';
 import { ROUTES } from '@/shared/constants/routes';

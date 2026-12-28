@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight } from '@/shared/icons';
 import { useProject } from '@/modules/projects';
 import { useArtifact } from '@/modules/artifacts';
 import { useFindingsPage } from '@/modules/findings';

@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Trash2 } from '@/shared/icons';
 import { Button } from '@/shared/components/Button';
 import { Dialog } from '@/shared/components/Dialog';
 import { Field } from '@/shared/components/Field';

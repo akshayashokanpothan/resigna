@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowLeftRight, ChevronLeft, LogOut, Search, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, ChevronLeft, LogOut, Search, type LucideIcon } from '@/shared/icons';
 import { useCurrentUser, useSignOut } from '@/modules/auth';
 import { toast } from '@/shared/utils/toast';
 import { settingsNavGroups, settingsSection } from '@/config/settings-nav';

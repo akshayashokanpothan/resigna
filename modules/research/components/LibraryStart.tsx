@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, Clock, FileText, Layers, Lightbulb, Quote, X } from 'lucide-react';
+import { ArrowRight, Clock, FileText, Layers, Lightbulb, Quote, X } from '@/shared/icons';
 import type { LibraryOverview } from '@/modules/knowledge';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { NetworkError } from '@/shared/components/ErrorPage';

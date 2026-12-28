@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { MessageSquarePlus, Sparkles, Tag as TagIcon } from 'lucide-react';
+import { MessageSquarePlus, Sparkles, Tag as TagIcon } from '@/shared/icons';
 import { AI_ENGINES } from '@/modules/ai/engine';
 import { useAIStatus } from '@/modules/ai/hooks/use-ai-status';
 import { Button } from '@/shared/components/Button';

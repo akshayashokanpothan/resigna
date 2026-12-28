@@ -13,7 +13,7 @@ import {
   Lightbulb,
   Quote,
   SlidersHorizontal,
-} from 'lucide-react';
+} from '@/shared/icons';
 import { useCreatedDates } from '@/modules/knowledge';
 import { Button } from '@/shared/components/Button';
 import { Select } from '@/shared/components/Input';

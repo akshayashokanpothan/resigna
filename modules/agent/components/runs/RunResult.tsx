@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Check, ListChecks, Minus, Newspaper, Pencil, TriangleAlert } from 'lucide-react';
+import { Check, ListChecks, Minus, Newspaper, Pencil, TriangleAlert } from '@/shared/icons';
 import { STAGE_LABEL } from '@/modules/actions';
 import { Badge } from '@/shared/components/Badge';
 import { Card } from '@/shared/components/Card';

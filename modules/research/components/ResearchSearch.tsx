@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Search, X } from 'lucide-react';
+import { Search, X } from '@/shared/icons';
 import { useKnowledgeSearch, useLibraryBrowse, useLibraryOverview } from '@/modules/knowledge';
 import { useProjects } from '@/modules/projects';
 import { useFirstWorkspace } from '@/modules/workspace';

@@ -13,7 +13,7 @@ import {
   Ticket,
   Trash2,
   X,
-} from 'lucide-react';
+} from '@/shared/icons';
 import { useCurrentUser } from '@/modules/auth';
 import { CreateTicketDialog, InsightTickets } from '@/modules/actions';
 import { AuthorChip, useProjectPeople } from '@/modules/collaboration';

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { FileText, Quote, Sparkles } from 'lucide-react';
+import { FileText, Quote, Sparkles } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
 import { DocHeader } from '../DocHeader';

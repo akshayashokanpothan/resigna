@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, Lightbulb, Quote, Shapes } from 'lucide-react';
+import { ArrowRight, Lightbulb, Quote, Shapes } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { LogoSymbol } from '@/shared/components/Logo';
 import { SignalTrace } from '@/shared/components/SignalTrace';

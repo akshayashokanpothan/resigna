@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { forwardRef } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import type { LucideIcon } from '@/shared/icons';
 import { cn } from '@/shared/utils/cn';
 import { SignalTrace } from './SignalTrace';
 

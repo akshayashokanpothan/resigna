@@ -2,7 +2,7 @@
 
 import { cva, type VariantProps } from 'class-variance-authority';
 import { forwardRef } from 'react';
-import { ChevronDown, type LucideIcon } from 'lucide-react';
+import { ChevronDown, type LucideIcon } from '@/shared/icons';
 import { cn } from '@/shared/utils/cn';
 import { useFieldControl } from './Field';
 

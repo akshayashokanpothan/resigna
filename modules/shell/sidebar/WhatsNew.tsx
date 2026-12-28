@@ -1,7 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { X } from '@/shared/icons';
 import { latestRelease, releaseNotes } from '@/config/whats-new';
 import { Dialog } from '@/shared/components/Dialog';
 import { formatDate } from '@/shared/utils/format';

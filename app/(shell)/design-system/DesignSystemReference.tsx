@@ -14,7 +14,7 @@ import {
   Settings,
   Share2,
   Trash2,
-} from 'lucide-react';
+} from '@/shared/icons';
 import { Avatar } from '@/shared/components/Avatar';
 import { Badge, Tag } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';

@@ -3,7 +3,7 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useState } from 'react';
-import { MailCheck } from 'lucide-react';
+import { MailCheck } from '@/shared/icons';
 import { forgotPasswordSchema, type ForgotPasswordInput } from '../schemas/auth.schema';
 import { getAuthService } from '../services/auth.service';
 import { getAuthErrorMessage } from '../utils/auth-errors';

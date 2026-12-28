@@ -6,7 +6,7 @@ import {
   Layers,
   Settings,
   type LucideIcon,
-} from 'lucide-react';
+} from '@/shared/icons';
 import { ROUTES } from '@/shared/constants/routes';
 
 export interface NavItem {

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Download } from 'lucide-react';
+import { Download } from '@/shared/icons';
 import { DesignSystemReference } from '@/app/(shell)/design-system/DesignSystemReference';
 import { DocHeader } from '../DocHeader';
 

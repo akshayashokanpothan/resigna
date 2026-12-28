@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronDown, Play, Search } from 'lucide-react';
+import { ChevronDown, Play, Search } from '@/shared/icons';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { buttonVariants } from '@/shared/components/Button';
 import { EmptyState } from '@/shared/components/EmptyState';

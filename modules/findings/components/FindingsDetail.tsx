@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowDown, ArrowUp, Eye, Link2, Plus, Save, Send, Trash2, Undo2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Eye, Link2, Plus, Save, Send, Trash2, Undo2 } from '@/shared/icons';
 import { useArtifacts } from '@/modules/artifacts';
 import { useCurrentUser } from '@/modules/auth';
 import { useDecisions, useInsights, useOpportunities } from '@/modules/knowledge';

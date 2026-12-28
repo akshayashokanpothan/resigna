@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
+import { MoreHorizontal, Pencil, Trash2, X } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog';
 import { EmptyState } from '@/shared/components/EmptyState';

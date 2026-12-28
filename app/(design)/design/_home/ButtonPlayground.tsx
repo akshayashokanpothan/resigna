@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowRight, Check, Copy } from 'lucide-react';
+import { ArrowRight, Check, Copy } from '@/shared/icons';
 import { Button } from '@/shared/components/Button';
 import { cn } from '@/shared/utils/cn';
 

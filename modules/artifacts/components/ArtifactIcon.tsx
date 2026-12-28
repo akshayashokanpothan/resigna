@@ -6,7 +6,7 @@ import {
   Route,
   UserRound,
   type LucideIcon,
-} from 'lucide-react';
+} from '@/shared/icons';
 
 const ICONS: Record<string, LucideIcon> = {
   persona: UserRound,

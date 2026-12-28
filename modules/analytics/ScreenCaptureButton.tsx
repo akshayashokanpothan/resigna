@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { Camera } from 'lucide-react';
+import { Camera } from '@/shared/icons';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { IS_BETA } from '@/shared/constants/release';
 import { isTrackedPath, normalizeAnalyticsPath } from '@/shared/utils/analytics-path';

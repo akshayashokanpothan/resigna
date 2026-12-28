@@ -1,6 +1,6 @@
 'use client';
 
-import { Plus } from 'lucide-react';
+import { Plus } from '@/shared/icons';
 import { Button } from '@/shared/components/Button';
 import { useProjectDialogStore } from '@/stores/project-dialog.store';
 

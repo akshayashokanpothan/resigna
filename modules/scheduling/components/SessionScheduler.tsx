@@ -10,7 +10,7 @@ import {
 } from '@/shared/utils/ist';
 import { useState } from 'react';
 import Link from 'next/link';
-import { CalendarPlus, Video } from 'lucide-react';
+import { CalendarPlus, Video } from '@/shared/icons';
 import { useParticipants } from '@/modules/research/hooks/use-research';
 import type { Study } from '@/modules/research/types/research.types';
 import { Badge } from '@/shared/components/Badge';

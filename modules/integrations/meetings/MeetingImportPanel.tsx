@@ -4,7 +4,7 @@ import { formatIST, istTime, titleInIST, IST_LABEL } from '@/shared/utils/ist';
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Video } from 'lucide-react';
+import { Video } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { Button, buttonVariants } from '@/shared/components/Button';
 import { Checkbox } from '@/shared/components/Choice';

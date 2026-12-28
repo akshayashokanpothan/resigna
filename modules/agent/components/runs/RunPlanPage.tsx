@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Check, Clock, Lock, Play, ShieldCheck } from 'lucide-react';
+import { Check, Clock, Lock, Play, ShieldCheck } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { Button, buttonVariants } from '@/shared/components/Button';
 import { Switch } from '@/shared/components/Choice';

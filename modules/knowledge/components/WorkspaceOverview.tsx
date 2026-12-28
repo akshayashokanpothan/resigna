@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, FolderKanban, Sparkles } from 'lucide-react';
+import { ArrowRight, FolderKanban, Sparkles } from '@/shared/icons';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { Badge } from '@/shared/components/Badge';
 import { EmptyState } from '@/shared/components/EmptyState';

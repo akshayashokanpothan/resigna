@@ -1,5 +1,5 @@
 import { cn } from '@/shared/utils/cn';
-import type { LucideIcon } from 'lucide-react';
+import type { LucideIcon } from '@/shared/icons';
 import { Illustration, type IllustrationName } from './Illustration';
 
 interface EmptyStateProps {

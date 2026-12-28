@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronRight, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, X } from '@/shared/icons';
 import { useSuggestionLabel } from '@/modules/ai/hooks/use-suggestion-label';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';

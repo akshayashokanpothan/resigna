@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { MailCheck } from 'lucide-react';
+import { MailCheck } from '@/shared/icons';
 import {
   emailCodeSchema,
   magicLinkSchema,

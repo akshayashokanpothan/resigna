@@ -1,6 +1,6 @@
 'use client';
 
-import { ExternalLink, Ticket } from 'lucide-react';
+import { ExternalLink, Ticket } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { STAGE_LABEL } from '../domain/ticket';
 import { useInsightTickets } from '../hooks/use-tickets';

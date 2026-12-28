@@ -1,4 +1,4 @@
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink } from '@/shared/icons';
 import { Card } from '@/shared/components/Card';
 import type { TicketText } from '../../types/run.types';
 

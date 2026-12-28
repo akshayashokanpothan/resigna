@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { SearchX, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { SearchX, ThumbsDown, ThumbsUp } from '@/shared/icons';
 import type { AskCitation, AskResult } from '@/modules/ai/ask/ask.types';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';

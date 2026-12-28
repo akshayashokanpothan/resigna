@@ -1,7 +1,7 @@
 'use client';
 
 import { forwardRef, useCallback, useRef, useState } from 'react';
-import { Clock } from 'lucide-react';
+import { Clock } from '@/shared/icons';
 import { cn } from '@/shared/utils/cn';
 import { Input, type InputProps } from './Input';
 import {

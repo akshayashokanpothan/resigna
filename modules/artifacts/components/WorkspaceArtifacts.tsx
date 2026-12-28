@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Layers } from 'lucide-react';
+import { Layers } from '@/shared/icons';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { Badge } from '@/shared/components/Badge';
 import { buttonVariants } from '@/shared/components/Button';

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CircleHelp, X } from 'lucide-react';
+import { CircleHelp, X } from '@/shared/icons';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { ROUTES } from '@/shared/constants/routes';
 import { cn } from '@/shared/utils/cn';

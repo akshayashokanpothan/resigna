@@ -5,7 +5,7 @@ import { ROUTES } from '@/shared/constants/routes';
 import { buttonVariants } from '@/shared/components/Button';
 import { Logo } from '@/shared/components/Logo';
 import { cn } from '@/shared/utils/cn';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown } from '@/shared/icons';
 import { MobileNav } from './MobileNav';
 import { HeaderActions, PrimaryCta } from './AuthLinks';
 

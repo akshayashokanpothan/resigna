@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CheckCircle2, Plug, ShieldCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, Plug, ShieldCheck, XCircle } from '@/shared/icons';
 import { Button } from '@/shared/components/Button';
 import { EmptyState } from '@/shared/components/EmptyState';
 import { Field } from '@/shared/components/Field';

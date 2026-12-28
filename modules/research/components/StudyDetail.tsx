@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CalendarRange, FilePlus2, FlaskConical, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CalendarRange, FilePlus2, FlaskConical, Pencil, Plus, Trash2 } from '@/shared/icons';
 import { useProject } from '@/modules/projects';
 import { StudyPlanner } from '@/modules/planner';
 import { ScreenerPanel } from '@/modules/recruitment';

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Copy, Mail } from 'lucide-react';
+import { Check, Copy, Mail } from '@/shared/icons';
 import { Button } from '@/shared/components/Button';
 import { Dialog } from '@/shared/components/Dialog';
 import { Field } from '@/shared/components/Field';

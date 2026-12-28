@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, ChevronDown, X } from 'lucide-react';
+import { Check, ChevronDown, X } from '@/shared/icons';
 import { IconButton } from '@/shared/components/IconButton';
 import { SignalLoader } from '@/shared/components/SignalLoader';
 import { SignalTrace } from '@/shared/components/SignalTrace';

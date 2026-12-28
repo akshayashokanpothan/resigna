@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Clock, Newspaper, Pause, Play, Repeat, RotateCcw, Square } from 'lucide-react';
+import { Clock, Newspaper, Pause, Play, Repeat, RotateCcw, Square } from '@/shared/icons';
 import { useWorkspaceAccess } from '@/modules/workspace';
 import { Button, buttonVariants } from '@/shared/components/Button';
 import { Dialog } from '@/shared/components/Dialog';

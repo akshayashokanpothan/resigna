@@ -2,7 +2,7 @@
 
 import { istDate } from '@/shared/utils/ist';
 import { useState } from 'react';
-import { Copy, Link2Off } from 'lucide-react';
+import { Copy, Link2Off } from '@/shared/icons';
 import { Button } from '@/shared/components/Button';
 import { Dialog } from '@/shared/components/Dialog';
 import { Input, Select } from '@/shared/components/Input';

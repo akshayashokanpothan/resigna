@@ -1,4 +1,4 @@
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw } from '@/shared/icons';
 import { Button } from './Button';
 
 interface RetryButtonProps {

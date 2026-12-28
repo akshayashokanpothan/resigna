@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Check, ImagePlus, X } from 'lucide-react';
+import { Check, ImagePlus, X } from '@/shared/icons';
 import { useFirstWorkspace } from '@/modules/workspace';
 import { Button } from '@/shared/components/Button';
 import { Dialog } from '@/shared/components/Dialog';

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ClipboardPaste, FileText, Lock, Pencil, Trash2 } from 'lucide-react';
+import { ClipboardPaste, FileText, Lock, Pencil, Trash2 } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { ConfirmDeleteDialog } from '@/shared/components/ConfirmDeleteDialog';
 import { IconButton } from '@/shared/components/IconButton';

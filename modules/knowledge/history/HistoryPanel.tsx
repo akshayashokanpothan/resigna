@@ -2,7 +2,7 @@
 
 import { istTime, IST_LABEL } from '@/shared/utils/ist';
 import { useState } from 'react';
-import { History, Pencil, Trash2 } from 'lucide-react';
+import { History, Pencil, Trash2 } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
 import { Dialog } from '@/shared/components/Dialog';

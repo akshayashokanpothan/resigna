@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Copy, ExternalLink, Link2 } from 'lucide-react';
+import { Copy, ExternalLink, Link2 } from '@/shared/icons';
 import { EvidenceUsageList, formatMs, useSourceEvidence } from '@/modules/knowledge';
 import { Badge } from '@/shared/components/Badge';
 import { Button, buttonVariants } from '@/shared/components/Button';

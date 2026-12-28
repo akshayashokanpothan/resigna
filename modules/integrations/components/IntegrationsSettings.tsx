@@ -2,7 +2,7 @@
 
 import { istDate } from '@/shared/utils/ist';
 import { useState } from 'react';
-import { Copy, KeyRound, Plus, Trash2 } from 'lucide-react';
+import { Copy, KeyRound, Plus, Trash2 } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
 import { Dialog } from '@/shared/components/Dialog';

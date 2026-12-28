@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { Check, ChevronRight, LayoutGrid, List } from 'lucide-react';
+import { Check, ChevronRight, LayoutGrid, List } from '@/shared/icons';
 import { Badge } from '@/shared/components/Badge';
 import { cn } from '@/shared/utils/cn';
 import { useSuggestionViewStore } from '@/stores/suggestion-view.store';

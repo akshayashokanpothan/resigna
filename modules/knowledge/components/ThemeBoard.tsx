@@ -19,7 +19,7 @@ import {
   Sparkles,
   Trash2,
   X,
-} from 'lucide-react';
+} from '@/shared/icons';
 import { useCurrentUser } from '@/modules/auth';
 import { AIRunSteps } from '@/modules/ai/components/AIRunSteps';
 import {

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Lock } from 'lucide-react';
+import { Lock } from '@/shared/icons';
 import { SPEND_LIMIT_CHOICES } from '@/modules/agent';
 import { useAISettings, useSaveAgentDefaults, type WorkspaceAISettings } from '@/modules/ai';
 import { useCurrentUser } from '@/modules/auth';

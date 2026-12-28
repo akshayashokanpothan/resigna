@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeftRight, ChevronDown, LogOut, Settings, UserPlus } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, LogOut, Settings, UserPlus } from '@/shared/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCurrentUser, useSignOut } from '@/modules/auth';
 import { ROLE_INFO, useFirstWorkspace, useWorkspaces } from '@/modules/workspace';

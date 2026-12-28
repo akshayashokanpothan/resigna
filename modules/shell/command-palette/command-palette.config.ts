@@ -7,7 +7,7 @@ import {
   Palette,
   Plus,
   Settings,
-} from 'lucide-react';
+} from '@/shared/icons';
 
 export interface CommandItem {
   id: string;
