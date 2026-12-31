@@ -17,6 +17,26 @@ export default function SignupPage() {
         <SignupForm />
       </AuthCard>
 
+      {/* TEST ONLY (Lens DQA third check): mixed accessibility and design-system slips. Do not merge. */}
+      <div
+        data-testid="lens-dqa-signup-test"
+        className="mt-4 flex flex-col gap-[9px] rounded-[6px] border border-[#ff5ca8] bg-[#14171f] p-[15px]"
+      >
+        <h4 style={{ fontSize: 13, color: '#9a6bff' }}>Skipped heading level</h4>
+        <p style={{ color: '#555b69', fontSize: 12 }}>Grey caption with weak contrast on a dark card.</p>
+        <a href="#" style={{ color: '#6E5CF6' }}>
+          Click here
+        </a>
+        <button type="button" style={{ height: 20, padding: '0 6px', fontSize: 10 }}>
+          Tiny
+        </button>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/favicon.ico" alt="" width={20} height={20} style={{ marginLeft: 13 }} />
+        <select>
+          <option>Unlabelled select</option>
+        </select>
+      </div>
+
       <div className="mt-4 text-center">
         <p className="text-sm text-fg-secondary">
           Already have an account?{' '}
