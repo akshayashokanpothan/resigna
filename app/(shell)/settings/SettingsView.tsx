@@ -32,6 +32,14 @@ export function SettingsView() {
       <header>
         <h1 className="text-2xl font-semibold tracking-tight text-fg">{section.label}</h1>
         <p className="mt-1 type-body-sm text-fg-secondary">{section.description}</p>
+        {/* TEST ONLY (Lens DQA check): this note carries deliberate design-system slips. Do not merge. */}
+        <div
+          data-testid="lens-dqa-test-note"
+          className="mt-3 flex items-center gap-[7px] rounded-[5px] border border-[#8a5cf6] bg-[#1c1830] px-[13px] py-[9px] text-[15px] text-[#d6ccff]"
+          style={{ marginBottom: 11, fontWeight: 650 }}
+        >
+          Lens design QA test: this note is intentionally off-system (re-run after PR 50).
+        </div>
       </header>
 
       {section.id === 'preferences' ? (
