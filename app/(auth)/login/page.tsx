@@ -25,6 +25,20 @@ export default async function LoginPage({
         <EmailSignIn initialMode={initialMode} />
       </AuthCard>
 
+      {/* TEST ONLY (Lens DQA severe-issues check): deliberate accessibility and design failures. Do not merge. */}
+      <div data-testid="lens-dqa-severe-test" className="mt-4 flex flex-col gap-2">
+        <p style={{ color: '#3a3f4b', backgroundColor: '#2a2e38', fontSize: 11 }}>
+          Low contrast text that is hard to read.
+        </p>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/favicon.ico" width={24} height={24} />
+        <button type="button" style={{ width: 16, height: 16, background: '#6E5CF6' }} />
+        <a href="/signup" style={{ display: 'inline-block', width: 12, height: 12 }} />
+        <div id="dup-id">Duplicate id one</div>
+        <div id="dup-id">Duplicate id two</div>
+        <input type="text" placeholder="Unlabelled field" />
+      </div>
+
       <div className="mt-4 text-center">
         <p className="text-sm text-fg-secondary">
           Don&apos;t have an account?{' '}
