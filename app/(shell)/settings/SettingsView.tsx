@@ -38,7 +38,7 @@ export function SettingsView() {
           className="mt-3 flex items-center gap-[7px] rounded-[5px] border border-[#8a5cf6] bg-[#1c1830] px-[13px] py-[9px] text-[15px] text-[#d6ccff]"
           style={{ marginBottom: 11, fontWeight: 650 }}
         >
-          Lens design QA test: this note is intentionally off-system.
+          Lens design QA test: this note is intentionally off-system (re-run after PR 50).
         </div>
       </header>
 
